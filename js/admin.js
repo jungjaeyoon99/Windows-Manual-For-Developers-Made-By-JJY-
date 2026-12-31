@@ -2,9 +2,13 @@
    Windows Manual For Developers — js/admin.js  (/admin/)
    Admin + subadmin console (vertical sidebar tabs).
    · firebaseConfig embedded inline here (no separate firebase-config.js).
+   · Cloud Firestore ONLY: roles/{uid}, users/{uid}, siteControl/state,
+     shareQuota/{uid}/days/{date}, shareLinks/{shareId}, posts, logs.
    · Sub-admin: minimal moderation — no hard delete, no role changes,
      no site lockdown / read-only, no daily share limit editing,
-     no touching admin/sub-admin accounts.
+     no touching admin/sub-admin accounts, no self-approval.
+   · Admin can self-approve their own pending/rejected account
+     (status -> approved, approvedBy = own uid).
    ========================================================================== */
 (function () {
   'use strict';
@@ -12,7 +16,6 @@
   const firebaseConfig = {
     apiKey: "AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU",
     authDomain: "windows-manual-for-developers.firebaseapp.com",
-    databaseURL: "https://windows-manual-for-developers-default-rtdb.asia-southeast1.firebasedatabase.app",
     projectId: "windows-manual-for-developers",
     storageBucket: "windows-manual-for-developers.firebasestorage.app",
     messagingSenderId: "654126643210",
@@ -22,7 +25,6 @@
   if (typeof firebase === 'undefined') { console.error('[WM Admin] Firebase SDK failed to load'); return; }
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   const auth = firebase.auth();
-  const rtdb = firebase.database();
   const fdb = firebase.firestore();
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -61,7 +63,7 @@
       'adm.email': 'Email',
       'adm.noUsers': 'No users match.', 'adm.noPosts': 'No posts yet.', 'adm.noLogs': 'No logs yet.', 'adm.noLinks': 'No share links yet.', 'adm.noTrash': 'Trash is empty.',
       'adm.subadminNote': 'Sub-admin accounts cannot modify admin or sub-admin accounts.',
-      'adm.perm.selectUser': 'Select user', 'adm.perm.roleNote': 'Roles are managed in Firebase Console only (RTDB roles/{uid} and Firestore firestoreRoles/{uid}). Clients can never write roles.',
+      'adm.perm.selectUser': 'Select user', 'adm.perm.roleNote': 'Roles are managed in Firebase Console only (Firestore roles/{uid} — only admin / subadmin entries exist; everyone else is a regular user). Clients can never write roles.',
       'adm.perm.canCreate': 'Can create posts', 'adm.perm.canShare': 'Can share links', 'adm.perm.canEditOwn': 'Can edit own posts', 'adm.perm.banned': 'Banned', 'adm.perm.timeout': 'Timeout until',
       'adm.perm.save': 'Save restrictions', 'adm.perm.saved': 'Restrictions saved.', 'adm.perm.blocked': 'You cannot modify this account.',
       'adm.shares.limitTitle': 'Daily share limit', 'adm.shares.limitHint': 'Maximum number of share links each user can create per day (0–100). Admin only.',
@@ -72,7 +74,7 @@
       'adm.sc.autoTitle': 'Auto-approve signups', 'adm.sc.autoText': 'New accounts become approved immediately instead of waiting for review.',
       'adm.sc.limitTitle': 'Daily share limit', 'adm.sc.limitText': 'Share links each user may create per day.',
       'adm.sc.msgTitle': 'Maintenance message', 'adm.sc.msgText': 'Shown on the lockdown screen.',
-      'adm.sc.save': 'Save site control', 'adm.sc.saved': 'Site control saved (RTDB + Firestore mirror).',
+      'adm.sc.save': 'Save site control', 'adm.sc.saved': 'Site control saved.',
       'adm.logs.action': 'Action', 'adm.logs.actor': 'Actor', 'adm.logs.target': 'Target', 'adm.logs.meta': 'Meta', 'adm.logs.cookie': 'Cookie ID',
       'adm.trash.posts': 'Deleted posts', 'adm.trash.links': 'Deleted share links',
       'adm.reauth.title': 'Confirm password to hard delete', 'adm.reauth.text': 'Permanent deletion cannot be undone. Enter your password to re-authenticate.',
@@ -83,7 +85,10 @@
       'adm.export.posts': 'Posts', 'adm.export.users': 'Users', 'adm.export.logs': 'Audit logs', 'adm.export.activity': 'Activity',
       'adm.action.denied': 'You do not have permission for this action.', 'adm.action.failed': 'Action failed. Please try again.', 'adm.action.done': 'Done.',
       'adm.userApproved': 'User approved.', 'adm.userRejected': 'User rejected.', 'adm.postSoftDeleted': 'Post soft-deleted (restorable from Trash).', 'adm.postRestored': 'Post restored.',
-      'adm.linkSoftDeleted': 'Share link soft-deleted.', 'adm.linkRestored': 'Share link restored.', 'adm.linkCopied': 'Link copied!', 'adm.deletedBadge': 'Deleted', 'adm.cancel': 'Cancel'
+      'adm.linkSoftDeleted': 'Share link soft-deleted.', 'adm.linkRestored': 'Share link restored.', 'adm.linkCopied': 'Link copied!', 'adm.deletedBadge': 'Deleted', 'adm.cancel': 'Cancel',
+      'adm.self.title': 'Your admin account is not approved yet', 'adm.self.text': 'Your account status is “{status}”. As an admin you can approve your own account (approvedBy = your own UID).',
+      'adm.self.button': '✓ Approve my account (self-approve)', 'adm.self.done': 'Your account is now approved (self-approved).', 'adm.self.denied': 'Only an admin can self-approve.',
+      'adm.approvedBy': 'Approved by', 'adm.approvedBySelf': '(self)', 'adm.approvedByAuto': 'auto-approved', 'adm.notApproved': 'not approved', 'adm.approvedAt': 'Approved at'
     },
     ko: {
       'adm.title': '관리자 콘솔', 'adm.signinSub': '관리자 또는 부관리자 계정으로 로그인하세요.', 'adm.email': '이메일', 'adm.password': '비밀번호', 'adm.signIn': '로그인',
@@ -100,7 +105,7 @@
       'adm.approve': '승인', 'adm.reject': '거절', 'adm.view': '보기', 'adm.softDelete': '소프트 삭제', 'adm.restore': '복구', 'adm.hardDelete': '영구 삭제', 'adm.copyLink': '링크 복사', 'adm.copy': '복사',
       'adm.noUsers': '조건에 맞는 사용자가 없습니다.', 'adm.noPosts': '게시물이 없습니다.', 'adm.noLogs': '로그가 없습니다.', 'adm.noLinks': '공유 링크가 없습니다.', 'adm.noTrash': '휴지통이 비어 있습니다.',
       'adm.subadminNote': '부관리자 계정은 관리자·부관리자 계정을 수정할 수 없습니다.',
-      'adm.perm.selectUser': '사용자 선택', 'adm.perm.roleNote': '역할은 Firebase Console에서만 관리합니다(RTDB roles/{uid}, Firestore firestoreRoles/{uid}). 클라이언트는 역할을 쓸 수 없습니다.',
+      'adm.perm.selectUser': '사용자 선택', 'adm.perm.roleNote': '역할은 Firebase Console에서만 관리합니다(Firestore roles/{uid} — admin/subadmin 항목만 존재하며, 없으면 일반 user입니다). 클라이언트는 역할을 쓸 수 없습니다.',
       'adm.perm.canCreate': '게시물 작성 가능', 'adm.perm.canShare': '공유 링크 생성 가능', 'adm.perm.canEditOwn': '본인 게시물 편집 가능', 'adm.perm.banned': '정지', 'adm.perm.timeout': '제한 해제 시각',
       'adm.perm.save': '제한 저장', 'adm.perm.saved': '제한을 저장했습니다.', 'adm.perm.blocked': '이 계정은 수정할 수 없습니다.',
       'adm.shares.limitTitle': '일일 공유 한도', 'adm.shares.limitHint': '사용자별 하루 공유 링크 생성 한도(0~100). 관리자 전용.',
@@ -111,7 +116,7 @@
       'adm.sc.autoTitle': '가입 자동 승인', 'adm.sc.autoText': '새 계정을 검토 없이 즉시 승인합니다.',
       'adm.sc.limitTitle': '일일 공유 한도', 'adm.sc.limitText': '사용자별 하루 공유 링크 생성 한도.',
       'adm.sc.msgTitle': '점검 안내 문구', 'adm.sc.msgText': '잠금 화면에 표시됩니다.',
-      'adm.sc.save': '사이트 제어 저장', 'adm.sc.saved': '사이트 제어를 저장했습니다(RTDB + Firestore 미러).',
+      'adm.sc.save': '사이트 제어 저장', 'adm.sc.saved': '사이트 제어를 저장했습니다.',
       'adm.logs.action': '동작', 'adm.logs.actor': '주체', 'adm.logs.target': '대상', 'adm.logs.meta': '메타', 'adm.logs.cookie': '쿠키 ID',
       'adm.trash.posts': '삭제된 게시물', 'adm.trash.links': '삭제된 공유 링크',
       'adm.reauth.title': '영구 삭제 비밀번호 확인', 'adm.reauth.text': '영구 삭제는 되돌릴 수 없습니다. 비밀번호를 입력해 다시 인증하세요.',
@@ -122,7 +127,10 @@
       'adm.export.posts': '게시물', 'adm.export.users': '사용자', 'adm.export.logs': '감사 로그', 'adm.export.activity': '활동',
       'adm.action.denied': '이 작업을 수행할 권한이 없습니다.', 'adm.action.failed': '작업에 실패했습니다. 다시 시도하세요.', 'adm.action.done': '완료.',
       'adm.userApproved': '사용자를 승인했습니다.', 'adm.userRejected': '사용자를 거절했습니다.', 'adm.postSoftDeleted': '게시물을 소프트 삭제했습니다(휴지통에서 복구 가능).', 'adm.postRestored': '게시물을 복구했습니다.',
-      'adm.linkSoftDeleted': '공유 링크를 소프트 삭제했습니다.', 'adm.linkRestored': '공유 링크를 복구했습니다.', 'adm.linkCopied': '링크가 복사되었습니다!', 'adm.deletedBadge': '삭제됨', 'adm.cancel': '취소'
+      'adm.linkSoftDeleted': '공유 링크를 소프트 삭제했습니다.', 'adm.linkRestored': '공유 링크를 복구했습니다.', 'adm.linkCopied': '링크가 복사되었습니다!', 'adm.deletedBadge': '삭제됨', 'adm.cancel': '취소',
+      'adm.self.title': '내 관리자 계정이 아직 승인되지 않았습니다', 'adm.self.text': '현재 상태는 “{status}”입니다. 관리자는 본인 계정을 직접 승인할 수 있습니다(approvedBy = 본인 UID).',
+      'adm.self.button': '✓ 내 계정 승인 (자기 승인)', 'adm.self.done': '계정이 승인되었습니다 (자기 승인).', 'adm.self.denied': '관리자만 자기 승인할 수 있습니다.',
+      'adm.approvedBy': '승인자', 'adm.approvedBySelf': '(본인)', 'adm.approvedByAuto': '자동 승인', 'adm.notApproved': '미승인', 'adm.approvedAt': '승인 시각'
     }
   };
   function t(key, vars) {
@@ -140,8 +148,9 @@
     profile: null,
     section: 'overview',
     siteControl: { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' },
-    users: {}, roles: {}, shareLinks: {}, shareQuota: {},
+    users: {}, roles: {}, shareLinks: {}, shareQuotaToday: {},
     posts: [], logs: [], fsLoaded: false,
+    myProfile: null, dataUnsubs: [], roleUnsub: null, profileUnsub: null, quotaTimer: null,
     ui: { userFilter: 'all', userQuery: '', postFilter: 'live', postQuery: '', logQuery: '', logPrefix: 'all', permUid: '' },
     listenersAttached: false,
     booted: false,
@@ -225,8 +234,21 @@
   function showGate(id) {
     ['adminAuth', 'adminDenied', 'adminApp'].forEach((g) => { const el = document.getElementById(g); if (el) el.hidden = (g !== id); });
   }
+  function detachAdminListeners() {
+    if (state.roleUnsub) { try { state.roleUnsub(); } catch (e) {} state.roleUnsub = null; }
+    if (state.profileUnsub) { try { state.profileUnsub(); } catch (e) {} state.profileUnsub = null; }
+    state.myProfile = null;
+  }
+  function attachOwnProfileListener(uid) {
+    if (state.profileUnsub) { try { state.profileUnsub(); } catch (e) {} state.profileUnsub = null; }
+    state.profileUnsub = fdb.collection('users').doc(uid).onSnapshot((snap) => {
+      state.myProfile = snap.exists ? snap.data() : null;
+      if (isStaff()) renderSection();
+    }, () => {});
+  }
   function handleAuth(user) {
     if (!user) {
+      detachAdminListeners();
       state.user = null; state.role = 'none'; state.profile = null;
       showGate('adminAuth');
       return;
@@ -239,14 +261,17 @@
       state.fsLoaded = false;
       state.ui.permUid = '';
     }
-    // role listener
-    rtdb.ref('roles/' + user.uid).on('value', (snap) => {
-      state.role = snap.val() || 'user';
+    // role listener — roles/{uid} exists ONLY for admin / subadmin (Console-only); missing doc = regular user
+    if (state.roleUnsub) { try { state.roleUnsub(); } catch (e) {} state.roleUnsub = null; }
+    state.roleUnsub = fdb.collection('roles').doc(user.uid).onSnapshot((snap) => {
+      const rv = snap.exists ? String((snap.data() || {}).role || '') : '';
+      state.role = (rv === 'admin' || rv === 'subadmin') ? rv : 'user';
       applyStatic();
       if (state.role === 'admin' || state.role === 'subadmin') {
         showGate('adminApp');
         applyRoleVisibility();
         attachDataListeners();
+        attachOwnProfileListener(user.uid);
         if (!state.fsLoaded) loadFirestore();
         applyStatic();
         renderSection();
@@ -270,11 +295,47 @@
   function attachDataListeners() {
     if (state.listenersAttached) return;
     state.listenersAttached = true;
-    rtdb.ref('siteControl').on('value', (s) => { state.siteControl = Object.assign({}, DEFAULT_SC, s.val() || {}); renderSection(); }, () => {});
-    rtdb.ref('users').on('value', (s) => { state.users = s.val() || {}; renderSection(); }, () => {});
-    rtdb.ref('roles').on('value', (s) => { state.roles = s.val() || {}; renderSection(); }, () => {});
-    rtdb.ref('shareLinks').on('value', (s) => { state.shareLinks = s.val() || {}; renderSection(); }, () => {});
-    rtdb.ref('shareQuota').on('value', (s) => { state.shareQuota = s.val() || {}; renderSection(); }, () => {});
+    state.dataUnsubs.push(fdb.collection('siteControl').doc('state').onSnapshot((snap) => {
+      state.siteControl = Object.assign({}, DEFAULT_SC, snap.exists ? (snap.data() || {}) : {});
+      renderSection();
+    }, () => {}));
+    state.dataUnsubs.push(fdb.collection('users').onSnapshot((snap) => {
+      const map = {};
+      snap.docs.forEach((d) => { map[d.id] = d.data(); });
+      state.users = map;
+      renderSection();
+      scheduleQuotaRefresh();
+    }, () => {}));
+    state.dataUnsubs.push(fdb.collection('roles').onSnapshot((snap) => {
+      const map = {};
+      snap.docs.forEach((d) => { const v = d.data() || {}; if (v.role === 'admin' || v.role === 'subadmin') map[d.id] = v.role; });
+      state.roles = map;
+      renderSection();
+    }, () => {}));
+    state.dataUnsubs.push(fdb.collection('shareLinks').onSnapshot((snap) => {
+      const map = {};
+      snap.docs.forEach((d) => { map[d.id] = d.data(); });
+      state.shareLinks = map;
+      renderSection();
+    }, () => {}));
+    scheduleQuotaRefresh();
+  }
+  function scheduleQuotaRefresh() {
+    clearTimeout(state.quotaTimer);
+    state.quotaTimer = setTimeout(refreshQuotaToday, 100);
+  }
+  async function refreshQuotaToday() {
+    const today = localDateStr();
+    const uids = Object.keys(state.users || {});
+    const next = {};
+    for (let i = 0; i < uids.length; i++) {
+      try {
+        const snap = await fdb.collection('shareQuota').doc(uids[i]).collection('days').doc(today).get();
+        if (snap.exists) next[uids[i]] = Number((snap.data() || {}).count || 0);
+      } catch (e) { /* ignore */ }
+    }
+    state.shareQuotaToday = next;
+    if (state.section === 'shares') renderSection();
   }
   async function loadFirestore() {
     try {
@@ -288,33 +349,34 @@
     state.fsLoaded = true;
     renderSection();
   }
-  function roleOfUid(uid) { return state.roles[uid] || 'user'; }
+  function roleOfUid(uid) { const r = state.roles[uid]; return (r === 'admin' || r === 'subadmin') ? r : 'user'; }
   function userName(uid) { const u = state.users[uid]; return u ? (u.email || u.displayName || uid) : uid; }
 
   /* ── actions ── */
-  async function mirrorUserState(uid, patch) {
-    const u = state.users[uid] || {};
-    const r = (patch && patch.restrictions) || u.restrictions || {};
-    const doc = {
-      status: (patch && patch.status) || u.status || 'pending',
-      canCreate: r.canCreate !== false, canShare: r.canShare !== false, canEditOwn: r.canEditOwn !== false,
-      banned: r.banned === true, timeoutUntil: Number(r.timeoutUntil || 0),
-      updatedAt: Date.now(), updatedBy: state.user.uid,
-    };
-    try { await fdb.collection('userStates').doc(uid).set(doc); return true; }
-    catch (e) { console.warn('[WM Admin] userStates mirror failed', e); return false; }
-  }
   async function setUserStatus(uid, status) {
     const target = state.users[uid]; if (!target) return;
     const targetRole = roleOfUid(uid);
     if (!isAdmin() && (targetRole === 'admin' || targetRole === 'subadmin')) { toast(t('adm.action.denied'), 'red'); return; }
+    if (!isAdmin() && uid === state.user.uid) { toast(t('adm.action.denied'), 'red'); return; }
     const now = Date.now();
+    const patch = status === 'approved'
+      ? { status: 'approved', approvedBy: state.user.uid, approvedAt: now }
+      : { status: status, approvedBy: '', approvedAt: 0 };
     try {
-      await rtdb.ref('users/' + uid).update({ status: status, statusUpdatedAt: now, statusUpdatedBy: state.user.uid });
+      await fdb.collection('users').doc(uid).update(patch);
     } catch (e) { toast(t('adm.action.failed'), 'red'); return; }
-    await mirrorUserState(uid, { status: status });
     logAction(status === 'approved' ? 'admin.user_approve' : 'admin.user_reject', 'user', uid, { status: status });
     toast(status === 'approved' ? t('adm.userApproved') : t('adm.userRejected'), 'green');
+  }
+  async function selfApproveAdmin() {
+    if (!state.user || state.role !== 'admin') { toast(t('adm.self.denied'), 'red'); return; }
+    const uid = state.user.uid;
+    const now = Date.now();
+    try {
+      await fdb.collection('users').doc(uid).update({ status: 'approved', approvedBy: uid, approvedAt: now });
+    } catch (e) { toast(t('adm.action.failed'), 'red'); return; }
+    logAction('admin.self_approve', 'user', uid, { self: true, approvedBy: uid });
+    toast(t('adm.self.done'), 'green');
   }
   async function saveRestrictions(uid) {
     const target = state.users[uid]; if (!target) return;
@@ -328,9 +390,8 @@
       timeoutUntil: (() => { const v = ($('#permTimeout') || {}).value; if (!v) return 0; const ms = new Date(v).getTime(); return isNaN(ms) ? 0 : ms; })(),
     };
     try {
-      await rtdb.ref('users/' + uid).update({ restrictions: restrictions });
+      await fdb.collection('users').doc(uid).update({ restrictions: restrictions });
     } catch (e) { toast(t('adm.action.failed'), 'red'); return; }
-    await mirrorUserState(uid, { restrictions: restrictions });
     logAction('admin.restrictions_update', 'user', uid, restrictions);
     toast(t('adm.perm.saved'), 'green');
   }
@@ -361,8 +422,8 @@
   async function shareLinkSoftDelete(id, restore) {
     const now = Date.now();
     try {
-      if (restore) await rtdb.ref('shareLinks/' + id).update({ deleted: false, deletedAt: 0, deletedBy: '' });
-      else await rtdb.ref('shareLinks/' + id).update({ deleted: true, deletedAt: now, deletedBy: state.user.uid });
+      if (restore) await fdb.collection('shareLinks').doc(id).update({ deleted: false, deletedAt: 0, deletedBy: '' });
+      else await fdb.collection('shareLinks').doc(id).update({ deleted: true, deletedAt: now, deletedBy: state.user.uid });
       logAction(restore ? 'admin.share_restore' : 'admin.share_soft_delete', 'shareLink', id, {});
       toast(restore ? t('adm.linkRestored') : t('adm.linkSoftDeleted'), 'green');
     } catch (e) { toast(t('adm.action.failed'), 'red'); }
@@ -384,10 +445,14 @@
     const input = $('#admDailyLimitInput'); if (!input) return;
     const val = Number(input.value);
     if (!Number.isInteger(val) || val < 0 || val > 100) { toast(t('adm.action.failed'), 'red'); return; }
+    const cur = state.siteControl || {};
+    const obj = {
+      readOnly: !!cur.readOnly, lockdown: !!cur.lockdown, autoApproveSignup: !!cur.autoApproveSignup,
+      dailyShareLimit: val, maintenanceMessage: String(cur.maintenanceMessage || '').slice(0, 500),
+      updatedAt: Date.now(), updatedBy: state.user.uid,
+    };
     try {
-      await rtdb.ref('siteControl/dailyShareLimit').set(val);
-      const mirror = Object.assign({}, state.siteControl, { dailyShareLimit: val, updatedAt: Date.now(), updatedBy: state.user.uid });
-      try { await fdb.collection('siteControl').doc('state').set({ readOnly: !!mirror.readOnly, lockdown: !!mirror.lockdown, autoApproveSignup: !!mirror.autoApproveSignup, dailyShareLimit: val, maintenanceMessage: String(mirror.maintenanceMessage || ''), updatedAt: mirror.updatedAt, updatedBy: state.user.uid }); } catch (e) {}
+      await fdb.collection('siteControl').doc('state').set(obj);
       logAction('admin.daily_limit_update', 'siteControl', 'dailyShareLimit', { value: val });
       toast(t('adm.shares.limitSaved'), 'green');
     } catch (e) { toast(t('adm.action.failed'), 'red'); }
@@ -400,14 +465,14 @@
     const limitNum = Number(($('#scDailyLimit') || {}).value);
     const msg = String(($('#scMessage') || {}).value || '');
     if (!Number.isInteger(limitNum) || limitNum < 0 || limitNum > 100) { toast(t('adm.action.failed'), 'red'); return; }
-    const obj = { readOnly: ro, lockdown: lk, autoApproveSignup: aa, dailyShareLimit: limitNum, maintenanceMessage: msg.slice(0, 500) };
+    const obj = {
+      readOnly: ro, lockdown: lk, autoApproveSignup: aa, dailyShareLimit: limitNum,
+      maintenanceMessage: msg.slice(0, 500), updatedAt: Date.now(), updatedBy: state.user.uid,
+    };
     try {
-      await rtdb.ref('siteControl').set(obj);
+      await fdb.collection('siteControl').doc('state').set(obj);
     } catch (e) { toast(t('adm.action.failed'), 'red'); return; }
-    const mirror = Object.assign({}, obj, { updatedAt: Date.now(), updatedBy: state.user.uid });
-    try { await fdb.collection('siteControl').doc('state').set(mirror); }
-    catch (e) { console.warn('[WM Admin] siteControl mirror write failed', e); }
-    logAction('admin.site_control_update', 'siteControl', 'state', obj);
+    logAction('admin.site_control_update', 'siteControl', 'state', { readOnly: ro, lockdown: lk, autoApproveSignup: aa, dailyShareLimit: limitNum });
     toast(t('adm.sc.saved'), 'green');
   }
   function openReauthModal(kind, id) {
@@ -444,7 +509,7 @@
           state.posts = state.posts.filter((p) => p.id !== id);
           logAction('admin.hard_delete_post', 'post', id, { permanent: true });
         } else if (kind === 'share') {
-          await rtdb.ref('shareLinks/' + id).remove();
+          await fdb.collection('shareLinks').doc(id).delete();
           logAction('admin.hard_delete_share', 'shareLink', id, { permanent: true });
         }
         closeModal();
@@ -539,6 +604,30 @@
   function statusBadge(status) { return '<span class="badge ' + esc(status || 'pending') + '">' + esc(status || 'pending') + '</span>'; }
   function roleBadge(role) { return '<span class="badge ' + (role === 'admin' ? 'admin' : role === 'subadmin' ? 'subadmin' : 'user') + '">' + esc(role || 'user') + '</span>'; }
 
+  function uidLabel(uid) {
+    if (!uid) return '';
+    const u = state.users[uid];
+    return u ? (u.email || u.displayName || uid) : uid;
+  }
+  function approvedByHtml(u) {
+    if (!u || u.status !== 'approved') return '';
+    const by = String(u.approvedBy || '');
+    let txt;
+    if (!by) txt = t('adm.approvedByAuto');
+    else if (by === u.uid) txt = by + ' ' + t('adm.approvedBySelf');
+    else txt = uidLabel(by) + (uidLabel(by) !== by ? ' (' + by + ')' : '');
+    return '<div class="mono" style="font-size:11.5px;opacity:.85" data-approved-by="' + escAttr(by) + '">' + esc(t('adm.approvedBy')) + ': ' + esc(txt) + '</div>';
+  }
+  function escAttr(s) { return esc(s); }
+  function selfApprovePanelHtml() {
+    if (!isAdmin() || !state.user || !state.myProfile) return '';
+    const st = state.myProfile.status || 'pending';
+    if (st === 'approved') return '';
+    return '<div class="panel" id="selfApprovePanel"><h2>⚠ ' + esc(t('adm.self.title')) + '</h2>' +
+      '<p class="panel-hint">' + esc(t('adm.self.text', { status: st })) + '</p>' +
+      '<button class="btn primary" type="button" data-act="self-approve" data-uid="' + escAttr(state.user.uid) + '">' + esc(t('adm.self.button')) + '</button></div>';
+  }
+
   function renderOverview() {
     const posts = state.posts || [];
     const live = posts.filter((p) => !p.deleted).length;
@@ -548,7 +637,8 @@
     const links = Object.keys(state.shareLinks || {});
     const clicks = links.reduce((a, id) => a + (Number((state.shareLinks[id] || {}).clickCount) || 0), 0);
     const sc = state.siteControl;
-    let h = '<div class="stat-grid">' +
+    let h = selfApprovePanelHtml();
+    h += '<div class="stat-grid">' +
       statCard(t('adm.stat.totalPosts'), posts.length) + statCard(t('adm.stat.livePosts'), live) +
       statCard(t('adm.stat.totalUsers'), users.length) + statCard(t('adm.stat.pending'), pending) +
       statCard(t('adm.stat.approved'), approved) + statCard(t('adm.stat.shareLinks'), links.length) +
@@ -579,7 +669,8 @@
         return true;
       })
       .sort((a, b) => { const rank = (s) => s === 'pending' ? 0 : s === 'approved' ? 1 : 2; const r = rank(a.status) - rank(b.status); return r !== 0 ? r : (b.createdAt || 0) - (a.createdAt || 0); });
-    let h = '<div class="hint-box">' + esc(t('adm.perm.roleNote')) + '</div>';
+    let h = selfApprovePanelHtml();
+    h += '<div class="hint-box">' + esc(t('adm.perm.roleNote')) + '</div>';
     if (!isAdmin()) h += '<div class="warn-box">' + esc(t('adm.subadminNote')) + '</div>';
     h += '<div class="toolbar"><input type="search" id="admUserSearch" placeholder="' + esc(t('adm.searchUsers')) + '" value="' + esc(state.ui.userQuery) + '">' +
       ['all', 'pending', 'approved', 'rejected'].map((f) => '<button class="btn small' + (filter === f ? ' primary' : '') + '" data-act="user-filter" data-filter="' + f + '">' + esc(t('adm.filter.' + f)) + '</button>').join('') + '</div>';
@@ -592,7 +683,7 @@
       if (r.banned) flags += ' <span class="badge banned">banned</span>';
       if ((r.timeoutUntil || 0) > Date.now()) flags += ' <span class="badge pending">timeout</span>';
       h += '<tr data-uid="' + esc(u.uid) + '"><td><div><b>' + esc(u.email || '') + '</b></div><div class="mono">' + esc(u.displayName || '') + ' · ' + esc(u.uid) + '</div></td>' +
-        '<td>' + roleBadge(u.role) + '</td><td>' + statusBadge(u.status) + flags + '</td><td class="mono">' + esc(fmtDate(u.createdAt)) + '</td>' +
+        '<td>' + roleBadge(u.role) + '</td><td>' + statusBadge(u.status) + flags + approvedByHtml(u) + '</td><td class="mono">' + esc(fmtDate(u.createdAt)) + '</td>' +
         '<td><div class="row-actions">' +
         (u.status !== 'approved' ? '<button class="btn small green" data-act="approve" data-uid="' + esc(u.uid) + '"' + (locked ? ' disabled' : '') + '>' + esc(t('adm.approve')) + '</button>' : '') +
         (u.status !== 'rejected' ? '<button class="btn small danger" data-act="reject" data-uid="' + esc(u.uid) + '"' + (locked ? ' disabled' : '') + '>' + esc(t('adm.reject')) + '</button>' : '') +
@@ -618,6 +709,7 @@
       uids.map((id) => '<option value="' + esc(id) + '"' + (id === uid ? ' selected' : '') + '>' + esc((state.users[id] || {}).email || id) + ' — ' + esc(roleOfUid(id)) + ' — ' + esc((state.users[id] || {}).status || '') + '</option>').join('') + '</select></div>';
     if (!uid) return h + '<div class="empty-state">' + esc(t('adm.noUsers')) + '</div></div>';
     if (locked) h += '<div class="warn-box">' + esc(t('adm.perm.blocked')) + '</div>';
+    h += '<div class="mono" id="permApprovalInfo" style="margin:6px 0 10px;font-size:12px">' + esc(t('adm.approvedBy')) + ': ' + esc((u.status === 'approved' ? (u.approvedBy ? (u.approvedBy === uid ? u.approvedBy + ' ' + t('adm.approvedBySelf') : uidLabel(u.approvedBy) + ' (' + u.approvedBy + ')') : t('adm.approvedByAuto')) : t('adm.notApproved'))) + (u.status === 'approved' && u.approvedAt ? ' · ' + esc(t('adm.approvedAt')) + ' ' + esc(fmtDate(u.approvedAt)) : '') + '</div>';
     h += '<div class="two-col form-grid">' +
       permToggle('permCanCreate', t('adm.perm.canCreate'), r.canCreate !== false, locked) +
       permToggle('permCanShare', t('adm.perm.canShare'), r.canShare !== false, locked) +
@@ -670,7 +762,7 @@
     h += '<div class="toolbar"><input type="number" id="admDailyLimitInput" min="0" max="100" step="1" style="max-width:140px" value="' + esc(limit) + '"' + (isAdmin() ? '' : ' disabled') + '>' +
       '<button class="btn primary" type="button" data-act="save-sharelimit"' + (isAdmin() ? '' : ' disabled') + '>' + esc(t('adm.shares.saveLimit')) + '</button></div></div>';
     h += '<div class="panel"><h2>' + esc(t('adm.shares.quotaToday')) + '</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + esc(t('adm.col.user')) + '</th><th>used / limit</th></tr></thead><tbody>';
-    const qToday = Object.keys(state.shareQuota || {}).map((uid) => [uid, Number((state.shareQuota[uid] || {})[today] || 0)]).filter((x) => x[1] > 0);
+    const qToday = Object.keys(state.shareQuotaToday || {}).map((uid) => [uid, Number(state.shareQuotaToday[uid] || 0)]).filter((x) => x[1] > 0);
     if (!qToday.length) h += '<tr><td colspan="2"><div class="empty-state">—</div></td></tr>';
     qToday.forEach(([uid, used]) => { h += '<tr><td>' + esc(userName(uid)) + '</td><td>' + used + ' / ' + esc(limit) + '</td></tr>'; });
     h += '</tbody></table></div></div>';
@@ -785,6 +877,7 @@
     const id = btn.getAttribute('data-id');
     const uid = btn.getAttribute('data-uid');
     if (act === 'user-filter') { state.ui.userFilter = btn.getAttribute('data-filter'); renderSection(); }
+    else if (act === 'self-approve') selfApproveAdmin();
     else if (act === 'approve') setUserStatus(uid, 'approved');
     else if (act === 'reject') setUserStatus(uid, 'rejected');
     else if (act === 'save-perm') saveRestrictions(uid);
@@ -798,7 +891,7 @@
     else if (act === 'save-site-control') saveSiteControl();
     else if (act === 'hard-post') openReauthModal('post', id);
     else if (act === 'hard-share') openReauthModal('share', id);
-    else if (act === 'refresh-fs') { state.fsLoaded = false; loadFirestore(); }
+    else if (act === 'refresh-fs') { state.fsLoaded = false; loadFirestore(); scheduleQuotaRefresh(); }
     else if (act === 'log-prefix') { state.ui.logPrefix = btn.getAttribute('data-prefix'); renderSection(); }
     else if (act === 'seed') seedOfficialPosts();
     else if (act === 'export') exportData(btn.getAttribute('data-kind'), btn.getAttribute('data-format'));

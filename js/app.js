@@ -2,8 +2,10 @@
    Windows Manual For Developers — js/app.js
    Shared core for desktop.html and mobile.html.
    · firebaseConfig is embedded inline here (no separate firebase-config.js).
-   · Realtime Database: siteControl, roles, users, shareQuota, shareLinks
-   · Cloud Firestore: posts, users -> activity subcollections, shareVisits, logs
+   · Cloud Firestore ONLY (single source of truth):
+       roles/{uid}, users/{uid}, siteControl/state, shareQuota/{uid}/days/{date},
+       shareLinks/{shareId}, posts/{postId}, users/{uid}/activity_*,
+       shareVisits/{visitId}, logs/{logId}
    ========================================================================== */
 (function () {
   'use strict';
@@ -12,7 +14,6 @@
   const firebaseConfig = {
     apiKey: "AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU",
     authDomain: "windows-manual-for-developers.firebaseapp.com",
-    databaseURL: "https://windows-manual-for-developers-default-rtdb.asia-southeast1.firebasedatabase.app",
     projectId: "windows-manual-for-developers",
     storageBucket: "windows-manual-for-developers.firebasestorage.app",
     messagingSenderId: "654126643210",
@@ -26,7 +27,6 @@
   }
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   const auth = firebase.auth();
-  const rtdb = firebase.database();
   const fdb = firebase.firestore();
 
   /* ── tiny helpers ── */
@@ -374,7 +374,7 @@
     setCookie('wm_lang', state.lang, 31536000);
     try { localStorage.setItem('wm_lang', state.lang); } catch (e) {}
     if (persist !== false && state.user && state.profile && state.profile.lang !== state.lang) {
-      rtdb.ref('users/' + state.user.uid).update({ lang: state.lang, lastSeenAt: Date.now(), lastUserAgent: ua400() }).catch(() => {});
+      fdb.collection('users').doc(state.user.uid).update({ lang: state.lang, lastSeenAt: Date.now(), lastUserAgent: ua400() }).catch(() => {});
     }
     applyStaticI18n();
     rerenderCurrentView();
@@ -952,25 +952,37 @@
     }
     const uid = state.user.uid;
     const today = localDateStr();
-    let used = 0;
-    try {
-      const qs = await rtdb.ref('shareQuota/' + uid + '/' + today).once('value');
-      used = Number(qs.val() || 0);
-    } catch (e) { used = 0; }
     const limit = Number(state.siteControl.dailyShareLimit === undefined || state.siteControl.dailyShareLimit === null ? 5 : state.siteControl.dailyShareLimit);
-    if (used >= limit) {
-      toast(t('share.quotaReached'), 'red');
-      logAction('security.share_quota_exceeded', 'post', post.id, { used: used, limit: limit });
-      return;
+    const quotaRef = fdb.collection('shareQuota').doc(uid).collection('days').doc(today);
+    let used = 0;
+    let incremented = false;
+    for (let attempt = 0; attempt < 3 && !incremented; attempt++) {
+      let snap = null;
+      try { snap = await quotaRef.get(); } catch (e) { snap = null; }
+      used = snap && snap.exists ? Number((snap.data() || {}).count || 0) : 0;
+      if (used >= limit) {
+        toast(t('share.quotaReached'), 'red');
+        logAction('security.share_quota_exceeded', 'post', post.id, { used: used, limit: limit });
+        return;
+      }
+      try {
+        if (snap && snap.exists) await quotaRef.update({ count: used + 1 });
+        else await quotaRef.set({ count: 1 });
+        incremented = true;
+      } catch (e) {
+        if (attempt === 2) {
+          toast(t('auth.errGeneric'), 'red');
+          logAction('security.share_create_denied', 'post', post.id, { code: String(e && e.code ? e.code : e) });
+          return;
+        }
+      }
     }
+    if (!incremented) return;
     const shareId = 'sh_' + randomId(12);
     const now = Date.now();
     const link = { creatorUid: uid, postId: post.id, createdAt: now, deleted: false, deletedAt: 0, deletedBy: '', clickCount: 0, quotaDate: today };
-    const updates = {};
-    updates['shareLinks/' + shareId] = link;
-    updates['shareQuota/' + uid + '/' + today] = used + 1;
     try {
-      await rtdb.ref().update(updates);
+      await fdb.collection('shareLinks').doc(shareId).set(link);
     } catch (e) {
       toast(t('auth.errGeneric'), 'red');
       logAction('security.share_create_denied', 'post', post.id, { code: String(e && e.code ? e.code : e) });
@@ -997,7 +1009,7 @@
     state.access = state.access || 'auth';
     if (state.access === 'lockdown') { renderAccessScreen(); return; }
     let link = null;
-    try { const snap = await rtdb.ref('shareLinks/' + shareId).once('value'); link = snap.val(); } catch (e) { link = null; }
+    try { const snap = await fdb.collection('shareLinks').doc(shareId).get(); if (snap.exists) link = snap.data(); } catch (e) { link = null; }
     if (!link) { showNotFound(t('share.notFoundTitle'), t('share.notFoundText')); return; }
     if (link.deleted) { showNotFound(t('share.deletedTitle'), t('share.deletedText')); return; }
     let post = null;
@@ -1009,7 +1021,7 @@
     // tracking (once per share id per page load)
     if (state.shareTracked !== shareId) {
       state.shareTracked = shareId;
-      try { await rtdb.ref('shareLinks/' + shareId).update({ clickCount: (Number(link.clickCount) || 0) + 1 }); } catch (e) {}
+      try { await fdb.collection('shareLinks').doc(shareId).update({ clickCount: (Number(link.clickCount) || 0) + 1 }); } catch (e) {}
       try {
         await fdb.collection('shareVisits').add({
           shareId: shareId, postId: link.postId, creatorUid: link.creatorUid,
@@ -1091,19 +1103,29 @@
   }
 
   /* ── shares view ── */
+  function detachShareListeners() {
+    if (state.shareLinksUnsub) { try { state.shareLinksUnsub(); } catch (e) {} }
+    if (state.quotaUnsub) { try { state.quotaUnsub(); } catch (e) {} }
+    state.shareLinksUnsub = null; state.quotaUnsub = null;
+    state.shareListenersAttached = false;
+  }
   function ensureShareData() {
     if (state.shareListenersAttached) return;
+    if (!state.user) return;
     state.shareListenersAttached = true;
-    rtdb.ref('shareLinks').on('value', (snap) => {
-      state.shareLinks = snap.val() || {};
+    const uid = state.user.uid;
+    const today = localDateStr();
+    state.shareLinksUnsub = fdb.collection('shareLinks').where('creatorUid', '==', uid).onSnapshot((snap) => {
+      const map = {};
+      snap.docs.forEach((d) => { map[d.id] = d.data(); });
+      state.shareLinks = map;
       if (state.view === 'shares' && state.access === 'ok') renderShares();
     }, () => {});
-    if (state.user) {
-      rtdb.ref('shareQuota/' + state.user.uid).on('value', (snap) => {
-        state.myQuota = snap.val() || {};
-        if (state.view === 'shares' && state.access === 'ok') renderShares();
-      }, () => {});
-    }
+    state.quotaUnsub = fdb.collection('shareQuota').doc(uid).collection('days').doc(today).onSnapshot((snap) => {
+      state.myQuota = {};
+      if (snap.exists) state.myQuota[today] = Number((snap.data() || {}).count || 0);
+      if (state.view === 'shares' && state.access === 'ok') renderShares();
+    }, () => {});
   }
   function renderShares() {
     showView('view-shares');
@@ -1142,10 +1164,10 @@
     const now = Date.now();
     try {
       if (action === 'delete') {
-        await rtdb.ref('shareLinks/' + id).update({ deleted: true, deletedAt: now, deletedBy: state.user.uid });
+        await fdb.collection('shareLinks').doc(id).update({ deleted: true, deletedAt: now, deletedBy: state.user.uid });
         logAction('share.delete', 'shareLink', id, { soft: true });
       } else if (action === 'restore') {
-        await rtdb.ref('shareLinks/' + id).update({ deleted: false, deletedAt: 0, deletedBy: '' });
+        await fdb.collection('shareLinks').doc(id).update({ deleted: false, deletedAt: 0, deletedBy: '' });
         logAction('share.restore', 'shareLink', id, {});
       }
     } catch (e) {
@@ -1523,16 +1545,11 @@
       email: user.email || '', displayName: displayName, status: status, lang: state.lang,
       restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 },
       createdAt: now, lastSeenAt: now, lastUserAgent: ua400(),
+      approvedBy: '', approvedAt: status === 'approved' ? now : 0,
     };
     try {
-      await rtdb.ref('users/' + uid).set(profile);
+      await fdb.collection('users').doc(uid).set(profile);
     } catch (e) { console.warn('[WM] profile create failed', e); }
-    try {
-      await fdb.collection('userStates').doc(uid).set({
-        status: status, canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0,
-        updatedAt: now, updatedBy: uid,
-      });
-    } catch (e) { /* mirror may already exist */ }
     return profile;
   }
   async function doSignUp(email, password, displayName, lang) {
@@ -1546,18 +1563,16 @@
       state.lang = lang === 'ko' ? 'ko' : 'en';
       setCookie('wm_lang', state.lang, 31536000);
       applyStaticI18n();
-      // write the profile directly so status / lang are right from the start
+      // write the merged Firestore profile directly so status / lang are right from the start
       const now = Date.now();
       const status = state.siteControl.autoApproveSignup ? 'approved' : 'pending';
       const profile = {
         email: user.email || '', displayName: displayName.slice(0, 60), status: status, lang: state.lang,
         restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 },
         createdAt: now, lastSeenAt: now, lastUserAgent: ua400(),
+        approvedBy: '', approvedAt: status === 'approved' ? now : 0,
       };
-      try { await rtdb.ref('users/' + user.uid).set(profile); } catch (e) { console.warn('[WM] signup profile write failed', e); }
-      try {
-        await fdb.collection('userStates').doc(user.uid).set({ status: status, canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0, updatedAt: now, updatedBy: user.uid });
-      } catch (e) { console.warn('[WM] signup userStates mirror failed', e); }
+      try { await fdb.collection('users').doc(user.uid).set(profile); } catch (e) { console.warn('[WM] signup profile write failed', e); }
       logAction('auth.signup', 'user', user.uid, { lang: state.lang, status: status });
       const info = $('#authInfo');
       if (info) { info.textContent = status === 'approved' ? t('auth.signupApproved') : t('auth.signupPending'); info.hidden = false; }
@@ -1586,6 +1601,7 @@
     try { await auth.signOut(); } catch (e) {}
     state.profile = null; state.role = 'none'; state.selectedPost = null; state.shareBanner = null;
     state.posts = []; state.postsLoaded = false; state.activity = { codes: [], views: [], loaded: false };
+    state.shareLinks = {}; state.myQuota = {};
     state.view = 'manual';
     setAuthMode('signin');
     setHash('');
@@ -1733,8 +1749,8 @@
 
   /* ── firebase listeners ── */
   function attachSiteControlListener() {
-    rtdb.ref('siteControl').on('value', (snap) => {
-      const v = snap.val() || {};
+    fdb.collection('siteControl').doc('state').onSnapshot((snap) => {
+      const v = snap.exists ? (snap.data() || {}) : {};
       state.siteControl = Object.assign({}, DEFAULT_SC, v);
       renderBanners();
       // lockdown / read-only state may change access for everyone (including lifting lockdown)
@@ -1746,23 +1762,27 @@
     }, () => {});
   }
   function detachProfileListeners() {
-    if (state.listenerProfileUser) {
-      const uid = state.listenerProfileUser;
-      try { rtdb.ref('roles/' + uid).off(); } catch (e) {}
-      try { rtdb.ref('users/' + uid).off(); } catch (e) {}
-      state.listenerProfileUser = null;
+    if (state.profileUnsubs && state.profileUnsubs.length) {
+      state.profileUnsubs.forEach((u) => { try { u(); } catch (e) {} });
     }
+    state.profileUnsubs = [];
+    state.listenerProfileUser = null;
   }
   function attachProfileListeners(uid) {
     detachProfileListeners();
     state.listenerProfileUser = uid;
-    rtdb.ref('roles/' + uid).on('value', (snap) => {
-      state.role = snap.val() || 'user';
+    state.profileUnsubs = [];
+    // roles/{uid} exists ONLY for admin / subadmin (Console-only); missing doc = regular user
+    const roleUnsub = fdb.collection('roles').doc(uid).onSnapshot((snap) => {
+      const rv = snap.exists ? String((snap.data() || {}).role || '') : '';
+      state.role = (rv === 'admin' || rv === 'subadmin') ? rv : 'user';
       renderProfileUI(); renderBanners();
       evaluateAccess();
     }, () => { state.role = 'user'; evaluateAccess(); });
-    rtdb.ref('users/' + uid).on('value', (snap) => {
-      const v = snap.val();
+    state.profileUnsubs.push(roleUnsub);
+    // merged user profile + approval state in users/{uid}
+    const userUnsub = fdb.collection('users').doc(uid).onSnapshot((snap) => {
+      const v = snap.exists ? snap.data() : null;
       if (!v) {
         if (state.user && state.user.uid === uid) ensureProfile(state.user).then(() => {}).catch(() => {});
         return;
@@ -1780,6 +1800,7 @@
       renderProfileUI();
       evaluateAccess();
     }, () => {});
+    state.profileUnsubs.push(userUnsub);
   }
 
   function attachAuthListener() {
@@ -1787,19 +1808,20 @@
       if (user) {
         state.user = { uid: user.uid, email: user.email || '', displayName: user.displayName || '' };
         state.profileLangApplied = false;
-        // touch lastSeen (self update: only lastSeenAt/lastUserAgent change)
-        rtdb.ref('users/' + user.uid).once('value').then((snap) => {
-          if (snap.exists()) {
-            rtdb.ref('users/' + user.uid).update({ lastSeenAt: Date.now(), lastUserAgent: ua400() }).catch(() => {});
+        // touch lastSeen (self update: only lang/lastSeenAt/lastUserAgent may change)
+        fdb.collection('users').doc(user.uid).get().then((snap) => {
+          if (snap.exists) {
+            fdb.collection('users').doc(user.uid).update({ lastSeenAt: Date.now(), lastUserAgent: ua400() }).catch(() => {});
           } else {
-            ensureProfile(user).then(() => { attachProfileListeners(user.uid); }).catch(() => {});
+            ensureProfile(user).then(() => {}).catch(() => {});
           }
         }).catch(() => {});
         attachProfileListeners(user.uid);
       } else {
         detachProfileListeners();
+        detachShareListeners();
         state.user = null; state.role = 'none'; state.profile = null;
-        state.shareListenersAttached = false;
+        state.shareLinks = {}; state.myQuota = {};
         renderProfileUI(); renderBanners();
         if (state.shareRoute) { state.access = state.siteControl.lockdown ? 'lockdown' : 'auth'; renderAccessScreen(); }
         else { state.access = state.siteControl.lockdown ? 'lockdown' : 'auth'; renderAccessScreen(); }
@@ -1846,7 +1868,7 @@
 
     // if a share route exists, try to show it as soon as we know the auth state
     if (state.shareRoute) {
-      // give RTDB a moment; if not signed in the auth listener will call renderAccessScreen → handleShareRoute
+      // give Firestore a moment; if not signed in the auth listener will call renderAccessScreen → handleShareRoute
       setTimeout(() => { if (state.access === 'auth' || state.access === 'lockdown' || state.access === 'loading') { if (state.access !== 'lockdown') handleShareRoute(state.shareRoute); } }, 350);
     }
   }

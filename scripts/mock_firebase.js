@@ -3,30 +3,24 @@
    UI E2E tests ONLY: an in-memory fake Firebase compat SDK (browser side).
    Real Firebase network access: ZERO.
 
-   · Realtime Database(mock) + Cloud Firestore(mock) both evaluate the REAL
-     rules files (database.rules.json / firestore.rules) through
-     window.WMRuleEngine / window.WMFirestoreRuleEngine.
-   · Denied operations reject with PERMISSION_DENIED (code 'permission-denied'
-     for Firestore) and are recorded in window.__mockDenied.
-   · window.__WM_MOCK_SEED = { db: {...rtdb...}, fs: { 'posts/p1': {...}, ... }, accounts: { uid: {email, password} } }
-   · window.__WM_MOCK_RULES = { rtdb: {...parsed json...}, firestore: '...text...' }
+   · Cloud Firestore only (no Realtime Database mock at all).
+   · Every Firestore get/list/create/update/delete evaluates the REAL
+     firestore.rules text (window.__WM_MOCK_RULES.firestore) through
+     window.WMFirestoreRuleEngine.
+   · Denied operations reject with code 'permission-denied' and are recorded
+     in window.__mockDenied.
+   · window.__WM_MOCK_SEED = { fs: { 'posts/p1': {...}, ... }, accounts: { uid: {email, password} } }
    ========================================================================== */
 (function () {
   'use strict';
   if (window.firebase) return;
 
   const SEED = window.__WM_MOCK_SEED || {};
-  const DB_KEY = '__wm_mock_rtdb_v1';
   const FS_KEY = '__wm_mock_fs_v1';
   const ACC_KEY = '__wm_mock_accounts_v1';
   const AUTH_KEY = '__wm_mock_auth_user';
 
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
-
-  let DB;
-  try { const s = sessionStorage.getItem(DB_KEY); DB = s ? JSON.parse(s) : clone(SEED.db || {}); }
-  catch (e) { DB = clone(SEED.db || {}); }
-  function saveDb() { try { sessionStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch (e) {} }
 
   let FS;
   try { const s = sessionStorage.getItem(FS_KEY); FS = s ? JSON.parse(s) : clone(SEED.fs || {}); }
@@ -39,20 +33,18 @@
   })();
   function saveAccounts() { try { sessionStorage.setItem(ACC_KEY, JSON.stringify(accounts)); } catch (e) {} }
 
-  window.__mockOps = [];
   window.__mockReads = [];
   window.__mockDenied = [];
   window.__mockFsOps = [];
   window.__mockRuleChecks = 0;
-  window.__mockDocAccessMax = 0;
 
-  /* ── rule engines ── */
+  /* ── rule engine (Firestore only) ── */
   const RULES = window.__WM_MOCK_RULES || null;
-  const RTDB_ENGINE = (window.WMRuleEngine && RULES && RULES.rtdb) ? window.WMRuleEngine.createEngine(RULES.rtdb) : null;
-  const FS_ENGINE = (window.WMFirestoreRuleEngine && RULES && RULES.firestore) ? window.WMFirestoreRuleEngine.createEngine(RULES.firestore) : null;
-  if (!RTDB_ENGINE || !FS_ENGINE) {
-    console.error('[mock_firebase] rule engines/rules missing — refusing to run unenforced');
-    throw new Error('mock_firebase: WMRuleEngine, WMFirestoreRuleEngine and __WM_MOCK_RULES are required');
+  const FS_ENGINE = (window.WMFirestoreRuleEngine && RULES && RULES.firestore)
+    ? window.WMFirestoreRuleEngine.createEngine(RULES.firestore) : null;
+  if (!FS_ENGINE) {
+    console.error('[mock_firebase] Firestore rule engine/rules missing — refusing to run unenforced');
+    throw new Error('mock_firebase: WMFirestoreRuleEngine and __WM_MOCK_RULES.firestore are required');
   }
 
   /* ── auth ── */
@@ -127,7 +119,7 @@
         const spw = String(pw == null ? '' : pw);
         if (spw.length < 6) { reject(authError('auth/weak-password')); return; }
         let uid = 'uid-new' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        while (accounts[uid] || (DB.users && DB.users[uid])) uid = 'uid-new' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        while (accounts[uid]) uid = 'uid-new' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
         accounts[uid] = { email: String(email), password: String(pw), displayName: '' };
         saveAccounts();
         currentUser = makeUser(uid, String(email), '');
@@ -140,132 +132,6 @@
   };
 
   /* ══════════════════════════════════════════════════════════════════════
-     Realtime Database mock (rules-enforced via WMRuleEngine)
-     ══════════════════════════════════════════════════════════════════════ */
-  let listeners = [];
-  let pushSeq = 0;
-  const stripEmpty = (window.WMRuleEngine && typeof window.WMRuleEngine.stripEmptyObjects === 'function')
-    ? window.WMRuleEngine.stripEmptyObjects
-    : function (v) { return v; };
-  function resolveTs(v, now) {
-    if (v && typeof v === 'object') {
-      if (v['.sv'] === 'timestamp') return now;
-      const out = Array.isArray(v) ? [] : {};
-      Object.keys(v).forEach((k) => { const r = resolveTs(v[k], now); if (r !== undefined) out[k] = r; });
-      return out;
-    }
-    return v;
-  }
-  function normPath(p) { return String(p || '').split('/').filter(Boolean).join('/'); }
-  const INVALID_PATH_CHARS_RE = /[.#$\[\]\u0000-\u001F\u007F]/;
-  function validatePathArg(p) {
-    if (typeof p !== 'string' || p.trim() === '' || INVALID_PATH_CHARS_RE.test(p)) {
-      throw new Error('child failed: path argument was an invalid path = "' + String(p) + '".');
-    }
-  }
-  function getPath(path) {
-    const segs = normPath(path).split('/').filter(Boolean);
-    let cur = DB;
-    for (const s of segs) { if (cur == null || typeof cur !== 'object') return null; cur = cur[s]; }
-    return cur === undefined ? null : clone(cur);
-  }
-  function applySet(rootObj, path, val) {
-    const clean = stripEmpty(val);
-    const segs = normPath(path).split('/').filter(Boolean);
-    if (!segs.length) { Object.keys(rootObj).forEach((k) => delete rootObj[k]); if (clean && typeof clean === 'object') Object.keys(clean).forEach((k) => { rootObj[k] = clone(clean[k]); }); return rootObj; }
-    let cur = rootObj;
-    for (let i = 0; i < segs.length - 1; i++) { if (cur[segs[i]] == null || typeof cur[segs[i]] !== 'object') cur[segs[i]] = {}; cur = cur[segs[i]]; }
-    if (clean === null) delete cur[segs[segs.length - 1]]; else cur[segs[segs.length - 1]] = clone(clean);
-    return rootObj;
-  }
-  function setPath(path, val) {
-    const segs = normPath(path).split('/').filter(Boolean);
-    if (!segs.length) { const clean = cleanRoot(val); Object.keys(DB).forEach((k) => delete DB[k]); Object.keys(clean).forEach((k) => { DB[k] = clean[k]; }); saveDb(); return; }
-    applySet(DB, path, val); saveDb();
-  }
-  function cleanRoot(v) { const c = stripEmpty(v); return (c && typeof c === 'object') ? c : {}; }
-  function permissionError(kind, path, detail) {
-    const e = new Error('PERMISSION_DENIED: Permission denied (' + kind + ' ' + (path || '/') + (detail ? ' — ' + detail : '') + ')');
-    e.code = 'PERMISSION_DENIED'; return e;
-  }
-  function recordDenied(op, path, code, detail) { window.__mockDenied.push({ op: op, path: path || '', code: code || 'DENIED', detail: detail || '' }); }
-  function checkRead(path) {
-    window.__mockRuleChecks++;
-    const ok = RTDB_ENGINE.canRead(path, { auth: authCtx(), root: DB });
-    if (!ok) recordDenied('read', path, 'READ', '');
-    return ok;
-  }
-  function checkWrite(path, value, now) {
-    window.__mockRuleChecks++;
-    const res = RTDB_ENGINE.checkWrite(path, value, { auth: authCtx(), root: DB, now: now });
-    if (!res.allowed) recordDenied('write', path, res.code, res.detail || res.path || '');
-    return res;
-  }
-  function recordOp(op, path, value) { const rec = { op: op, path: path }; if (value !== undefined) rec.value = clone(value); window.__mockOps.push(rec); }
-  function makeSnap(path) { const v = getPath(path); return { key: normPath(path).split('/').pop() || null, val() { return clone(v); }, exists() { return v !== null && v !== undefined; } }; }
-  function related(a, b) { return a === b || a === '' || b === '' || a.indexOf(b + '/') === 0 || b.indexOf(a + '/') === 0; }
-  function notify(path) { listeners.slice().forEach((l) => { if (related(l.path, path)) { try { l.cb(makeSnap(l.path)); } catch (e) { console.error(e); } } }); }
-
-  function makeRef(path) {
-    path = normPath(path);
-    return {
-      key: path.split('/').pop() || null,
-      child(p) { validatePathArg(p); return makeRef(path ? path + '/' + p : p); },
-      once() {
-        window.__mockReads.push(path);
-        if (!checkRead(path)) return Promise.reject(permissionError('read', path));
-        return Promise.resolve(makeSnap(path));
-      },
-      on(ev, cb, cancelCb) {
-        if (!checkRead(path)) { if (typeof cancelCb === 'function') setTimeout(() => { try { cancelCb(permissionError('read', path)); } catch (e) {} }, 0); return cb; }
-        listeners.push({ path: path, cb: cb });
-        setTimeout(() => { try { cb(makeSnap(path)); } catch (e) { console.error(e); } }, 0);
-        return cb;
-      },
-      off(ev, cb) { if (cb) listeners = listeners.filter((l) => !(l.path === path && l.cb === cb)); else listeners = listeners.filter((l) => l.path !== path); },
-      set(val) {
-        const now = Date.now();
-        const resolved = resolveTs(val, now);
-        const clean = stripEmpty(resolved === undefined ? null : resolved);
-        const res = checkWrite(path, clean, now);
-        if (!res.allowed) return Promise.reject(permissionError('write', path, res.code));
-        recordOp('set', path, clean);
-        setPath(path, clean);
-        setTimeout(() => notify(path), 0);
-        return Promise.resolve();
-      },
-      remove() {
-        const now = Date.now();
-        const res = checkWrite(path, null, now);
-        if (!res.allowed) return Promise.reject(permissionError('write', path, res.code));
-        recordOp('remove', path);
-        setPath(path, null);
-        setTimeout(() => notify(path), 0);
-        return Promise.resolve();
-      },
-      update(obj) {
-        const now = Date.now();
-        const entries = Object.keys(obj).map((k) => [normPath((path ? path + '/' : '') + k), resolveTs(obj[k], now)]);
-        const temp = clone(DB);
-        for (const [p, rawVal] of entries) applySet(temp, p, rawVal === undefined ? null : rawVal);
-        for (const [p, rawVal] of entries) {
-          window.__mockRuleChecks++;
-          const res = RTDB_ENGINE.checkWrite(p, rawVal === undefined ? null : rawVal, { auth: authCtx(), root: DB, postRoot: temp, now: now });
-          if (!res.allowed) { recordDenied('write', p, res.code, res.detail || res.path || ''); return Promise.reject(permissionError('write', p, res.code)); }
-        }
-        DB = temp; saveDb();
-        if (!path) entries.forEach(([p, rawVal]) => recordOp('set', p, rawVal)); else recordOp('set', path, getPath(path));
-        setTimeout(() => notify(path), 0);
-        return Promise.resolve();
-      },
-    };
-  }
-  const dbObj = {
-    ref(path) { if (path === undefined) return makeRef(''); validatePathArg(path); return makeRef(path); },
-    ServerValue: { TIMESTAMP: { '.sv': 'timestamp' } },
-  };
-
-  /* ══════════════════════════════════════════════════════════════════════
      Cloud Firestore mock (rules-enforced via WMFirestoreRuleEngine)
      ══════════════════════════════════════════════════════════════════════ */
   function fsDenied(op, docPath) {
@@ -274,82 +140,113 @@
     e.code = 'permission-denied';
     return e;
   }
+  function recordDenied(op, path, code, detail) { window.__mockDenied.push({ op: op, path: path || '', code: code || 'DENIED', detail: detail || '' }); }
   function fsCtx() { return { auth: authCtx(), now: Date.now(), docs: FS }; }
   function docsInCollection(colPath) {
     const prefix = colPath + '/';
     return Object.keys(FS).filter((p) => p.indexOf(prefix) === 0 && p.slice(prefix.length).indexOf('/') < 0);
   }
+  function resolveSentinels(v, now) {
+    if (v && typeof v === 'object') {
+      if (v.__serverTs === true) return now;
+      if (typeof v.__increment === 'number') return v.__increment; // handled by caller normally
+      if (Array.isArray(v)) return v.map((x) => resolveSentinels(x, now));
+      const out = {};
+      Object.keys(v).forEach((k) => { out[k] = resolveSentinels(v[k], now); });
+      return out;
+    }
+    return v;
+  }
+
+  /* ── onSnapshot listeners ── */
+  let fsListeners = [];
+  let listenerSeq = 0;
+  function addFsListener(desc) {
+    desc._id = ++listenerSeq;
+    fsListeners.push(desc);
+    setTimeout(() => { try { desc.emit(); } catch (e) { /* ignore */ } }, 0);
+    return function unsubscribe() { fsListeners = fsListeners.filter((l) => l._id !== desc._id); };
+  }
+  function notifyFsListeners(changedPath) {
+    fsListeners.slice().forEach((l) => {
+      const hit = l.kind === 'doc' ? l.path === changedPath : (String(changedPath || '').indexOf(l.colPath + '/') === 0);
+      if (!hit) return;
+      setTimeout(() => { try { l.emit(); } catch (e) { /* ignore */ } }, 0);
+    });
+  }
+
   function fsDocRef(docPath) {
-    return {
-      id: docPath.split('/').pop(),
+    const id = docPath.split('/').pop();
+    const snapOf = () => {
+      const exists = Object.prototype.hasOwnProperty.call(FS, docPath);
+      return { id: id, ref: ref, exists: exists, data: () => (exists ? clone(FS[docPath]) : undefined) };
+    };
+    const ref = {
+      id: id,
       path: docPath,
       get() {
         window.__mockReads.push('fs:' + docPath);
+        window.__mockRuleChecks++;
         const res = FS_ENGINE.checkGet(docPath, fsCtx());
         if (!res.allowed) return Promise.reject(fsDenied('get', docPath));
-        if (!Object.prototype.hasOwnProperty.call(FS, docPath)) return Promise.resolve({ id: docPath.split('/').pop(), exists: false, data: () => undefined });
-        return Promise.resolve({ id: docPath.split('/').pop(), exists: true, data: () => clone(FS[docPath]) });
+        return Promise.resolve(snapOf());
+      },
+      onSnapshot(cb, errCb) {
+        return addFsListener({
+          kind: 'doc', path: docPath,
+          emit: () => {
+            window.__mockReads.push('fs-snap:' + docPath);
+            window.__mockRuleChecks++;
+            const res = FS_ENGINE.checkGet(docPath, fsCtx());
+            if (!res.allowed) { if (typeof errCb === 'function') errCb(fsDenied('get', docPath)); return; }
+            cb(snapOf());
+          },
+        });
       },
       set(data) {
-        const clean = clone(data || {});
+        const clean = resolveSentinels(clone(data || {}), Date.now());
         const exists = Object.prototype.hasOwnProperty.call(FS, docPath);
+        window.__mockRuleChecks++;
         const res = exists ? FS_ENGINE.checkUpdate(docPath, FS[docPath], clean, fsCtx()) : FS_ENGINE.checkCreate(docPath, clean, fsCtx());
         if (!res.allowed) return Promise.reject(fsDenied(exists ? 'update' : 'create', docPath));
         FS[docPath] = clean; saveFs();
         window.__mockFsOps.push({ op: exists ? 'update' : 'create', path: docPath });
-        return Promise.resolve({ id: docPath.split('/').pop(), exists: true, data: () => clone(clean) });
+        notifyFsListeners(docPath);
+        return Promise.resolve(snapOf());
       },
       update(patch) {
         if (!Object.prototype.hasOwnProperty.call(FS, docPath)) return Promise.reject(fsDenied('update', docPath));
         const before = FS[docPath];
         const after = clone(before);
-        Object.keys(patch || {}).forEach((k) => { after[k] = clone(patch[k]); });
+        const now = Date.now();
+        Object.keys(patch || {}).forEach((k) => {
+          const pv = patch[k];
+          if (pv && typeof pv === 'object' && typeof pv.__increment === 'number') after[k] = Number(after[k] || 0) + pv.__increment;
+          else after[k] = resolveSentinels(clone(pv), now);
+        });
+        window.__mockRuleChecks++;
         const res = FS_ENGINE.checkUpdate(docPath, before, after, fsCtx());
         if (!res.allowed) return Promise.reject(fsDenied('update', docPath));
         FS[docPath] = after; saveFs();
         window.__mockFsOps.push({ op: 'update', path: docPath, fields: Object.keys(patch || {}) });
+        notifyFsListeners(docPath);
         return Promise.resolve();
       },
       delete() {
         if (!Object.prototype.hasOwnProperty.call(FS, docPath)) return Promise.reject(fsDenied('delete', docPath));
+        window.__mockRuleChecks++;
         const res = FS_ENGINE.checkDelete(docPath, FS[docPath], fsCtx());
         if (!res.allowed) return Promise.reject(fsDenied('delete', docPath));
         delete FS[docPath]; saveFs();
         window.__mockFsOps.push({ op: 'delete', path: docPath });
+        notifyFsListeners(docPath);
         return Promise.resolve();
       },
       collection(sub) { return fsCollection(docPath + '/' + sub); },
     };
+    return ref;
   }
-  function fsCollection(colPath) {
-    colPath = String(colPath).split('/').filter(Boolean).join('/');
-    const col = {
-      id: colPath.split('/').pop(),
-      path: colPath,
-      doc(id) {
-        if (id === undefined) { pushSeq++; id = 'auto' + Date.now().toString(36) + pushSeq.toString(36) + Math.random().toString(36).slice(2, 6); }
-        return fsDocRef(colPath + '/' + id);
-      },
-      add(data) {
-        pushSeq++;
-        const id = 'auto' + Date.now().toString(36) + pushSeq.toString(36) + Math.random().toString(36).slice(2, 6);
-        return fsDocRef(colPath + '/' + id).set(data).then(() => fsDocRef(colPath + '/' + id));
-      },
-      where(field, op, value) { return makeQuery(colPath, [{ field: field, op: op, value: value }], null, null); },
-      orderBy(field, dir) { return makeQuery(colPath, [], { field: field, dir: dir || 'asc' }, null); },
-      limit(n) { return makeQuery(colPath, [], null, n); },
-      get() { return runQuery(colPath, [], null, null); },
-    };
-    return col;
-  }
-  function makeQuery(colPath, filters, orderBy, limit) {
-    return {
-      where(field, op, value) { return makeQuery(colPath, filters.concat([{ field: field, op: op, value: value }]), orderBy, limit); },
-      orderBy(field, dir) { return makeQuery(colPath, filters, { field: field, dir: dir || 'asc' }, limit); },
-      limit(n) { return makeQuery(colPath, filters, orderBy, n); },
-      get() { return runQuery(colPath, filters, orderBy, limit); },
-    };
-  }
+
   function cmpVal(a, b) { if (a === b) return 0; if (a === undefined || a === null) return -1; if (b === undefined || b === null) return 1; return a < b ? -1 : 1; }
   function matchFilter(data, f) {
     const v = data[f.field];
@@ -363,28 +260,72 @@
     if (f.op === 'array-contains') return Array.isArray(v) && v.indexOf(f.value) >= 0;
     return false;
   }
-  function runQuery(colPath, filters, orderBy, limit) {
-    window.__mockReads.push('fs-list:' + colPath);
-    const keys = docsInCollection(colPath).filter((p) => {
-      const data = FS[p];
-      return filters.every((f) => matchFilter(data, f));
-    });
-    const docs = keys.map((p) => ({ __id: p.split('/').pop(), data: FS[p] }));
-    const res = FS_ENGINE.checkList(colPath, docs.map((d) => ({ __id: d.__id, data: d.data })), fsCtx());
-    if (!res.allowed) return Promise.reject(fsDenied('list', colPath));
+  function queryDocs(colPath, filters, orderBy, limit) {
+    const keys = docsInCollection(colPath).filter((p) => filters.every((f) => matchFilter(FS[p], f)));
     let out = keys.map((p) => ({ id: p.split('/').pop(), path: p, data: clone(FS[p]) }));
-    if (orderBy) {
-      out.sort((a, b) => { const c = cmpVal(a.data[orderBy.field], b.data[orderBy.field]); return orderBy.dir === 'desc' ? -c : c; });
-    }
+    if (orderBy) out.sort((a, b) => { const c = cmpVal(a.data[orderBy.field], b.data[orderBy.field]); return orderBy.dir === 'desc' ? -c : c; });
     if (limit) out = out.slice(0, limit);
+    return out;
+  }
+  function querySnap(colPath, out) {
     const snapDocs = out.map((d) => ({ id: d.id, exists: true, data: () => clone(d.data), ref: fsDocRef(d.path) }));
-    return Promise.resolve({
+    return {
       docs: snapDocs, empty: snapDocs.length === 0, size: snapDocs.length,
       forEach(cb) { snapDocs.forEach(cb); },
-    });
+    };
+  }
+  function runQuery(colPath, filters, orderBy, limit) {
+    window.__mockReads.push('fs-list:' + colPath);
+    const out = queryDocs(colPath, filters, orderBy, limit);
+    window.__mockRuleChecks++;
+    const res = FS_ENGINE.checkList(colPath, out.map((d) => ({ __id: d.id, data: d.data })), fsCtx());
+    if (!res.allowed) return Promise.reject(fsDenied('list', colPath));
+    return Promise.resolve(querySnap(colPath, out));
+  }
+  function makeQuery(colPath, filters, orderBy, limit) {
+    return {
+      where(field, op, value) { return makeQuery(colPath, filters.concat([{ field: field, op: op, value: value }]), orderBy, limit); },
+      orderBy(field, dir) { return makeQuery(colPath, filters, { field: field, dir: dir || 'asc' }, limit); },
+      limit(n) { return makeQuery(colPath, filters, orderBy, n); },
+      get() { return runQuery(colPath, filters, orderBy, limit); },
+      onSnapshot(cb, errCb) {
+        return addFsListener({
+          kind: 'query', colPath: colPath,
+          emit: () => {
+            window.__mockReads.push('fs-list-snap:' + colPath);
+            const out = queryDocs(colPath, filters, orderBy, limit);
+            window.__mockRuleChecks++;
+            const res = FS_ENGINE.checkList(colPath, out.map((d) => ({ __id: d.id, data: d.data })), fsCtx());
+            if (!res.allowed) { if (typeof errCb === 'function') errCb(fsDenied('list', colPath)); return; }
+            cb(querySnap(colPath, out));
+          },
+        });
+      },
+    };
+  }
+  function fsCollection(colPath) {
+    colPath = String(colPath).split('/').filter(Boolean).join('/');
+    const col = {
+      id: colPath.split('/').pop(),
+      path: colPath,
+      doc(id) {
+        if (id === undefined) id = 'auto' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        return fsDocRef(colPath + '/' + id);
+      },
+      add(data) {
+        const id = 'auto' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        return fsDocRef(colPath + '/' + id).set(data).then(() => fsDocRef(colPath + '/' + id));
+      },
+      where(field, op, value) { return makeQuery(colPath, [{ field: field, op: op, value: value }], null, null); },
+      orderBy(field, dir) { return makeQuery(colPath, [], { field: field, dir: dir || 'asc' }, null); },
+      limit(n) { return makeQuery(colPath, [], null, n); },
+      get() { return runQuery(colPath, [], null, null); },
+      onSnapshot(cb, errCb) { return makeQuery(colPath, [], null, null).onSnapshot(cb, errCb); },
+    };
+    return col;
   }
 
-  /* ── firebase namespace ── */
+  /* ── firebase namespace (Auth + Firestore only — no database()) ── */
   const appObj = { name: '[DEFAULT]' };
   const firestoreObj = {
     collection(pathStr) { return fsCollection(pathStr); },
@@ -395,13 +336,11 @@
     initializeApp() { if (!firebase.apps.length) firebase.apps.push(appObj); return appObj; },
     app() { return appObj; },
     auth() { return authObj; },
-    database() { return dbObj; },
     firestore() { return firestoreObj; },
   };
   firebase.auth.EmailAuthProvider = {
     credential(email, password) { return { providerId: 'password', email: String(email || ''), password: String(password || '') }; },
   };
-  firebase.database.ServerValue = dbObj.ServerValue;
   firebase.firestore.FieldValue = {
     serverTimestamp() { return { __serverTs: true }; },
     increment(n) { return { __increment: n }; },
@@ -409,12 +348,9 @@
   window.firebase = firebase;
 
   /* ── test helpers (console-side changes bypass rules; listeners fire) ── */
-  window.__mockUpdate = function (path, value) { setPath(path, clone(value)); notify(normPath(path)); };
-  window.__mockGet = function (path) { return getPath(path); };
-  window.__mockDump = function () { return clone(DB); };
   window.__mockFsGet = function (docPath) { return Object.prototype.hasOwnProperty.call(FS, docPath) ? clone(FS[docPath]) : null; };
   window.__mockFsDump = function () { return clone(FS); };
-  window.__mockFsSet = function (docPath, data) { FS[docPath] = clone(data); saveFs(); };
-  window.__mockFsDelete = function (docPath) { delete FS[docPath]; saveFs(); };
-  window.__mockClearOps = function () { window.__mockOps.length = 0; window.__mockReads.length = 0; window.__mockDenied.length = 0; window.__mockFsOps.length = 0; };
+  window.__mockFsSet = function (docPath, data) { FS[docPath] = clone(data); saveFs(); notifyFsListeners(docPath); };
+  window.__mockFsDelete = function (docPath) { delete FS[docPath]; saveFs(); notifyFsListeners(docPath); };
+  window.__mockClearOps = function () { window.__mockReads.length = 0; window.__mockDenied.length = 0; window.__mockFsOps.length = 0; };
 })();

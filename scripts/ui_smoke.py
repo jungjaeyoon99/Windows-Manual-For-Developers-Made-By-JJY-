@@ -5,9 +5,9 @@ Windows Manual For Developers — UI E2E tests (Playwright, local 127.0.0.1 mock
   python3 scripts/ui_smoke.py [--json-out PATH] [--rules-dir DIR]
 
 · Zero access to the real Firebase project: a local HTTP server + fake Firebase
-  compat SDK (scripts/mock_firebase.js) that evaluates the REAL rules files
-  (database.rules.json + firestore.rules, kept OUTSIDE the repo in downloads/)
-  through scripts/rule_engine.js + scripts/firestore_rule_engine.js.
+  compat SDK (scripts/mock_firebase.js) that evaluates the REAL Cloud Firestore
+  rules file (firestore.rules, kept OUTSIDE the repo in downloads/) through
+  scripts/firestore_rule_engine.js. Cloud Firestore ONLY — no Realtime Database.
 · Covers: Desktop 1280x800, Mobile 390x844 (0 horizontal overflow), Admin
   vertical sidebar tabs, auth/signup/pending/rejected/banned gates, EN/KO,
   search & filters, code copy + My Activity split (recovery code / Irreversible),
@@ -38,20 +38,17 @@ args = sys.argv[1:]
 def argval(flag, default=None):
     return args[args.index(flag) + 1] if flag in args else default
 RULES_DIR = argval("--rules-dir") or os.environ.get("WM_RULES_DIR") or DOWNLOADS
-RTDB_RULES_PATH = os.path.join(RULES_DIR, "winmanual-database.rules.json")
 FS_RULES_PATH = os.path.join(RULES_DIR, "winmanual-firestore.rules")
 JSON_OUT = argval("--json-out", os.path.join(WORKSPACE, "scratch", "winmanual_ui_smoke.json"))
 
 MOCK_JS = open(os.path.join(HERE, "mock_firebase.js"), encoding="utf-8").read()
-RTDB_ENGINE_JS = open(os.path.join(HERE, "rule_engine.js"), encoding="utf-8").read()
 FS_ENGINE_JS = open(os.path.join(HERE, "firestore_rule_engine.js"), encoding="utf-8").read()
-RTDB_RULES = json.loads(open(RTDB_RULES_PATH, encoding="utf-8").read())
 FS_RULES_TEXT = open(FS_RULES_PATH, encoding="utf-8").read()
 SEED_POSTS = json.load(open(os.path.join(REPO, "seed", "initial-posts.json"), encoding="utf-8"))["posts"]
 
 MOCK_BUNDLE_JS = (
-    "window.__WM_MOCK_RULES = " + json.dumps({"rtdb": RTDB_RULES, "firestore": FS_RULES_TEXT}, ensure_ascii=False) + ";\n"
-    + RTDB_ENGINE_JS + "\n" + FS_ENGINE_JS + "\n" + MOCK_JS
+    "window.__WM_MOCK_RULES = " + json.dumps({"firestore": FS_RULES_TEXT}, ensure_ascii=False) + ";\n"
+    + FS_ENGINE_JS + "\n" + MOCK_JS
 )
 
 INIT_WRAPPERS = r"""
@@ -132,11 +129,11 @@ def start_server():
 
 
 EMAILS = {
-    "uid-admin": "admin@wm.test", "uid-sub": "sub@wm.test", "uid-user": "user@wm.test",
+    "uid-admin": "admin@wm.test", "uid-admin2": "admin2@wm.test", "uid-sub": "sub@wm.test", "uid-user": "user@wm.test",
     "uid-other": "other@wm.test", "uid-pending": "pend@wm.test", "uid-banned": "banned@wm.test",
 }
 PASSWORDS = {
-    "uid-admin": "adminpw123", "uid-sub": "subpw123", "uid-user": "userpw123",
+    "uid-admin": "adminpw123", "uid-admin2": "admin2pw123", "uid-sub": "subpw123", "uid-user": "userpw123",
     "uid-other": "otherpw123", "uid-pending": "pendpw123", "uid-banned": "banpw123",
 }
 ACCOUNTS = {uid: {"email": EMAILS[uid], "password": PASSWORDS[uid]} for uid in EMAILS}
@@ -151,39 +148,29 @@ def mk_restrictions(**kw):
 def build_seed(include_admin_share=False):
     now = int(time.time() * 1000)
     t0 = now - 3 * 24 * 3600 * 1000
-    users = {}
-    roles = {"uid-admin": "admin", "uid-sub": "subadmin", "uid-user": "user", "uid-other": "user", "uid-pending": "user", "uid-banned": "user"}
-    fs_roles = {"uid-admin": {"role": "admin"}, "uid-sub": {"role": "subadmin"}, "uid-user": {"role": "user"},
-                "uid-other": {"role": "user"}, "uid-pending": {"role": "user"}, "uid-banned": {"role": "user"}}
-    user_states = {}
+    # Firestore-only seed. roles/{uid} exists ONLY for admin / subadmin (Console-only);
+    # a missing roles doc means a regular user (uid-user, uid-other, uid-pending, uid-banned).
+    fs = {
+        "roles/uid-admin": {"role": "admin"},
+        "roles/uid-admin2": {"role": "admin"},
+        "roles/uid-sub": {"role": "subadmin"},
+        "siteControl/state": {"readOnly": False, "lockdown": False, "autoApproveSignup": False, "dailyShareLimit": 3, "maintenanceMessage": "", "updatedAt": t0, "updatedBy": "uid-admin"},
+    }
     for uid, email in EMAILS.items():
         status = "approved"
         restr = mk_restrictions()
         if uid == "uid-pending":
             status = "pending"
+        if uid == "uid-admin2":
+            status = "pending"
         if uid == "uid-banned":
             restr = mk_restrictions(banned=True)
-        users[uid] = {
-            "email": email, "displayName": {"uid-admin": "Admin", "uid-sub": "Sub Kid", "uid-user": "User Kid", "uid-other": "Other Kid", "uid-pending": "Pending Kid", "uid-banned": "Banned Kid"}[uid],
+        fs["users/" + uid] = {
+            "email": email,
+            "displayName": {"uid-admin": "Admin", "uid-admin2": "Admin Two", "uid-sub": "Sub Kid", "uid-user": "User Kid", "uid-other": "Other Kid", "uid-pending": "Pending Kid", "uid-banned": "Banned Kid"}[uid],
             "status": status, "lang": "en", "restrictions": restr, "createdAt": t0, "lastSeenAt": t0, "lastUserAgent": "Mozilla/5.0 seed",
-            "statusUpdatedAt": t0, "statusUpdatedBy": "uid-admin",
+            "approvedBy": "uid-admin" if status == "approved" else "", "approvedAt": t0 if status == "approved" else 0,
         }
-        user_states[uid] = {"status": status, "canCreate": restr["canCreate"], "canShare": restr["canShare"], "canEditOwn": restr["canEditOwn"],
-                            "banned": restr["banned"], "timeoutUntil": restr["timeoutUntil"], "updatedAt": t0, "updatedBy": "uid-admin"}
-    rtdb = {
-        "siteControl": {"readOnly": False, "lockdown": False, "autoApproveSignup": False, "dailyShareLimit": 3, "maintenanceMessage": ""},
-        "roles": roles,
-        "users": users,
-        "shareQuota": {},
-        "shareLinks": {},
-    }
-    fs = {
-        "siteControl/state": {"readOnly": False, "lockdown": False, "autoApproveSignup": False, "dailyShareLimit": 3, "maintenanceMessage": "", "updatedAt": t0, "updatedBy": "uid-admin"},
-    }
-    for uid, r in fs_roles.items():
-        fs["firestoreRoles/" + uid] = r
-    for uid, st in user_states.items():
-        fs["userStates/" + uid] = st
     # 16 official seed posts
     for i, p in enumerate(SEED_POSTS):
         doc = json.loads(json.dumps(p, ensure_ascii=False))
@@ -205,9 +192,9 @@ def build_seed(include_admin_share=False):
     }
     if include_admin_share:
         today = time.strftime("%Y-%m-%d", time.localtime())
-        rtdb["shareLinks"]["sh_seedadmin01"] = {"creatorUid": "uid-user", "postId": "user-owned-post", "createdAt": t0, "deleted": False, "deletedAt": 0, "deletedBy": "", "clickCount": 4, "quotaDate": today}
-        rtdb["shareQuota"] = {"uid-user": {today: 1}}
-    return {"db": rtdb, "fs": fs, "accounts": ACCOUNTS}
+        fs["shareLinks/sh_seedadmin01"] = {"creatorUid": "uid-user", "postId": "user-owned-post", "createdAt": t0, "deleted": False, "deletedAt": 0, "deletedBy": "", "clickCount": 4, "quotaDate": today}
+        fs["shareQuota/uid-user/days/" + today] = {"count": 1}
+    return {"fs": fs, "accounts": ACCOUNTS}
 
 
 def make_context(browser, seed, viewport, auth_uid=None):
@@ -254,12 +241,15 @@ def new_page(ctx, errors):
 
 
 # ── helpers ────────────────────────────────────────────────────────────────
-def mock_get(page, path):
-    return page.evaluate("(p) => window.__mockGet(p)", path)
-
-
 def fs_get(page, docpath):
     return page.evaluate("(p) => window.__mockFsGet(p)", docpath)
+
+
+def fs_field(page, docpath, *keys):
+    d = fs_get(page, docpath) or {}
+    for k in keys:
+        d = d.get(k) if isinstance(d, dict) else None
+    return d
 
 
 def fs_dump(page):
@@ -356,12 +346,14 @@ def run_desktop_main(browser):
     page.click("#authSubmit")
     page.wait_for_selector("#view-gate", state="visible")
     C.check("new signup lands on pending gate", "Waiting for approval" in page.inner_text("#gateTitle"), page.inner_text("#gateTitle"))
-    users = mock_get(page, "users") or {}
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).some(p => p.indexOf('users/') === 0 && p.split('/').length === 2 && window.__mockFsGet(p).email === 'newkid@wm.test')")
+    users = {p[len("users/"):]: d for p, d in fs_dump(page).items() if p.startswith("users/") and p.count("/") == 1}
     new_kid = [u for u in users.values() if u.get("email") == "newkid@wm.test"]
-    C.check("signup creates pending RTDB profile", len(new_kid) == 1 and new_kid[0].get("status") == "pending" and new_kid[0].get("restrictions", {}).get("canShare") is True, str(new_kid)[:200])
+    C.check("signup creates pending merged Firestore users/{uid} profile", len(new_kid) == 1 and new_kid[0].get("status") == "pending" and new_kid[0].get("restrictions", {}).get("canShare") is True, str(new_kid)[:200])
+    C.check("signup profile has approvedBy '' and approvedAt 0 (not approved yet)", new_kid and new_kid[0].get("approvedBy") == "" and new_kid[0].get("approvedAt") == 0, str(new_kid)[:200])
     new_uid = [k for k, u in users.items() if u.get("email") == "newkid@wm.test"][0] if new_kid else "?"
-    state_doc = fs_get(page, "userStates/" + new_uid)
-    C.check("signup creates pending Firestore userStates mirror", state_doc is not None and state_doc.get("status") == "pending" and state_doc.get("updatedBy") == new_uid, str(state_doc))
+    C.check("signup does NOT create a roles/{uid} doc (roles = admin/subadmin only)", fs_get(page, "roles/" + new_uid) is None, str(fs_get(page, "roles/" + new_uid)))
+    C.check("no userStates mirror exists (Firestore-only merged schema)", not any(p.startswith("userStates/") for p in fs_dump(page)))
     logs = fs_dump(page)
     C.check("auth.signup logged", any(d.get("action") == "auth.signup" and d.get("actorUid") == new_uid for p, d in logs.items() if p.startswith("logs/")))
     page.click("#gateSignOut")
@@ -396,8 +388,9 @@ def run_desktop_main(browser):
     C.check("admin tab hidden for normal user", page.eval_on_selector("#adminTab", "el => el.hidden") is True)
     C.check("profile shows display name", page.inner_text("#profileName") == "User Kid", page.inner_text("#profileName"))
     C.check("profile uses initial, no avatar photo", page.eval_on_selector("#profileInitial", "el => el.textContent") == "U" and page.eval_on_selector_all("#profileBtn img", "els => els.length") == 0)
-    prof = mock_get(page, "users/uid-user")
-    C.check("lastSeenAt touched on sign-in", prof and prof.get("lastSeenAt", 0) > T0 and prof.get("lang") == "en", str(prof)[:160])
+    page.wait_for_function("(t0) => { const u = window.__mockFsGet('users/uid-user'); return u && u.lastSeenAt > t0; }", arg=T0)
+    prof = fs_get(page, "users/uid-user")
+    C.check("lastSeenAt touched on sign-in (users/{uid})", prof and prof.get("lastSeenAt", 0) > T0 and prof.get("lang") == "en", str(prof)[:160])
     page.wait_for_timeout(500)
     page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-desktop-home.png"))
 
@@ -549,8 +542,9 @@ def run_desktop_main(browser):
     C.check("nav labels switch to Korean", page.inner_text('#mainTabs [data-tab="manual"]') == "매뉴얼", page.inner_text('#mainTabs [data-tab="manual"]'))
     C.check("post title switches to Korean", "winload.efi) 해결" in page.inner_text(".post-title"), page.inner_text(".post-title"))
     C.check("recovery label switches to Korean", "복구" in page.inner_text('.code-card[data-block="0"] .code-recovery'))
-    prof = mock_get(page, "users/uid-user")
-    C.check("language persisted to RTDB users/lang", prof.get("lang") == "ko", str(prof.get("lang")))
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-user') || {}).lang === 'ko'")
+    prof = fs_get(page, "users/uid-user")
+    C.check("language persisted to Firestore users/{uid}.lang", prof.get("lang") == "ko", str(prof.get("lang")))
     cookies = page.evaluate("() => document.cookie")
     C.check("language persisted to wm_lang cookie", "wm_lang=ko" in cookies, cookies)
     # trust button in KO
@@ -583,11 +577,11 @@ def run_desktop_main(browser):
     C.check("share link copy works", link1 in copied_list(page))
     page.click(".modal-foot [data-close]") if page.is_visible(".modal-foot [data-close]") else page.click(".modal-head [data-close]")
     today = today_str()
-    uid_user = mock_get(page, "users/uid-user")
-    links = mock_get(page, "shareLinks") or {}
-    quota = mock_get(page, "shareQuota/uid-user/" + today)
-    C.check("share link stored in RTDB shareLinks", len(links) == 1 and any(l.get("creatorUid") == "uid-user" and l.get("postId") == "bcdedit-safeboot-minimal-network" and l.get("deleted") is False and l.get("clickCount") == 0 for l in links.values()), str(links)[:200])
-    C.check("shareQuota incremented to 1", quota == 1, str(quota))
+    page.wait_for_function("() => window.__mockFsGet('shareQuota/uid-user/days/' + new Date().getFullYear() + '-' + String(new Date().getMonth()+1).padStart(2,'0') + '-' + String(new Date().getDate()).padStart(2,'0')) && window.__mockFsGet('shareQuota/uid-user/days/' + new Date().getFullYear() + '-' + String(new Date().getMonth()+1).padStart(2,'0') + '-' + String(new Date().getDate()).padStart(2,'0')).count === 1")
+    links = {p[len("shareLinks/"):]: d for p, d in fs_dump(page).items() if p.startswith("shareLinks/")}
+    quota = (fs_get(page, "shareQuota/uid-user/days/" + today) or {}).get("count")
+    C.check("share link stored in Firestore shareLinks", len(links) == 1 and any(l.get("creatorUid") == "uid-user" and l.get("postId") == "bcdedit-safeboot-minimal-network" and l.get("deleted") is False and l.get("clickCount") == 0 for l in links.values()), str(links)[:200])
+    C.check("shareQuota/{uid}/days/{today} incremented to 1", quota == 1, str(quota))
     first_share_id = list(links.keys())[0]
     # 2 more shares (limit 3)
     for i in range(2):
@@ -597,13 +591,16 @@ def run_desktop_main(browser):
             C.check("quota modal text shows 2 / 3", "2 / 3" in page.inner_text(".modal-body"), page.inner_text(".modal-body")[:160])
         page.click(".modal-head [data-close]")
         page.wait_for_timeout(150)
-    links = mock_get(page, "shareLinks") or {}
-    quota = mock_get(page, "shareQuota/uid-user/" + today)
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).filter(p => p.indexOf('shareLinks/') === 0).length === 3")
+    page.wait_for_function("(d) => (window.__mockFsGet('shareQuota/uid-user/days/' + d) || {}).count === 3", arg=today)
+    links = {p[len("shareLinks/"):]: d for p, d in fs_dump(page).items() if p.startswith("shareLinks/")}
+    quota = (fs_get(page, "shareQuota/uid-user/days/" + today) or {}).get("count")
     C.check("3 share links created and quota is 3", len(links) == 3 and quota == 3, str({"links": len(links), "quota": quota}))
     # 4th should be blocked
     page.click("#postShareBtn")
     wait_toast(page, "Daily share limit reached")
-    C.check("4th share blocked at dailyShareLimit (3)", len(mock_get(page, "shareLinks") or {}) == 3 and mock_get(page, "shareQuota/uid-user/" + today) == 3)
+    links_after_4th = len([p for p in fs_dump(page) if p.startswith("shareLinks/")])
+    C.check("4th share blocked at dailyShareLimit (3)", links_after_4th == 3 and (fs_get(page, "shareQuota/uid-user/days/" + today) or {}).get("count") == 3)
     C.check("no share modal opened when quota exceeded", not page.is_visible("#shareUrlInput"))
     page.wait_for_timeout(2600)  # let the toast expire so later toast checks are clean
 
@@ -616,14 +613,14 @@ def run_desktop_main(browser):
     wait_toast(page, "Copied!")
     C.check("share copy button copies link", any(first_share_id in c for c in copied_list(page)))
     page.click('#sharesRoot .share-card[data-share-id="' + first_share_id + '"] [data-share-delete]')
-    page.wait_for_function("(id) => { const l = window.__mockGet('shareLinks/' + id); return l && l.deleted === true; }", arg=first_share_id)
-    C.check("share soft-delete sets deleted true (RTDB)", mock_get(page, "shareLinks/" + first_share_id).get("deleted") is True and mock_get(page, "shareLinks/" + first_share_id).get("deletedBy") == "uid-user")
+    page.wait_for_function("(id) => { const l = window.__mockFsGet('shareLinks/' + id); return l && l.deleted === true; }", arg=first_share_id)
+    C.check("share soft-delete sets deleted true (Firestore)", fs_get(page, "shareLinks/" + first_share_id).get("deleted") is True and fs_get(page, "shareLinks/" + first_share_id).get("deletedBy") == "uid-user")
     page.wait_for_selector('#sharesRoot .share-card[data-share-id="' + first_share_id + '"] [data-share-restore]')
     card_txt = page.inner_text('.share-card[data-share-id="' + first_share_id + '"]')
     C.check("deleted share card shows Deleted badge", "deleted" in card_txt.lower() and page.eval_on_selector('.share-card[data-share-id="' + first_share_id + '"] .badge.deleted', "el => el.textContent.trim().toLowerCase()") == "deleted", card_txt[:160])
     page.click('#sharesRoot .share-card[data-share-id="' + first_share_id + '"] [data-share-restore]')
-    page.wait_for_function("(id) => { const l = window.__mockGet('shareLinks/' + id); return l && l.deleted === false; }", arg=first_share_id)
-    C.check("share restore sets deleted false", mock_get(page, "shareLinks/" + first_share_id).get("deleted") is False)
+    page.wait_for_function("(id) => { const l = window.__mockFsGet('shareLinks/' + id); return l && l.deleted === false; }", arg=first_share_id)
+    C.check("share restore sets deleted false", fs_get(page, "shareLinks/" + first_share_id).get("deleted") is False)
     page.wait_for_timeout(2600)
 
     # ── A10: anonymous share visitor via /share?id= ──
@@ -634,7 +631,8 @@ def run_desktop_main(browser):
     C.check("/share?id=... resolves to the shared post", "Force Windows into Safe Mode" in page.inner_text(".post-title"), page.inner_text(".post-title"))
     C.check("share banner shown to visitor", page.is_visible(".share-banner") and "Opened via share link" in page.inner_text(".share-banner"), page.inner_text(".share-banner") if page.is_visible(".share-banner") else "")
     C.check("shared post content visible to unauthenticated visitor", page.eval_on_selector_all(".code-card", "els => els.length") == 2)
-    l1 = mock_get(page, "shareLinks/" + first_share_id)
+    page.wait_for_function("(id) => (window.__mockFsGet('shareLinks/' + id) || {}).clickCount === 1", arg=first_share_id)
+    l1 = fs_get(page, "shareLinks/" + first_share_id)
     C.check("share link clickCount incremented by visitor", l1.get("clickCount") == 1, str(l1.get("clickCount")))
     dump = fs_dump(page)
     visits = [d for p, d in dump.items() if p.startswith("shareVisits/") and d.get("shareId") == first_share_id]
@@ -647,8 +645,8 @@ def run_desktop_main(browser):
     C.check("/share/?id=... also opens the shared post", "Force Windows into Safe Mode" in page.inner_text(".post-title"))
     C.check("link deleted → visitor sees deleted message", True)
     # deleted share link
-    deleted_id = [k for k in (mock_get(page, "shareLinks") or {}) if k != first_share_id][0]
-    page.evaluate("(id) => { const l = window.__mockGet('shareLinks/' + id); l.deleted = true; l.deletedAt = Date.now(); l.deletedBy = 'uid-user'; window.__mockUpdate('shareLinks/' + id, l); }", deleted_id)
+    deleted_id = [p[len("shareLinks/"):] for p in fs_dump(page) if p.startswith("shareLinks/") and p != "shareLinks/" + first_share_id][0]
+    page.evaluate("(id) => { const l = window.__mockFsGet('shareLinks/' + id); l.deleted = true; l.deletedAt = Date.now(); l.deletedBy = 'uid-user'; window.__mockFsSet('shareLinks/' + id, l); }", deleted_id)
     page.goto(BASE + "/share?id=" + deleted_id)
     page.wait_for_selector("#view-notfound", state="visible")
     C.check("deleted share link shows 'Share link deleted'", "Share link deleted" in page.inner_text("#notFoundTitle"), page.inner_text("#notFoundTitle"))
@@ -752,7 +750,6 @@ def run_desktop_main(browser):
     # ── A13: read-only & lockdown modes (live) ──
     C.set_group("desktop:readonly_lockdown")
     page.evaluate("""() => {
-      const sc = window.__mockGet('siteControl'); sc.readOnly = true; window.__mockUpdate('siteControl', sc);
       const st = window.__mockFsGet('siteControl/state'); st.readOnly = true; window.__mockFsSet('siteControl/state', st);
     }""")
     page.wait_for_selector("#bannerReadOnly", state="visible")
@@ -761,16 +758,15 @@ def run_desktop_main(browser):
     page.wait_for_timeout(200)
     page.click('#postGrid .post-card[data-id="sfc-scannow"]')
     page.wait_for_selector("#view-post", state="visible")
-    links_before = len(mock_get(page, "shareLinks") or {})
+    links_before = len([p for p in fs_dump(page) if p.startswith("shareLinks/")])
     page.click("#postShareBtn")
     wait_toast(page, "Read-only mode is active.")
-    C.check("sharing blocked in read-only mode", len(mock_get(page, "shareLinks") or {}) == links_before)
+    C.check("sharing blocked in read-only mode", len([p for p in fs_dump(page) if p.startswith("shareLinks/")]) == links_before)
     page.wait_for_timeout(2600)
     page.click('#mainTabs [data-tab="create"]')
     page.wait_for_selector("#view-create", state="visible")
     C.check("create editor blocked in read-only mode", page.eval_on_selector("#publishBtn", "el => el.disabled") is True)
     page.evaluate("""() => {
-      const sc = window.__mockGet('siteControl'); sc.readOnly = false; window.__mockUpdate('siteControl', sc);
       const st = window.__mockFsGet('siteControl/state'); st.readOnly = false; window.__mockFsSet('siteControl/state', st);
     }""")
     page.wait_for_selector("#bannerReadOnly", state="hidden")
@@ -779,14 +775,12 @@ def run_desktop_main(browser):
     page.wait_for_selector("#view-manual", state="visible")
     # lockdown
     page.evaluate("""() => {
-      const sc = window.__mockGet('siteControl'); sc.lockdown = true; sc.maintenanceMessage = 'Back in 10 minutes'; window.__mockUpdate('siteControl', sc);
-      const st = window.__mockFsGet('siteControl/state'); st.lockdown = true; window.__mockFsSet('siteControl/state', st);
+      const st = window.__mockFsGet('siteControl/state'); st.lockdown = true; st.maintenanceMessage = 'Back in 10 minutes'; window.__mockFsSet('siteControl/state', st);
     }""")
     page.wait_for_selector("#view-lockdown", state="visible")
     C.check("lockdown shows maintenance wall with message", "Back in 10 minutes" in page.inner_text("#lockdownMessage"), page.inner_text("#lockdownMessage"))
     page.evaluate("""() => {
-      const sc = window.__mockGet('siteControl'); sc.lockdown = false; sc.maintenanceMessage = ''; window.__mockUpdate('siteControl', sc);
-      const st = window.__mockFsGet('siteControl/state'); st.lockdown = false; window.__mockFsSet('siteControl/state', st);
+      const st = window.__mockFsGet('siteControl/state'); st.lockdown = false; st.maintenanceMessage = ''; window.__mockFsSet('siteControl/state', st);
     }""")
     page.wait_for_selector("#view-manual", state="visible")
     C.check("lockdown lifted returns the user to the manual", page.is_visible("#view-manual"))
@@ -931,9 +925,11 @@ def run_admin(browser):
     page.click('#sideNav [data-sec="users"]')
     page.wait_for_selector('tr[data-uid="uid-pending"]')
     page.click('tr[data-uid="uid-pending"] [data-act="approve"]')
-    page.wait_for_function("() => (window.__mockGet('users/uid-pending') || {}).status === 'approved'")
-    C.check("subadmin approve updates RTDB user status", mock_get(page, "users/uid-pending").get("status") == "approved" and mock_get(page, "users/uid-pending").get("statusUpdatedBy") == "uid-sub")
-    C.check("approval mirrored to Firestore userStates", (fs_get(page, "userStates/uid-pending") or {}).get("status") == "approved")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-pending') || {}).status === 'approved'")
+    up = fs_get(page, "users/uid-pending")
+    C.check("subadmin approve updates merged users/{uid} status", up.get("status") == "approved")
+    C.check("subadmin approval records approvedBy == subadmin uid (not spoofable)", up.get("approvedBy") == "uid-sub" and up.get("approvedAt", 0) > T0, str({"approvedBy": up.get("approvedBy"), "approvedAt": up.get("approvedAt")}))
+    C.check("no userStates mirror exists after approval (Firestore-only)", fs_get(page, "userStates/uid-pending") is None)
     page.wait_for_function("() => Object.keys(window.__mockFsDump()).some(p => p.indexOf('logs/') === 0 && window.__mockFsGet(p).action === 'admin.user_approve')")
     C.check("admin.user_approve logged", True)
     # permissions: subadmin can edit plain user, cannot touch admin
@@ -944,8 +940,8 @@ def run_admin(browser):
     C.check("subadmin gets restriction toggles for a plain user", page.evaluate("() => !!document.querySelector('#permCanShare')"))
     js_check(page, "#permCanShare", False)
     page.click('[data-act="save-perm"]')
-    page.wait_for_function("() => (window.__mockGet('users/uid-other/restrictions') || {}).canShare === false")
-    C.check("subadmin can restrict a plain user", mock_get(page, "users/uid-other/restrictions").get("canShare") is False and (fs_get(page, "userStates/uid-other") or {}).get("canShare") is False)
+    page.wait_for_function("() => ((window.__mockFsGet('users/uid-other') || {}).restrictions || {}).canShare === false")
+    C.check("subadmin can restrict a plain user (users/{uid}.restrictions)", fs_field(page, "users/uid-other", "restrictions", "canShare") is False)
     page.select_option("#permUserSelect", "uid-admin")
     page.wait_for_timeout(200)
     C.check("subadmin cannot edit admin account (controls disabled)", page.eval_on_selector('[data-act="save-perm"]', "el => el.disabled") is True and page.eval_on_selector("#permBanned", "el => el.disabled") is True)
@@ -968,16 +964,17 @@ def run_admin(browser):
     page.wait_for_selector("#admDailyLimitInput")
     C.check("subadmin cannot edit daily share limit", page.eval_on_selector("#admDailyLimitInput", "el => el.disabled") is True and page.eval_on_selector('[data-act="save-sharelimit"]', "el => el.disabled") is True)
     page.click('[data-share-row="sh_seedadmin01"] [data-act="soft-share"]')
-    page.wait_for_function("() => (window.__mockGet('shareLinks/sh_seedadmin01') || {}).deleted === true")
-    C.check("subadmin soft-deletes a share link", mock_get(page, "shareLinks/sh_seedadmin01").get("deletedBy") == "uid-sub")
+    page.wait_for_function("() => (window.__mockFsGet('shareLinks/sh_seedadmin01') || {}).deleted === true")
+    C.check("subadmin soft-deletes a share link (Firestore)", fs_get(page, "shareLinks/sh_seedadmin01").get("deletedBy") == "uid-sub")
     page.click('[data-share-row="sh_seedadmin01"] [data-act="restore-share"]')
-    page.wait_for_function("() => (window.__mockGet('shareLinks/sh_seedadmin01') || {}).deleted === false")
-    C.check("subadmin restores a share link", mock_get(page, "shareLinks/sh_seedadmin01").get("deleted") is False)
+    page.wait_for_function("() => (window.__mockFsGet('shareLinks/sh_seedadmin01') || {}).deleted === false")
+    C.check("subadmin restores a share link", fs_get(page, "shareLinks/sh_seedadmin01").get("deleted") is False)
     # logs view-only
     page.click('#sideNav [data-sec="logs"]')
     page.wait_for_selector("#adminContent table.tbl")
     page.wait_for_function("() => document.querySelector('#adminContent').innerText.includes('admin.user_approve')")
     C.check("subadmin can view audit logs (view-only)", "admin.user_approve" in page.inner_text("#adminContent") and page.eval_on_selector_all("#adminContent [data-act='soft-post'], #adminContent [data-act='hard-post']", "els => els.length") == 0)
+    C.check("subadmin never sees the admin self-approve button", page.eval_on_selector_all("#selfApprovePanel, [data-act='self-approve']", "els => els.length") == 0)
     page.click("#admSignOut")
     page.wait_for_selector("#adminAuth", state="visible")
 
@@ -1000,16 +997,16 @@ def run_admin(browser):
     page.wait_for_selector('label:has(#permCanShare)', state="attached")
     js_check(page, "#permCanShare", True)
     page.click('[data-act="save-perm"]')
-    page.wait_for_function("() => (window.__mockGet('users/uid-other/restrictions') || {}).canShare === true")
-    C.check("admin can save restrictions", mock_get(page, "users/uid-other/restrictions").get("canShare") is True and (fs_get(page, "userStates/uid-other") or {}).get("canShare") is True)
+    page.wait_for_function("() => ((window.__mockFsGet('users/uid-other') || {}).restrictions || {}).canShare === true")
+    C.check("admin can save restrictions (users/{uid}.restrictions)", fs_field(page, "users/uid-other", "restrictions", "canShare") is True)
     page.wait_for_timeout(2600)
     # shares: daily limit
     page.click('#sideNav [data-sec="shares"]')
     page.wait_for_selector("#admDailyLimitInput")
     page.fill("#admDailyLimitInput", "2")
     page.click('[data-act="save-sharelimit"]')
-    page.wait_for_function("() => window.__mockGet('siteControl').dailyShareLimit === 2 && window.__mockFsGet('siteControl/state').dailyShareLimit === 2")
-    C.check("admin edits dailyShareLimit (RTDB + Firestore mirror)", mock_get(page, "siteControl").get("dailyShareLimit") == 2 and fs_get(page, "siteControl/state").get("dailyShareLimit") == 2)
+    page.wait_for_function("() => window.__mockFsGet('siteControl/state').dailyShareLimit === 2")
+    C.check("admin edits dailyShareLimit (siteControl/state single source)", fs_get(page, "siteControl/state").get("dailyShareLimit") == 2)
     page.wait_for_timeout(2600)
     # site control: readOnly on/off
     page.click('#sideNav [data-sec="sitecontrol"]')
@@ -1018,35 +1015,35 @@ def run_admin(browser):
     js_check(page, "#scReadOnly", True)
     page.fill("#scMessage", "Maintenance now")
     page.click('[data-act="save-site-control"]')
-    page.wait_for_function("() => window.__mockGet('siteControl').readOnly === true && window.__mockFsGet('siteControl/state').readOnly === true")
-    sc = mock_get(page, "siteControl")
-    C.check("admin enables read-only (RTDB + mirror, message saved)", sc.get("readOnly") is True and sc.get("maintenanceMessage") == "Maintenance now" and fs_get(page, "siteControl/state").get("maintenanceMessage") == "Maintenance now")
+    page.wait_for_function("() => window.__mockFsGet('siteControl/state').readOnly === true")
+    sc = fs_get(page, "siteControl/state")
+    C.check("admin enables read-only (message saved in siteControl/state)", sc.get("readOnly") is True and sc.get("maintenanceMessage") == "Maintenance now" and sc.get("updatedBy") == "uid-admin")
     C.check("admin.site_control_update logged", any(d.get("action") == "admin.site_control_update" for p, d in fs_dump(page).items() if p.startswith("logs/")))
     page.wait_for_timeout(400)
     js_check(page, "#scReadOnly", False)
     page.fill("#scMessage", "")
     page.click('[data-act="save-site-control"]')
-    page.wait_for_function("() => window.__mockGet('siteControl').readOnly === false && window.__mockFsGet('siteControl/state').readOnly === false")
+    page.wait_for_function("() => window.__mockFsGet('siteControl/state').readOnly === false")
     # lockdown on/off
     page.wait_for_timeout(300)
     js_check(page, "#scLockdown", True)
     page.click('[data-act="save-site-control"]')
-    page.wait_for_function("() => window.__mockGet('siteControl').lockdown === true && window.__mockFsGet('siteControl/state').lockdown === true")
-    C.check("admin enables full lockdown (RTDB + mirror)", mock_get(page, "siteControl").get("lockdown") is True and fs_get(page, "siteControl/state").get("lockdown") is True)
+    page.wait_for_function("() => window.__mockFsGet('siteControl/state').lockdown === true")
+    C.check("admin enables full lockdown (siteControl/state)", fs_get(page, "siteControl/state").get("lockdown") is True)
     page.wait_for_timeout(400)
     js_check(page, "#scLockdown", False)
     page.click('[data-act="save-site-control"]')
-    page.wait_for_function("() => window.__mockGet('siteControl').lockdown === false")
+    page.wait_for_function("() => window.__mockFsGet('siteControl/state').lockdown === false")
     # autoApprove toggle
     page.wait_for_timeout(300)
     js_check(page, "#scAutoApprove", True)
     page.click('[data-act="save-site-control"]')
-    page.wait_for_function("() => window.__mockGet('siteControl').autoApproveSignup === true")
-    C.check("admin toggles autoApproveSignup", mock_get(page, "siteControl").get("autoApproveSignup") is True and fs_get(page, "siteControl/state").get("autoApproveSignup") is True)
+    page.wait_for_function("() => window.__mockFsGet('siteControl/state').autoApproveSignup === true")
+    C.check("admin toggles autoApproveSignup", fs_get(page, "siteControl/state").get("autoApproveSignup") is True)
     page.wait_for_timeout(300)
     js_check(page, "#scAutoApprove", False)
     page.click('[data-act="save-site-control"]')
-    page.wait_for_function("() => window.__mockGet('siteControl').autoApproveSignup === false")
+    page.wait_for_function("() => window.__mockFsGet('siteControl/state').autoApproveSignup === false")
     page.wait_for_timeout(2600)
 
     # trash & hard delete with re-auth
@@ -1121,9 +1118,110 @@ def run_admin(browser):
         page.click('[data-act="export"][data-kind="activity"][data-format="json"]')
     d4 = dl.value
     C.check("export activity JSON download", re.match(r"^activity-\d{4}-\d{2}-\d{2}\.json$", d4.suggested_filename) is not None, d4.suggested_filename)
+    page.wait_for_timeout(400)
+
+    # ── admin self-approve (pending admin account) ──
+    C.set_group("admin:self_approve")
+    page.click("#admSignOut")
+    page.wait_for_selector("#adminAuth", state="visible")
+    page.fill("#admEmail", "admin2@wm.test")
+    page.fill("#admPassword", "admin2pw123")
+    page.click('#admSigninForm button[type="submit"]')
+    page.wait_for_selector("#adminApp", state="visible")
+    C.check("pending admin (roles/{uid}.role == admin) still reaches the admin console", page.is_visible("#adminApp"))
+    page.wait_for_selector("#selfApprovePanel [data-act='self-approve']", state="visible")
+    C.check("admin with pending own account sees the self-approve panel", page.is_visible("#selfApprovePanel") and "self-approve" in page.inner_text("#selfApprovePanel [data-act='self-approve']").lower(), page.inner_text("#selfApprovePanel")[:160])
+    C.check("admin2 users doc is pending before self-approve", (fs_get(page, "users/uid-admin2") or {}).get("status") == "pending")
+    page.click("#selfApprovePanel [data-act='self-approve']")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-admin2') || {}).status === 'approved'")
+    a2 = fs_get(page, "users/uid-admin2")
+    C.check("self-approve sets status approved + approvedBy == own uid", a2.get("status") == "approved" and a2.get("approvedBy") == "uid-admin2" and a2.get("approvedAt", 0) > T0, str({"status": a2.get("status"), "approvedBy": a2.get("approvedBy"), "approvedAt": a2.get("approvedAt")}))
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).some(p => p.indexOf('logs/') === 0 && window.__mockFsGet(p).action === 'admin.self_approve' && window.__mockFsGet(p).actorUid === 'uid-admin2')")
+    C.check("admin.self_approve logged with actorRole admin", any(d.get("action") == "admin.self_approve" and d.get("actorUid") == "uid-admin2" and d.get("actorRole") == "admin" and d.get("targetId") == "uid-admin2" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_function("() => document.querySelectorAll('#selfApprovePanel').length === 0")
+    C.check("self-approve panel disappears once approved", page.eval_on_selector_all("#selfApprovePanel", "els => els.length") == 0)
+    # approvedBy shown in Users & Approvals (self)
+    page.click('#sideNav [data-sec="users"]')
+    page.wait_for_selector('tr[data-uid="uid-admin2"]')
+    row_txt = page.inner_text('tr[data-uid="uid-admin2"]')
+    C.check("users table shows approvedBy uid-admin2 (self)", "uid-admin2" in row_txt and "(self)" in row_txt and "Approved by" in row_txt, row_txt[:260])
+    C.check("approved admin (uid-admin) also shows Approved by (self) in the users table", "(self)" in page.inner_text('tr[data-uid="uid-admin"]'), page.inner_text('tr[data-uid="uid-admin"]')[:200])
+    page.wait_for_timeout(2600)
+
     C.set_group("admin:console")
     C.check("zero console/page errors (admin)", len(errors) == 0, str(errors[:6]))
     ctx.close()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# PLAIN USER (no roles doc) — admin-only features must be unreachable
+# ═══════════════════════════════════════════════════════════════════════════
+def run_user_admin_block(browser):
+    seed = build_seed(include_admin_share=True)
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-user")
+    errors = []
+    page = new_page(ctx, errors)
+
+    C.set_group("user:admin_block")
+    # desktop nav: no admin tab / admin link visible for a regular user
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#view-manual", state="visible")
+    C.check("plain user (no roles doc) has no visible Admin tab in nav", page.eval_on_selector("#adminTab", "el => el.hidden || getComputedStyle(el).display === 'none'") is True)
+    C.check("plain user nav has no /admin/ link", page.eval_on_selector_all("#mainTabs a[href*='admin'], #mainTabs [data-tab='admin']", "els => els.filter(e => !e.hidden && getComputedStyle(e).display !== 'none').length") == 0)
+
+    # direct /admin/ load: access-denied gate, no admin UI rendered, no data loaded
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminDenied", state="visible")
+    C.check("plain user loading /admin/ sees Access denied gate", page.is_visible("#adminDenied") and "Access denied" in page.inner_text("#adminDenied"))
+    C.check("admin app shell stays hidden for plain user", page.eval_on_selector("#adminApp", "el => el.hidden") is True)
+    C.check("no admin sidebar tabs rendered for plain user", page.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => e.offsetParent !== null).length") == 0)
+    C.check("no admin action buttons present for plain user", page.eval_on_selector_all("#adminContent [data-act]", "els => els.length") == 0)
+    C.check("admin console state.role is 'user' (missing roles doc)", page.evaluate("() => window.WMAdmin && window.WMAdmin.state.role") == "user")
+    C.check("admin console loaded no users/posts for plain user", page.evaluate("() => { const s = window.WMAdmin.state; return Object.keys(s.users).length === 0 && s.posts.length === 0 && s.logs.length === 0; }"))
+
+    # a share link owned by somebody else (for the cross-user soft-delete denial check)
+    page.evaluate("() => window.__mockFsSet('shareLinks/sh_otheruser01', {creatorUid:'uid-other', postId:'user-owned-post', createdAt: Date.now()-10000, deleted:false, deletedAt:0, deletedBy:'', clickCount:0, quotaDate:'" + today_str() + "'})")
+    # direct Firestore admin-write attempts from a plain user are denied by rules
+    def try_fs(js):
+        return page.evaluate("async () => { try { " + js + " ; return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    r1 = try_fs("await firebase.firestore().collection('siteControl').doc('state').set({readOnly:true,lockdown:false,autoApproveSignup:false,dailyShareLimit:99,maintenanceMessage:'',updatedAt:Date.now(),updatedBy:'uid-user'})")
+    C.check("plain user siteControl write denied by rules", r1 == "permission-denied", str(r1))
+    r2 = try_fs("await firebase.firestore().collection('siteControl').doc('state').update({dailyShareLimit: 50})")
+    C.check("plain user siteControl update denied by rules", r2 == "permission-denied", str(r2))
+    r3 = try_fs("await firebase.firestore().collection('users').doc('uid-pending').update({status:'approved', approvedBy:'uid-user', approvedAt:Date.now()})")
+    C.check("plain user approving another account denied by rules", r3 == "permission-denied", str(r3))
+    r4 = try_fs("await firebase.firestore().collection('users').doc('uid-user').update({status:'approved', approvedBy:'uid-user', approvedAt:Date.now()})")
+    C.check("plain user self-approve denied by rules", r4 == "permission-denied", str(r4))
+    r5 = try_fs("await firebase.firestore().collection('users').doc('uid-other').update({restrictions:{canCreate:false,canShare:false,canEditOwn:false,banned:true,timeoutUntil:0}})")
+    C.check("plain user editing another user's restrictions denied by rules", r5 == "permission-denied", str(r5))
+    r6 = try_fs("await firebase.firestore().collection('roles').doc('uid-user').set({role:'admin'})")
+    C.check("plain user creating own admin role doc denied by rules", r6 == "permission-denied", str(r6))
+    r7 = try_fs("await firebase.firestore().collection('posts').doc('user-owned-post').update({deleted:true, deletedAt:Date.now(), deletedBy:'uid-user', updatedAt:Date.now()})")
+    C.check("plain user can still soft-delete their OWN post (author rule works)", r7 == "allowed", str(r7))
+    r8 = try_fs("await firebase.firestore().collection('posts').doc('user-owned-post').delete()")
+    C.check("plain user hard-delete post denied by rules", r8 == "permission-denied", str(r8))
+    r9 = try_fs("await firebase.firestore().collection('shareLinks').doc('sh_otheruser01').update({deleted:true, deletedAt:Date.now(), deletedBy:'uid-user'})")
+    C.check("plain user soft-deleting another user's share link denied by rules", r9 == "permission-denied", str(r9))
+    r10 = try_fs("await firebase.firestore().collection('logs').doc('l1').get().then((s) => s.exists)")
+    C.check("plain user reading audit logs denied by rules", r10 == "permission-denied", str(r10))
+    r11 = try_fs("await firebase.firestore().collection('roles').doc('uid-admin').set({role:'admin'})")
+    C.check("plain user overwriting roles doc denied by rules", r11 == "permission-denied", str(r11))
+    r12 = try_fs("await firebase.firestore().collection('users').doc('uid-other').get().then((s) => s.exists ? 'allowed' : 'allowed')")
+    C.check("plain user reading another user's profile denied by rules", r12 == "permission-denied", str(r12))
+
+    # mobile nav: no admin tab either
+    ctx2 = make_context(browser, seed, {"width": 390, "height": 844}, auth_uid="uid-user")
+    errors2 = []
+    mp = new_page(ctx2, errors2)
+    mp.goto(BASE + "/mobile.html")
+    mp.wait_for_selector("#view-manual", state="visible")
+    C.check("mobile plain user has no visible Admin tab", mp.eval_on_selector("#adminTab", "el => el.hidden || getComputedStyle(el).display === 'none'") is True)
+    mp.goto(BASE + "/admin/")
+    mp.wait_for_selector("#adminDenied", state="visible")
+    C.check("mobile plain user loading /admin/ sees Access denied gate and no admin app", mp.is_visible("#adminDenied") and mp.eval_on_selector("#adminApp", "el => el.hidden") is True)
+    C.check("zero console/page errors (user admin-block context)", len(errors) == 0 and len(errors2) == 0, str((errors + errors2)[:4]))
+    ctx.close()
+    ctx2.close()
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1145,7 +1243,7 @@ def main():
     print("Serving repo at " + BASE)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        for fn in (run_desktop_main, run_mobile, run_admin):
+        for fn in (run_desktop_main, run_mobile, run_admin, run_user_admin_block):
             print("== " + fn.__name__ + " ==", flush=True)
             try:
                 fn(browser)
