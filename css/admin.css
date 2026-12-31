@@ -167,12 +167,17 @@ table.tbl td .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .seg-btn + .seg-btn { border-left: 1px solid var(--border); }
 .seg-btn.active { background: var(--accent-soft); color: var(--accent); }
 .xl-wrap { overflow-x: auto; }
-.xl-tbl { min-width: 1040px; }
-.xl-tbl th, .xl-tbl td { padding: 5px 6px; vertical-align: middle; }
+table.xl-tbl { width: 100%; min-width: 0; }
+table.xl-tbl th, table.xl-tbl td { padding: 5px 4px; vertical-align: middle; }
 .xl-in { width: 100%; min-width: 72px; padding: 4px 6px !important; font-size: 12.5px !important; border-radius: 6px !important; }
+.xl-tbl select.xl-in[data-xcol="status"] { min-width: 90px; width: 90px; }
+.xl-tbl select.xl-in[data-xcol="lang"] { min-width: 54px; width: 54px; }
+.xl-tbl input.xl-in[data-xcol="timeoutUntil"] { min-width: 172px; width: 172px; }
+.xl-tbl input.xl-in[data-xcol="displayName"] { min-width: 88px; }
+.xl-tbl .btn.small { padding: 4px 8px; }
 .xl-in:disabled { opacity: .55; cursor: not-allowed; }
 .xl-rest { white-space: nowrap; }
-.xl-rest label { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; font-size: 11px; color: var(--muted); }
+.xl-rest label { display: inline-flex; align-items: center; gap: 2px; margin-right: 3px; font-size: 11px; color: var(--muted); }
 .xl-rest input { width: auto; }
 .xl-row.dirty td { background: rgba(210,153,34,.09); }
 .xl-row.dirty td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
