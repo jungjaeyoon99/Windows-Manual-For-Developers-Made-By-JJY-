@@ -41,9 +41,30 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   Delete, only for `admin`, and requires password re-authentication.
 - **Admin console** (`/admin/`, vertical left sidebar tabs): Overview, Users & Approvals,
   Permissions & Restrictions, Posts Moderation, Share Links & Quota, Site Control, Activity &
-  Audit Logs, Trash & Hard Delete, Seed & Export (JSON/CSV).
-  `subadmin` gets minimal moderation only: no hard delete, no role changes, no read-only/lockdown,
-  no daily-share-limit editing, no touching admin/sub-admin accounts.
+  Audit Logs, Trash & Hard Delete, Seed & Export, Categories & Shells (JSON/CSV).
+  `subadmin` is limited to **exactly two tabs** — **Users & Approvals** and **Posts Moderation**:
+  it may only change the `status` (`approved` / `rejected` / `pending`) of plain `user` accounts
+  (never admin/sub-admin/self, never restrictions or permissions), and may soft-delete/restore
+  posts (no hard delete, no content edits, no logs, share links, quota, site control, seed or
+  taxonomy). Direct hash links to blocked sections show an Access denied panel.
+- **Categories & Shells (admin-managed taxonomy)**: the admin console edits categories and shell
+  types (`taxonomy/main/categories/{id}`, `taxonomy/main/shells/{id}`) — add, rename (EN + KO
+  labels), reorder, soft-remove and restore. The Manual page filter pills and the Create/Edit
+  editor dropdowns read this list live; posts validate `category`/`shell` against it
+  (built-in defaults stay the fallback until the first save, which migrates them).
+- **Users & Approvals — Excel / Spreadsheet Edit mode**: a dense inline-editable table
+  (displayName, status, lang, restriction checkboxes, timeoutUntil, Permissions →) with
+  keyboard Tab/Enter navigation, per-cell validation, bulk **Save changes**, CSV export and
+  CSV/TSV paste staging. Sub-admins see only the status column editable (plain users only).
+- **Users & Approvals → Permissions →**: every eligible row jumps straight to Permissions &
+  Restrictions with that user pre-selected (deep link `#sec=permissions&uid=…`).
+- **Status can go back to `pending`**: users can be set to Pending / Approved / Rejected; going
+  to `pending` or `rejected` clears `approvedBy`/`approvedAt` and the user gets the pending gate
+  again (logged as `admin.user_pending` / `admin.user_approve` / `admin.user_reject`).
+- **Custom Seed Official Posts**: pick any subset of the 16 official posts (Select all / none,
+  Overwrite option) and seed only those. Every seeded post is authored by the signed-in admin
+  (`authorUid` = admin uid, `authorName` = admin display name, `isSeed: true`); rules only allow
+  a real `admin` role holder to create/re-seed `isSeed` posts with their own uid as author.
 - **Site Control**: Read-Only mode, Full Lockdown (maintenance wall), auto-approve signups,
   daily share limit, maintenance message — live for every open client (Firestore snapshots).
 - **Admin self-approve**: an `admin` whose own profile is still `pending`/`rejected` gets an
@@ -90,7 +111,8 @@ admin/subadmin, admin self-approve, Site Control save, Seed Official Posts).
 - Project: `windows-manual-for-developers`
 - Auth: Email/Password
 - Cloud Firestore only: `roles/{uid}` (Console-only admin/subadmin), `users/{uid}` (merged
-  profile + `approvedBy`/`approvedAt`), `siteControl/state` (public read), `shareQuota/{uid}/days/{date}`,
+  profile + `approvedBy`/`approvedAt`), `siteControl/state` (public read), `taxonomy/main/{categories|shells}/{id}`
+  (public read — admin-managed categories & shells), `shareQuota/{uid}/days/{date}`,
   `shareLinks/{shareId}`, `posts/{postId}`, `users/{uid}/activity_*`, `shareVisits`, `logs`
 
 ## Local checks

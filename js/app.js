@@ -141,6 +141,7 @@
       'create.preview': 'Live preview', 'create.publish': 'Publish', 'create.save': 'Save changes', 'create.cancel': 'Cancel',
       'create.up': 'Move up', 'create.down': 'Move down', 'create.remove': 'Remove',
       'create.errTitle': 'English title is required.', 'create.errTitleKo': 'Korean title is required.',
+      'create.errCategory': 'Select a category from the list.', 'create.errShell': 'Select a shell from the list.', 'create.errBlockShell': 'Code block {n}: select a shell from the list.', 'create.inactive': 'inactive',
       'create.errCode': 'Code block {n}: code cannot be empty.', 'create.errRecovery': 'Code block {n}: select a recovery option.',
       'create.errRecoveryCode': 'Code block {n}: recovery code is required when the option is Recoverable.',
       'create.errToolUrl': 'Tool link {n}: URL must start with http:// or https://.', 'create.errConferUrl': 'Reference {n}: URL must start with http:// or https://.',
@@ -214,6 +215,7 @@
       'create.preview': '실시간 미리보기', 'create.publish': '게시하기', 'create.save': '변경 저장', 'create.cancel': '취소',
       'create.up': '위로 이동', 'create.down': '아래로 이동', 'create.remove': '삭제',
       'create.errTitle': '영어 제목은 필수입니다.', 'create.errTitleKo': '한국어 제목은 필수입니다.',
+      'create.errCategory': '목록에서 카테고리를 선택하세요.', 'create.errShell': '목록에서 셸을 선택하세요.', 'create.errBlockShell': '코드 블록 {n}: 목록에서 셸을 선택하세요.', 'create.inactive': '비활성',
       'create.errCode': '코드 블록 {n}: 코드가 비어 있습니다.', 'create.errRecovery': '코드 블록 {n}: 복구 옵션을 선택하세요.',
       'create.errRecoveryCode': '코드 블록 {n}: 복구 가능을 선택하면 복구 코드가 필수입니다.',
       'create.errToolUrl': '도구 링크 {n}: URL은 http:// 또는 https://로 시작해야 합니다.', 'create.errConferUrl': '참고 자료 {n}: URL은 http:// 또는 https://로 시작해야 합니다.',
@@ -232,12 +234,64 @@
     if (vars) Object.keys(vars).forEach((k) => { s = s.split('{' + k + '}').join(String(vars[k])); });
     return s;
   }
-  function catLabel(cat) {
-    const key = 'cat.' + cat;
+  /* ── taxonomy (admin-managed categories & shells; built-in defaults are the fallback while no Firestore entry exists) ── */
+  const DEFAULT_TAXONOMY = {
+    categories: [
+      { id: 'bcd', en: 'BCD & Boot', ko: 'BCD · 부팅' },
+      { id: 'recovery', en: 'Recovery & Repair', ko: '복구 · 수리' },
+      { id: 'system', en: 'Windows Tools', ko: 'Windows 도구' },
+      { id: 'tools', en: 'External Tools', ko: '외부 도구' },
+      { id: 'compare', en: 'Comparisons', ko: '비교' },
+      { id: 'general', en: 'General', ko: '일반' }
+    ],
+    shells: [
+      { id: 'cmd', en: 'CMD', ko: 'CMD' },
+      { id: 'powershell', en: 'PowerShell', ko: 'PowerShell' },
+      { id: 'both', en: 'CMD + PS', ko: 'CMD + PS' },
+      { id: 'tool', en: 'Tool', ko: '도구' }
+    ]
+  };
+  function taxEntry(kind, id) {
+    const map = (state.taxonomy && state.taxonomy[kind]) || {};
+    if (Object.prototype.hasOwnProperty.call(map, id)) return map[id] || {};
+    const defs = DEFAULT_TAXONOMY[kind] || [];
+    const di = defs.findIndex((x) => x.id === id);
+    return di >= 0 ? { en: defs[di].en, ko: defs[di].ko, deleted: false, order: di } : null;
+  }
+  function taxLabel(kind, id) {
+    const e = taxEntry(kind, id);
+    if (e) {
+      const v = state.lang === 'ko' ? (e.ko || e.en) : (e.en || e.ko);
+      if (v) return v;
+    }
+    const key = (kind === 'categories' ? 'cat.' : 'manual.shell.') + id;
     const table = I18N[state.lang] || I18N.en;
     if (table[key] !== undefined) return table[key];
     if (I18N.en[key] !== undefined) return I18N.en[key];
-    return cat;
+    return id;
+  }
+  function catLabel(cat) { return taxLabel('categories', cat); }
+  function shellLabel(sh) { return taxLabel('shells', sh); }
+  // Active ids in admin-defined order: defaults (or their Firestore override) keep natural order,
+  // custom entries follow by their saved order; soft-removed entries are excluded.
+  function taxActiveIds(kind) {
+    const map = (state.taxonomy && state.taxonomy[kind]) || {};
+    const out = [];
+    const seen = {};
+    (DEFAULT_TAXONOMY[kind] || []).forEach((d, i) => {
+      seen[d.id] = 1;
+      const e = Object.prototype.hasOwnProperty.call(map, d.id) ? (map[d.id] || {}) : null;
+      if (e && e.deleted === true) return;
+      out.push({ id: d.id, order: e && typeof e.order === 'number' ? e.order : i, tie: i });
+    });
+    Object.keys(map).forEach((id) => {
+      if (seen[id]) return;
+      const e = map[id] || {};
+      if (e.deleted === true) return;
+      out.push({ id: id, order: typeof e.order === 'number' ? e.order : 1000, tie: 1000 });
+    });
+    out.sort((a, b) => (a.order - b.order) || (a.tie - b.tie) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    return out.map((x) => x.id);
   }
 
   /* ── state ── */
@@ -249,6 +303,7 @@
     role: 'none',
     profile: null,
     siteControl: { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' },
+    taxonomy: { categories: {}, shells: {} },
     view: 'manual',
     activeTab: 'manual',
     posts: [],
@@ -571,14 +626,27 @@
     setActiveTab('manual');
     const catWrap = $('#filterCategory'), shellWrap = $('#filterShell'), grid = $('#postGrid'), empty = $('#manualEmpty'), countEl = $('#searchCount');
     if (!grid) return;
-    const cats = ['all'];
-    state.posts.forEach((p) => { if (p.category && cats.indexOf(p.category) < 0) cats.push(p.category); });
+    const catIds = ['all'].concat(taxActiveIds('categories'));
+    state.posts.forEach((p) => {
+      const c = p.category; if (!c || catIds.indexOf(c) >= 0) return;
+      const map = state.taxonomy.categories || {};
+      if (Object.prototype.hasOwnProperty.call(map, c)) return; // soft-removed -> hidden from pills
+      if (DEFAULT_TAXONOMY.categories.some((d) => d.id === c)) return;
+      catIds.push(c); // legacy free-text value kept filterable
+    });
     if (catWrap) {
-      catWrap.innerHTML = cats.map((c) => '<button class="pill' + (state.filters.category === c ? ' active' : '') + '" data-cat="' + escAttr(c) + '">' + esc(c === 'all' ? t('manual.catAll') : catLabel(c)) + '</button>').join('');
+      catWrap.innerHTML = catIds.map((c) => '<button class="pill' + (state.filters.category === c ? ' active' : '') + '" data-cat="' + escAttr(c) + '">' + esc(c === 'all' ? t('manual.catAll') : catLabel(c)) + '</button>').join('');
     }
-    const shells = ['all', 'cmd', 'powershell', 'both', 'tool'];
+    const shellIds = ['all'].concat(taxActiveIds('shells'));
+    state.posts.forEach((p) => {
+      const s = p.shell; if (!s || shellIds.indexOf(s) >= 0) return;
+      const map = state.taxonomy.shells || {};
+      if (Object.prototype.hasOwnProperty.call(map, s)) return;
+      if (DEFAULT_TAXONOMY.shells.some((d) => d.id === s)) return;
+      shellIds.push(s);
+    });
     if (shellWrap) {
-      shellWrap.innerHTML = shells.map((s) => '<button class="pill shell-' + escAttr(s) + (state.filters.shell === s ? ' active' : '') + '" data-shell="' + escAttr(s) + '">' + esc(s === 'all' ? t('manual.shellAll') : t('manual.shell.' + s)) + '</button>').join('');
+      shellWrap.innerHTML = shellIds.map((s) => '<button class="pill shell-' + escAttr(s) + (state.filters.shell === s ? ' active' : '') + '" data-shell="' + escAttr(s) + '">' + esc(s === 'all' ? t('manual.shellAll') : shellLabel(s)) + '</button>').join('');
     }
     const q = (state.filters.q || '').trim();
     const filtered = state.posts.filter((p) => {
@@ -600,7 +668,7 @@
       const tags = (p.tags || []).slice(0, 4).map((tg) => '<span class="tag-chip">#' + esc(tg) + '</span>').join('');
       return '<article class="post-card" data-id="' + escAttr(p.id) + '" tabindex="0">' +
         '<div class="post-card-top"><span class="badge cat">' + esc(catLabel(p.category || 'general')) + '</span>' +
-        '<span class="badge ' + escAttr(p.shell || 'cmd') + '">' + esc(p.shell || 'cmd') + '</span></div>' +
+        '<span class="badge ' + escAttr(p.shell || 'cmd') + '">' + esc(shellLabel(p.shell || 'cmd')) + '</span></div>' +
         '<h3 class="post-card-title">' + esc(postTitle(p)) + '</h3>' +
         '<p class="post-card-summary">' + esc(postSummary(p)) + '</p>' +
         '<div class="post-card-foot"><span>' + esc(t('post.views', { n: p.viewCount || 0 })) + ' · ' + esc(t('post.copies', { n: p.copyCount || 0 })) + '</span><span>' + tags + '</span></div>' +
@@ -736,7 +804,7 @@
       html += '<div class="share-banner">🔗 <span>' + esc(t('share.banner')) + ' · ' + esc(t('share.createdBy', { name: share.link && share.link.creatorName ? share.link.creatorName : (share.link ? String(share.link.creatorUid || '').slice(0, 12) : '') })) + '</span></div>';
     }
     html += '<header class="post-header">';
-    html += '<div class="post-card-top"><span class="badge cat">' + esc(catLabel(post.category || 'general')) + '</span><span class="badge ' + escAttr(post.shell || 'cmd') + '">' + esc(post.shell || 'cmd') + '</span></div>';
+    html += '<div class="post-card-top"><span class="badge cat">' + esc(catLabel(post.category || 'general')) + '</span><span class="badge ' + escAttr(post.shell || 'cmd') + '">' + esc(shellLabel(post.shell || 'cmd')) + '</span></div>';
     html += '<h1 class="post-title">' + esc(postTitle(post)) + '</h1>';
     html += '<p class="post-summary">' + esc(postSummary(post)) + '</p>';
     html += '<div class="post-meta"><span>' + esc(t('post.by', { name: post.authorName || 'JJY' })) + '</span><span>' + esc(t('post.updated', { date: fmtDateShort(post.updatedAt || post.createdAt) })) + '</span><span id="postViewCount">' + esc(t('post.views', { n: post.viewCount || 0 })) + '</span><span id="postCopyCount">' + esc(t('post.copies', { n: post.copyCount || 0 })) + '</span></div>';
@@ -751,7 +819,7 @@
       blocks.forEach((b, i) => {
         html += '<div class="code-card" data-block="' + i + '">';
         html += '<div class="code-head"><span class="code-dots"><i></i><i></i><i></i></span><span class="code-label">' + esc(blockLabel(b) || ('#' + (i + 1))) + '</span>' +
-          '<span class="code-shell-badge ' + escAttr(b.shell || 'cmd') + '">' + esc(b.shell || 'cmd') + '</span>' +
+          '<span class="code-shell-badge ' + escAttr(b.shell || 'cmd') + '">' + esc(shellLabel(b.shell || 'cmd')) + '</span>' +
           '<button class="copy-btn" type="button" data-copy-code="' + i + '"><span class="copy-label">' + esc(t('common.copy')) + '</span></button></div>';
         html += '<pre class="code-pre">' + highlightCode(b.code || '') + '</pre>';
         html += '<div class="code-recovery">' + recoveryBadgeHtml(b.recoveryOption || 'none', b.recoveryCode || '') + '</div>';
@@ -1177,19 +1245,22 @@
 
   /* ── create/edit editor ── */
   function emptyDraft() {
+    const cat0 = taxActiveIds('categories')[0] || 'general';
+    const sh0 = taxActiveIds('shells')[0] || 'cmd';
     return {
-      id: null, title_en: '', title_ko: '', summary_en: '', summary_ko: '', category: 'bcd', shell: 'cmd', tags: '',
+      id: null, title_en: '', title_ko: '', summary_en: '', summary_ko: '', category: cat0, shell: sh0, tags: '',
       body_en: '', body_ko: '',
-      codeBlocks: [{ id: '', label_en: '', label_ko: '', shell: 'cmd', code: '', recoveryOption: '', recoveryCode: '' }],
+      codeBlocks: [{ id: '', label_en: '', label_ko: '', shell: sh0, code: '', recoveryOption: '', recoveryCode: '' }],
       toolLinks: [], confer: [], qa: []
     };
   }
   function draftFromPost(p) {
+    const sh0 = taxActiveIds('shells')[0] || 'cmd';
     return {
       id: p.id, title_en: p.title_en || '', title_ko: p.title_ko || '', summary_en: p.summary_en || '', summary_ko: p.summary_ko || '',
-      category: p.category || 'bcd', shell: p.shell || 'cmd', tags: (p.tags || []).join(', '),
+      category: p.category || taxActiveIds('categories')[0] || 'general', shell: p.shell || sh0, tags: (p.tags || []).join(', '),
       body_en: p.body_en || '', body_ko: p.body_ko || '',
-      codeBlocks: (p.codeBlocks || []).map((b) => ({ id: b.id || '', label_en: b.label_en || '', label_ko: b.label_ko || '', shell: b.shell || 'cmd', code: b.code || '', recoveryOption: b.recoveryOption || '', recoveryCode: b.recoveryCode || '' })),
+      codeBlocks: (p.codeBlocks || []).map((b) => ({ id: b.id || '', label_en: b.label_en || '', label_ko: b.label_ko || '', shell: b.shell || sh0, code: b.code || '', recoveryOption: b.recoveryOption || '', recoveryCode: b.recoveryCode || '' })),
       toolLinks: (p.toolLinks || []).map((x) => ({ name: x.name || '', url: x.url || '', desc_en: x.desc_en || '', desc_ko: x.desc_ko || '' })),
       confer: (p.confer || []).map((x) => ({ title: x.title || '', url: x.url || '', part_en: x.part_en || '', part_ko: x.part_ko || '' })),
       qa: (p.qa || []).map((x) => ({ q_en: x.q_en || '', q_ko: x.q_ko || '', a_en: x.a_en || '', a_ko: x.a_ko || '' }))
@@ -1251,8 +1322,12 @@
     html += '<div class="field"><label>' + esc(t('create.titleKo')) + '</label><input type="text" maxlength="200" data-path="title_ko" class="' + errCls('title_ko').trim() + '" value="' + escAttr(d.title_ko) + '"></div></div>';
     html += '<div class="two-col"><div class="field"><label>' + esc(t('create.summaryEn')) + '</label><input type="text" maxlength="600" data-path="summary_en" value="' + escAttr(d.summary_en) + '"></div>';
     html += '<div class="field"><label>' + esc(t('create.summaryKo')) + '</label><input type="text" maxlength="600" data-path="summary_ko" value="' + escAttr(d.summary_ko) + '"></div></div>';
-    html += '<div class="two-col"><div class="field"><label>' + esc(t('create.category')) + '</label><input type="text" maxlength="60" list="catList" data-path="category" value="' + escAttr(d.category) + '"><datalist id="catList"><option value="bcd"><option value="recovery"><option value="system"><option value="tools"><option value="compare"><option value="general"></datalist></div>';
-    html += '<div class="field"><label>' + esc(t('create.shell')) + '</label><select data-path="shell">' + ['cmd', 'powershell', 'both', 'tool'].map((s) => '<option value="' + s + '"' + (d.shell === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div></div>';
+    const catActive = taxActiveIds('categories');
+    const shellActive = taxActiveIds('shells');
+    const catOpts = catActive.slice(); if (d.category && catOpts.indexOf(d.category) < 0) catOpts.unshift(d.category);
+    const shellOpts = shellActive.slice(); if (d.shell && shellOpts.indexOf(d.shell) < 0) shellOpts.unshift(d.shell);
+    html += '<div class="two-col"><div class="field"><label>' + esc(t('create.category')) + '</label><select data-path="category">' + catOpts.map((c) => '<option value="' + escAttr(c) + '"' + (d.category === c ? ' selected' : '') + '>' + esc(catLabel(c)) + (catActive.indexOf(c) < 0 ? ' (' + esc(t('create.inactive')) + ')' : '') + '</option>').join('') + '</select></div>';
+    html += '<div class="field"><label>' + esc(t('create.shell')) + '</label><select data-path="shell">' + shellOpts.map((s) => '<option value="' + escAttr(s) + '"' + (d.shell === s ? ' selected' : '') + '>' + esc(shellLabel(s)) + (shellActive.indexOf(s) < 0 ? ' (' + esc(t('create.inactive')) + ')' : '') + '</option>').join('') + '</select></div></div>';
     html += '<div class="field"><label>' + esc(t('create.tags')) + ' <span style="font-weight:400;opacity:.7">— ' + esc(t('create.tagsHint')) + '</span></label><input type="text" maxlength="400" data-path="tags" value="' + escAttr(d.tags) + '"></div>';
     html += '</div>';
 
@@ -1270,7 +1345,7 @@
       html += '<div class="two-col"><div class="field"><label>' + esc(t('create.labelEn')) + '</label><input type="text" maxlength="200" data-path="codeBlocks.' + i + '.label_en" value="' + escAttr(b.label_en) + '"></div>';
       html += '<div class="field"><label>' + esc(t('create.labelKo')) + '</label><input type="text" maxlength="200" data-path="codeBlocks.' + i + '.label_ko" value="' + escAttr(b.label_ko) + '"></div></div>';
       html += '<div class="field"><label>' + esc(t('create.codeLabel')) + '</label><textarea rows="3" class="code-input' + errCls('codeBlocks.' + i + '.code') + '" data-path="codeBlocks.' + i + '.code">' + esc(b.code) + '</textarea></div>';
-      html += '<div class="two-col"><div class="field"><label>' + esc(t('create.shell')) + '</label><select data-path="codeBlocks.' + i + '.shell">' + ['cmd', 'powershell', 'both', 'tool'].map((s) => '<option value="' + s + '"' + (b.shell === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div>';
+      html += '<div class="two-col"><div class="field"><label>' + esc(t('create.shell')) + '</label><select data-path="codeBlocks.' + i + '.shell">' + (function () { const opts = shellActive.slice(); if (b.shell && opts.indexOf(b.shell) < 0) opts.unshift(b.shell); return opts.map((s) => '<option value="' + escAttr(s) + '"' + (b.shell === s ? ' selected' : '') + '>' + esc(shellLabel(s)) + (shellActive.indexOf(s) < 0 ? ' (' + esc(t('create.inactive')) + ')' : '') + '</option>').join(''); })() + '</select></div>';
       html += '<div class="field"><label>' + esc(t('create.recoveryOption')) + '</label><select data-path="codeBlocks.' + i + '.recoveryOption" class="' + errCls('codeBlocks.' + i + '.recoveryOption').trim() + '">' +
         '<option value=""' + (!b.recoveryOption ? ' selected' : '') + '>' + esc(t('create.recoveryPlaceholder')) + '</option>' +
         ['recoverable', 'irreversible', 'none'].map((o) => '<option value="' + o + '"' + (b.recoveryOption === o ? ' selected' : '') + '>' + esc(t('create.recovery.' + o)) + '</option>').join('') +
@@ -1391,13 +1466,13 @@
     const clean = {
       id: d.id, title_en: String(d.title_en || '').trim(), title_ko: String(d.title_ko || '').trim(),
       summary_en: String(d.summary_en || '').trim(), summary_ko: String(d.summary_ko || '').trim(),
-      category: String(d.category || '').trim() || 'general', shell: ['cmd', 'powershell', 'both', 'tool'].indexOf(d.shell) >= 0 ? d.shell : 'cmd', tags: tags,
+      category: String(d.category || '').trim(), shell: String(d.shell || '').trim(), tags: tags,
       body_en: String(d.body_en || ''), body_ko: String(d.body_ko || ''),
       codeBlocks: (d.codeBlocks || []).map((b, i) => ({
         id: String(b.id || '').trim() || ('cb' + (i + 1)),
         label_en: String(b.label_en || '').trim() || ('Block ' + (i + 1)),
         label_ko: String(b.label_ko || '').trim() || ('블록 ' + (i + 1)),
-        shell: ['cmd', 'powershell', 'both', 'tool'].indexOf(b.shell) >= 0 ? b.shell : 'cmd',
+        shell: String(b.shell || '').trim(),
         code: String(b.code || ''),
         recoveryOption: b.recoveryOption,
         recoveryCode: b.recoveryOption === 'recoverable' ? String(b.recoveryCode || '').trim() : String(b.recoveryCode || '').trim(),
@@ -1412,10 +1487,13 @@
     const errs = [];
     if (!String(d.title_en || '').trim()) errs.push({ msg: t('create.errTitle'), path: 'title_en' });
     if (!String(d.title_ko || '').trim()) errs.push({ msg: t('create.errTitleKo'), path: 'title_ko' });
+    if (taxActiveIds('categories').indexOf(d.category) < 0) errs.push({ msg: t('create.errCategory'), path: 'category' });
+    if (taxActiveIds('shells').indexOf(d.shell) < 0) errs.push({ msg: t('create.errShell'), path: 'shell' });
     (d.codeBlocks || []).forEach((b, i) => {
       if (!String(b.code || '').trim()) errs.push({ msg: t('create.errCode', { n: i + 1 }), path: 'codeBlocks.' + i + '.code' });
       if (!b.recoveryOption) errs.push({ msg: t('create.errRecovery', { n: i + 1 }), path: 'codeBlocks.' + i + '.recoveryOption' });
       else if (b.recoveryOption === 'recoverable' && !String(b.recoveryCode || '').trim()) errs.push({ msg: t('create.errRecoveryCode', { n: i + 1 }), path: 'codeBlocks.' + i + '.recoveryCode' });
+      if (taxActiveIds('shells').indexOf(b.shell) < 0) errs.push({ msg: t('create.errBlockShell', { n: i + 1 }), path: 'codeBlocks.' + i + '.shell' });
     });
     (d.toolLinks || []).forEach((x, i) => {
       if (String(x.url || '').trim() && !/^https?:\/\//i.test(String(x.url).trim())) errs.push({ msg: t('create.errToolUrl', { n: i + 1 }), path: 'toolLinks.' + i + '.url' });
@@ -1432,16 +1510,16 @@
   function previewHtmlFromDraft(d) {
     const preview = {
       title_en: d.title_en || '—', title_ko: d.title_ko || '—', summary_en: d.summary_en, summary_ko: d.summary_ko,
-      body_en: d.body_en, body_ko: d.body_ko, category: d.category || 'general', shell: d.shell || 'cmd', tags: String(d.tags || '').split(',').map((s) => s.trim()).filter(Boolean),
-      codeBlocks: (d.codeBlocks || []).map((b) => ({ label_en: b.label_en || 'Block', label_ko: b.label_ko || '블록', shell: b.shell || 'cmd', code: b.code || '', recoveryOption: b.recoveryOption || 'none', recoveryCode: b.recoveryCode || '' })),
+      body_en: d.body_en, body_ko: d.body_ko, category: d.category || '', shell: d.shell || '', tags: String(d.tags || '').split(',').map((s) => s.trim()).filter(Boolean),
+      codeBlocks: (d.codeBlocks || []).map((b) => ({ label_en: b.label_en || 'Block', label_ko: b.label_ko || '블록', shell: b.shell || '', code: b.code || '', recoveryOption: b.recoveryOption || 'none', recoveryCode: b.recoveryCode || '' })),
       toolLinks: d.toolLinks || [], confer: d.confer || [], qa: d.qa || []
     };
-    let h = '<span class="badge cat">' + esc(catLabel(preview.category)) + '</span> <span class="badge ' + escAttr(preview.shell) + '">' + esc(preview.shell) + '</span>';
+    let h = '<span class="badge cat">' + esc(catLabel(preview.category)) + '</span> <span class="badge ' + escAttr(preview.shell) + '">' + esc(shellLabel(preview.shell)) + '</span>';
     h += '<h2 class="post-title">' + esc(postTitle(preview)) + '</h2>';
     if (postSummary(preview)) h += '<p class="post-summary">' + esc(postSummary(preview)) + '</p>';
     h += '<div class="post-body">' + renderBody(postBody(preview)) + '</div>';
     preview.codeBlocks.forEach((b) => {
-      h += '<div class="code-card"><div class="code-head"><span class="code-dots"><i></i><i></i><i></i></span><span class="code-label">' + esc(blockLabel(b)) + '</span><span class="code-shell-badge ' + escAttr(b.shell) + '">' + esc(b.shell) + '</span></div><pre class="code-pre">' + highlightCode(b.code || '') + '</pre>' +
+      h += '<div class="code-card"><div class="code-head"><span class="code-dots"><i></i><i></i><i></i></span><span class="code-label">' + esc(blockLabel(b)) + '</span><span class="code-shell-badge ' + escAttr(b.shell) + '">' + esc(shellLabel(b.shell)) + '</span></div><pre class="code-pre">' + highlightCode(b.code || '') + '</pre>' +
         '<div class="code-recovery">' + recoveryBadgeHtml(b.recoveryOption, b.recoveryCode) + '</div></div>';
     });
     (preview.toolLinks || []).forEach((tl) => { if (String(tl.name || tl.url || '').trim()) h += '<div class="tool-link-btn" style="margin-bottom:8px"><span class="tool-link-ico">🔗</span><span class="tool-link-body"><span class="tool-link-name">' + esc(tl.name || tl.url) + '</span><span class="tool-link-desc">' + esc(state.lang === 'ko' ? (tl.desc_ko || tl.desc_en || '') : (tl.desc_en || tl.desc_ko || '')) + '</span></span></div>'; });
@@ -1482,6 +1560,7 @@
       deleted: false, deletedAt: 0, deletedBy: '',
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now,
+      isSeed: existing ? !!existing.isSeed : false,
     };
     try {
       let id;
@@ -1748,6 +1827,16 @@
   }
 
   /* ── firebase listeners ── */
+  function attachTaxonomyListener() {
+    ['categories', 'shells'].forEach((kind) => {
+      fdb.collection('taxonomy').doc('main').collection(kind).onSnapshot((snap) => {
+        const map = {};
+        snap.docs.forEach((d) => { map[d.id] = d.data() || {}; });
+        state.taxonomy[kind] = map;
+        if (state.access === 'ok' && state.view === 'manual') renderManual();
+      }, () => {});
+    });
+  }
   function attachSiteControlListener() {
     fdb.collection('siteControl').doc('state').onSnapshot((snap) => {
       const v = snap.exists ? (snap.data() || {}) : {};
@@ -1864,6 +1953,7 @@
     if (hp && !postId && !shareId) state.pendingPostId = decodeURIComponent(hp[1]);
 
     attachSiteControlListener();
+    attachTaxonomyListener();
     attachAuthListener();
 
     // if a share route exists, try to show it as soon as we know the auth state
@@ -1874,5 +1964,5 @@
   }
 
   // expose internals used by tests / debug
-  window.WM._internals = { t: t, openTrustModal: openTrustModal, renderBody: renderBody, highlightCode: highlightCode, state: state };
+  window.WM._internals = { t: t, openTrustModal: openTrustModal, renderBody: renderBody, highlightCode: highlightCode, state: state, catLabel: catLabel, shellLabel: shellLabel, taxActiveIds: taxActiveIds };
 })();

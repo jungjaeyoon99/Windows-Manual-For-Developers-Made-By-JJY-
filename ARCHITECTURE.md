@@ -17,6 +17,8 @@ document below is a single source of truth.
 | `roles/{uid}` | **Console-only.** Only `admin` and `subadmin` entries exist (`{ role: "admin" \| "subadmin" }`). **A missing document means a regular `user`.** Clients can never write here. |
 | `users/{uid}` | Merged profile + approval state: `email`, `displayName`, `status` (`pending` \| `approved` \| `rejected`), `lang` (`en` \| `ko`), `restrictions` (`canCreate`, `canShare`, `canEditOwn`, `banned`, `timeoutUntil`), `createdAt`, `lastSeenAt`, `lastUserAgent`, `approvedBy`, `approvedAt`. |
 | `siteControl/state` | Publicly readable site flags: `readOnly`, `lockdown`, `autoApproveSignup`, `dailyShareLimit` (0–100), `maintenanceMessage`, `updatedAt`, `updatedBy`. Admin-only write. |
+| `taxonomy/main/categories/{id}` | Admin-managed categories (`{ en, ko, order, deleted, updatedAt, updatedBy }`). Public read, admin-only write, strict validation. Built-in defaults (bcd, recovery, system, tools, compare, general) are the fallback only while no doc exists for that id. |
+| `taxonomy/main/shells/{id}` | Admin-managed shell types (same shape; built-in fallback: cmd, powershell, both, tool). Soft-remove = `deleted: true` (doc kept, restorable). |
 | `shareQuota/{uid}/days/{YYYY-MM-DD}` | `{ count }` — daily share-link counter per user. Owner atomic `+1` only, capped at `siteControl/state.dailyShareLimit`. |
 | `shareLinks/{shareId}` | Share links: `creatorUid`, `postId`, `createdAt`, `deleted`, `deletedAt`, `deletedBy`, `clickCount`, `quotaDate`. |
 | `posts/{postId}` | Manual posts (bilingual content, code blocks with recovery options, tool links, `cf.` references, Q&A, view/copy counters, soft-delete fields). |
@@ -28,15 +30,24 @@ document below is a single source of truth.
 ### `posts/{postId}` fields
 
 ```
-authorUid, authorName, category, shell ("cmd" | "powershell" | "both" | "tool"), tags[]
+authorUid, authorName, category, shell (admin-managed taxonomy id: ^[a-z0-9][a-z0-9_-]*$, ≤30 chars)
+tags[]
 title_en, title_ko, summary_en, summary_ko, body_en, body_ko
 codeBlocks[]: { id, label_en, label_ko, shell, code,
                 recoveryOption: "recoverable" | "irreversible" | "none", recoveryCode }
 toolLinks[]:  { name, url, desc_en, desc_ko }
 confer[]:     { title, url, part_en, part_ko }
 qa[]:         { q_en, q_ko, a_en, a_ko }
-viewCount, copyCount, deleted, deletedAt, deletedBy, createdAt, updatedAt
+viewCount, copyCount, deleted, deletedAt, deletedBy, createdAt, updatedAt, isSeed
 ```
+
+`category`/`shell` must reference an active (not soft-removed) taxonomy entry, or a built-in
+default while its taxonomy doc has not been created yet. `isSeed: true` marks official seeded
+posts: rules require `authorUid == request.auth.uid` **and** `roleOf(auth.uid) == "admin"`
+(the Console-only `roles/{uid}` doc must exist with `role == "admin"`) to create a seeded post
+or to flip a post to seeded / rewrite a seeded post's author. Seeded posts written by the admin
+UI carry the signed-in admin's uid and display name as author (`authorUid`, `authorName`) and
+numeric epoch-ms `createdAt`/`updatedAt`.
 
 ---
 
@@ -60,41 +71,57 @@ viewCount, copyCount, deleted, deletedAt, deletedBy, createdAt, updatedAt
     and a fresh `approvedAt`. Self-approval with a different `approvedBy` is denied.
     An admin may also edit their own restrictions, or any other account (schema still
     validated).
-  - `subadmin`: may only touch plain `user` accounts (those without an admin/subadmin role
-    doc), never themselves and never admin/sub-admin accounts; may change only `status`,
-    `restrictions`, `approvedBy`, `approvedAt`; any approval must record
-    `approvedBy == request.auth.uid`; approval fields reset (`""`/0) on rejection.
-  - Delete: `admin` only.
+  - `subadmin`: **status-only approval** for plain `user` accounts (no `roles/{uid}` admin/subadmin
+    doc), never themselves and never admin/sub-admin accounts. Affected keys are limited to
+    `status`, `approvedBy`, `approvedAt` — `restrictions` (and everything else) are denied.
+    `approved` requires `approvedBy == request.auth.uid` and a fresh `approvedAt`; `pending`
+    and `rejected` require `approvedBy == ""` and `approvedAt == 0`. Deleting is admin-only.
+    Sub-admin has **no admin-capacity reads**: `logs`, `users/{uid}/activity_*`, `shareVisits`,
+    other users' `shareQuota` and all `shareLinks` are admin-only (subadmin keeps only its own
+    self rows in the normal app).
 - **`siteControl/state`** — readable by everyone (banners and the lockdown wall work for
   signed-out visitors); written only by `admin`, with exact key set, types, `dailyShareLimit`
   integer 0–100, message ≤ 500 chars, `updatedBy == auth.uid` and a fresh `updatedAt`.
 - **`shareQuota/{uid}/days/{YYYY-MM-DD}`** — owner only (`auth.uid == uid`), approved, not
   banned, `canShare`, not timed out, not read-only/lockdown. Create requires `count == 1` and
   `count <= dailyShareLimit`; update requires `count == resource.count + 1` and
-  `count <= dailyShareLimit` (atomic, no jumps, no decrements). Reads: owner or staff.
+  `count <= dailyShareLimit` (atomic, no jumps, no decrements). Reads: owner or admin.
   Admin may reset/create/delete any counter.
 - **`shareLinks/{shareId}`**
   - `get` is public (so `/share?id=...` resolves for signed-out visitors, including deleted
-    links so the UI can say "Share link deleted"). `list` is staff or the link's creator
-    (the client query is constrained to `creatorUid == auth.uid`).
+    links so the UI can say "Share link deleted"). `list` is admin or the link's creator
+    (the client query is constrained to `creatorUid == auth.uid`; subadmin has no admin-capacity
+    share-link access).
   - Create: signed-in, eligible creator (`approved`, `canShare`, not banned/timed out, site
     not read-only/lockdown), `creatorUid == auth.uid`, clean initial record
     (`deleted:false`, `clickCount:0`), fresh `createdAt`, id `sh_…`, and the matching
     `shareQuota/{uid}/days/{quotaDate}` document must exist with `1 <= count <= dailyShareLimit`.
   - Update: anyone (including signed-out) may add exactly `+1` to `clickCount` on a live link
-    (not during lockdown); the creator or staff may soft-delete/restore (moderation fields
+    (not during lockdown); the creator may soft-delete/restore (own link, moderation fields
     only, `deletedBy == auth.uid`); admin has full power.
   - Delete (hard delete): `admin` only, and the admin UI requires password re-authentication.
 - **`posts`** — readable while not in lockdown (soft-deleted posts: staff only). Creating
   requires an approved account with `canCreate`; the author is always `auth.uid`; authors may
-  edit/soft-delete their own live posts only. `subadmin` can only soft-delete/restore
+  edit/soft-delete their own live posts only. `category`/`shell` must be a safe id
+  (`validTaxId`) that is an active taxonomy entry (or a built-in default while no taxonomy doc
+  exists) — `categoryAllowed()` / `shellAllowed()`. `subadmin` can only soft-delete/restore
   (moderation fields only) — never edit content and never hard-delete. `admin` has full power.
   Any signed-in user may bump `viewCount`/`copyCount` by exactly `+1`.
+- **Seeded posts (`isSeed: true`)** — `seedAllowed()` on create and `seedUpdateAllowed()` on
+  update: creating a seeded post (or turning a post into one / rewriting its authorUid) requires
+  `roleOf(auth.uid) == "admin"` AND `authorUid == auth.uid`. Sub-admins and plain users can
+  never mint seeded posts; counters and moderation on already-seeded posts keep working while
+  `isSeed` stays true and `authorUid` is unchanged.
+- **Taxonomy (`taxonomy/main/{categories|shells}/{id}`)** — public read (filter pills and the
+  editor dropdowns for every visitor); write (`create`/`update`, validated entry: exact keys,
+  labels 1–60 chars, integer `order` 0–100, bool `deleted`, fresh `updatedAt`,
+  `updatedBy == auth.uid`) is admin-only; delete admin-only. Doc id must match
+  `^[a-z0-9][a-z0-9_-]*$` (1–30 chars).
 - **Activity subcollections** — a user creates/reads only their own entries; entries are
-  immutable (no update/delete). Staff can read activity for oversight.
+  immutable (no update/delete). `admin` can read any user's activity (subadmin cannot).
 - **`shareVisits`** — anyone can append a visit (`visitorUid == ""` when signed out, or own
-  uid); reads limited to staff or the link's creator; updates forbidden; `admin` may delete.
-- **`logs`** — staff read only. Signed-in users may append only with their own identity
+  uid); reads limited to `admin` or the link's creator; updates forbidden; `admin` may delete.
+- **`logs`** — `admin` read only. Signed-in users may append only with their own identity
   (`actorUid`, `actorEmail`, `actorRole == roleOf(uid)`); anonymous clients may append only
   `auth.signin_failed`. No one (including `admin`) can update or delete.
 - All rules validate field types, enums, length limits and timestamp windows, and require exact
@@ -140,6 +167,17 @@ scripts/              local verification tooling (rules simulation + Playwright 
 - **Soft delete everywhere**: posts and share links set `deleted/deletedAt/deletedBy` and can
   be restored. Permanent hard delete exists only in `/admin/` → Trash & Hard Delete, only for
   `admin`, and requires password re-authentication.
+- **Admin console**: vertical sidebar tabs — Overview, Users & Approvals (list view + **Excel /
+  Spreadsheet Edit** mode with inline cells, validation, bulk save, CSV export & CSV/TSV paste),
+  Permissions & Restrictions (reachable via the **Permissions →** button on each user row, deep
+  link `#sec=permissions&uid=…`), Posts Moderation, Share Links & Quota, Site Control, Activity
+  & Audit Logs, Trash & Hard Delete, Seed & Export (**Seed Official Posts** + **Custom Seed
+  Official Posts** picker), Categories & Shells (taxonomy editor: add / rename EN+KO / reorder /
+  soft-remove / restore). Status can be set to Pending / Approved / Rejected; seeded posts are
+  authored by the signed-in admin (`authorUid` = admin uid, `isSeed: true`). **`subadmin` sees
+  exactly two tabs — Users & Approvals and Posts Moderation** — status-only on plain users, no
+  restrictions/permissions, no logs/shares/quota/site-control/trash/seed/taxonomy; blocked hash
+  deep links render an Access denied panel.
 - **Admin self-approve**: an `admin` whose own `users/{uid}.status` is `pending` or `rejected`
   sees an **Approve my account (self-approve)** panel in Overview / Users & Approvals. It
   writes `status: "approved"`, `approvedBy = own uid`, `approvedAt`, and logs
@@ -167,13 +205,18 @@ scripts/              local verification tooling (rules simulation + Playwright 
    automatically (`approvedBy: ""`, `approvedAt == createdAt`).
 6. In `/admin/` → **Site Control**, save the initial settings (`dailyShareLimit`,
    `autoApproveSignup`, `readOnly`, `lockdown`, message). This creates `siteControl/state`.
-7. In `/admin/` → **Seed & Export** → **Seed Official Posts** to write the 16 official
-   bilingual posts into Firestore.
+7. In `/admin/` → **Seed & Export** → **Seed Official Posts** (all 16) or **Custom Seed Official
+   Posts** (choose a subset) to write the official bilingual posts into Firestore. Each seeded
+   post is authored by the signed-in admin (`authorUid` = admin uid, `authorName` = admin
+   display name, `isSeed: true`). The first save in **Categories & Shells** migrates the built-in
+   category/shell defaults into `taxonomy/main/…`.
 8. For a `subadmin`: create `roles/<uid>` → `{ role: "subadmin" }` in the Console. When they
    sign in, an admin (from `/admin/` → Users & Approvals) approves their `users/<uid>` doc;
-   the approval records `approvedBy` as that admin's uid. A `subadmin` can approve/reject
-   **plain pending users** (recording `approvedBy` as their own uid) but can never approve
-   themselves or touch admin/sub-admin accounts.
+   the approval records `approvedBy` as that admin's uid. A `subadmin` can only move plain user
+   accounts between `pending` / `approved` / `rejected` (recording `approvedBy` as their own uid
+   on approval and clearing it on pending/rejected) and moderate posts — never approve
+   themselves, never touch admin/sub-admin accounts, never change restrictions, and never open
+   logs, share links, quota, site control, seed or taxonomy.
 
 ### Local verification (no live Firebase traffic)
 

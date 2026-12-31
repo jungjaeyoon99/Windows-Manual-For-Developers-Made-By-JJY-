@@ -896,6 +896,9 @@ def run_admin(browser):
     errors = []
     page = new_page(ctx, errors)
 
+    def try_fs(js):
+        return page.evaluate("async () => { try { " + js + " ; return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+
     C.set_group("admin:access")
     page.goto(BASE + "/admin/")
     page.wait_for_selector("#adminAuth", state="visible")
@@ -909,20 +912,21 @@ def run_admin(browser):
     page.click("#admDeniedSignOut")
     page.wait_for_selector("#adminAuth", state="visible")
 
-    # ── subadmin ──
+    # ── subadmin: ONLY Users & Approvals + Posts Moderation ──
     C.set_group("admin:subadmin")
     page.fill("#admEmail", "sub@wm.test")
     page.fill("#admPassword", "subpw123")
     page.click('#admSigninForm button[type="submit"]')
     page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector("#usersTable")
     C.check("subadmin reaches the admin console", page.is_visible("#adminApp"))
     nav_vis = page.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => !e.hidden).map(e => e.getAttribute('data-sec'))")
-    C.check("subadmin sees 6 tabs (no sitecontrol/trash/seed)", nav_vis == ["overview", "users", "permissions", "posts", "shares", "logs"], str(nav_vis))
+    C.check("subadmin sidebar shows EXACTLY 2 tabs: users + posts", nav_vis == ["users", "posts"], str(nav_vis))
+    C.check("subadmin default section is Users & Approvals", page.inner_text("#admSectionTitle") == "Users & Approvals" and page.is_visible("#usersTable"), page.inner_text("#admSectionTitle"))
     geo = page.evaluate("() => { const s = document.querySelector('.sidebar').getBoundingClientRect(); const m = document.querySelector('.admin-main').getBoundingClientRect(); return {sRight: s.right, sWidth: s.width, mLeft: m.left, sideTop: s.top}; }")
     C.check("admin uses a vertical left sidebar (sidebar left of main)", geo["sWidth"] < 320 and geo["sRight"] <= geo["mLeft"] + 2, json.dumps(geo))
     C.check("sidebar tabs are stacked vertically", page.eval_on_selector("#sideNav", "el => getComputedStyle(el).flexDirection") == "column")
     # users: approve pending
-    page.click('#sideNav [data-sec="users"]')
     page.wait_for_selector('tr[data-uid="uid-pending"]')
     page.click('tr[data-uid="uid-pending"] [data-act="approve"]')
     page.wait_for_function("() => (window.__mockFsGet('users/uid-pending') || {}).status === 'approved'")
@@ -932,21 +936,78 @@ def run_admin(browser):
     C.check("no userStates mirror exists after approval (Firestore-only)", fs_get(page, "userStates/uid-pending") is None)
     page.wait_for_function("() => Object.keys(window.__mockFsDump()).some(p => p.indexOf('logs/') === 0 && window.__mockFsGet(p).action === 'admin.user_approve')")
     C.check("admin.user_approve logged", True)
-    # permissions: subadmin can edit plain user, cannot touch admin
-    page.click('#sideNav [data-sec="permissions"]')
-    page.wait_for_selector("#permUserSelect")
-    page.select_option("#permUserSelect", "uid-other")
-    page.wait_for_selector('label:has(#permCanShare)', state="attached")
-    C.check("subadmin gets restriction toggles for a plain user", page.evaluate("() => !!document.querySelector('#permCanShare')"))
-    js_check(page, "#permCanShare", False)
-    page.click('[data-act="save-perm"]')
-    page.wait_for_function("() => ((window.__mockFsGet('users/uid-other') || {}).restrictions || {}).canShare === false")
-    C.check("subadmin can restrict a plain user (users/{uid}.restrictions)", fs_field(page, "users/uid-other", "restrictions", "canShare") is False)
-    page.select_option("#permUserSelect", "uid-admin")
-    page.wait_for_timeout(200)
-    C.check("subadmin cannot edit admin account (controls disabled)", page.eval_on_selector('[data-act="save-perm"]', "el => el.disabled") is True and page.eval_on_selector("#permBanned", "el => el.disabled") is True)
-    page.wait_for_timeout(2600)
-    # posts moderation: soft delete + restore
+    # status -> pending (new) + reject + approve transitions by subadmin
+    page.wait_for_selector('tr[data-uid="uid-user"] [data-act="pending"]')
+    page.click('tr[data-uid="uid-user"] [data-act="pending"]')
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-user') || {}).status === 'pending'")
+    uu = fs_get(page, "users/uid-user")
+    C.check("subadmin sets an approved user back to PENDING (approvedBy '' / approvedAt 0)", uu.get("status") == "pending" and uu.get("approvedBy") == "" and uu.get("approvedAt") == 0, str({"status": uu.get("status"), "approvedBy": uu.get("approvedBy"), "approvedAt": uu.get("approvedAt")}))
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).some(p => p.indexOf('logs/') === 0 && window.__mockFsGet(p).action === 'admin.user_pending' && window.__mockFsGet(p).actorUid === 'uid-sub')")
+    C.check("admin.user_pending logged with actor subadmin", True)
+    page.wait_for_selector('tr[data-uid="uid-other"] [data-act="reject"]')
+    page.click('tr[data-uid="uid-other"] [data-act="reject"]')
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-other') || {}).status === 'rejected'")
+    uo = fs_get(page, "users/uid-other")
+    C.check("subadmin reject clears approval fields", uo.get("status") == "rejected" and uo.get("approvedBy") == "" and uo.get("approvedAt") == 0)
+    page.wait_for_selector('tr[data-uid="uid-other"] [data-act="pending"]')
+    page.click('tr[data-uid="uid-other"] [data-act="pending"]')
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-other') || {}).status === 'pending'")
+    page.wait_for_selector('tr[data-uid="uid-other"] [data-act="approve"]')
+    page.click('tr[data-uid="uid-other"] [data-act="approve"]')
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-other') || {}).status === 'approved' && window.__mockFsGet('users/uid-other').approvedBy === 'uid-sub'")
+    C.check("subadmin can move rejected -> pending -> approved", fs_get(page, "users/uid-other").get("status") == "approved" and fs_get(page, "users/uid-other").get("approvedBy") == "uid-sub")
+    # locked targets for subadmin
+    C.check("subadmin cannot change admin accounts (pending/reject disabled)", page.eval_on_selector('tr[data-uid="uid-admin"] [data-act="pending"]', "el => el.disabled") is True and page.eval_on_selector('tr[data-uid="uid-admin"] [data-act="reject"]', "el => el.disabled") is True)
+    C.check("subadmin cannot approve another admin account", page.eval_on_selector('tr[data-uid="uid-admin2"] [data-act="approve"]', "el => el.disabled") is True)
+    C.check("subadmin row has NO Permissions → button", page.eval_on_selector_all("#adminContent [data-act='open-permissions']", "els => els.length") == 0)
+    C.check("subadmin Users view has no restriction controls", page.eval_on_selector_all("#adminContent #permCanShare, #adminContent [data-xcol='canShare']", "els => els.length") == 0)
+    # deep links to blocked admin sections show Access denied
+    for sec in ["permissions", "logs", "shares", "sitecontrol", "trash", "seed", "taxonomy", "overview"]:
+        page.evaluate("(s) => { location.hash = '#sec=' + s; }", sec)
+        page.wait_for_selector("#sectionDenied", state="visible")
+        ok = page.is_visible("#sectionDenied") and "Access denied" in page.inner_text("#sectionDenied") and page.eval_on_selector_all("#adminContent table, #adminContent input, #adminContent select, #adminContent [data-act]", "els => els.length") == 0
+        C.check("subadmin deep-link #sec=" + sec + " → Access denied section (no controls)", ok)
+    page.evaluate("() => { location.hash = '#sec=users'; }")
+    page.wait_for_selector("#usersTable")
+    # Excel edit as subadmin: status ONLY, plain users only
+    page.click('#usersViewToggle [data-view="excel"]')
+    page.wait_for_selector("#excelTable")
+    C.check("subadmin Excel edit: status select enabled for a plain user", page.eval_on_selector('tr[data-uid="uid-user"] select[data-xcol="status"]', "el => el.disabled") is False)
+    C.check("subadmin Excel edit: displayName/lang/restriction/timeout cells disabled", page.evaluate("""() => {
+      const row = document.querySelector('tr[data-uid="uid-user"]');
+      return ['displayName', 'lang', 'canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'].every((c) => { const el = row.querySelector('[data-xcol="' + c + '"]'); return el && el.disabled === true; });
+    }"""))
+    C.check("subadmin Excel edit: admin & subadmin rows are fully disabled", page.evaluate("""() => ['uid-admin', 'uid-admin2', 'uid-sub'].every((u) => { const el = document.querySelector('tr[data-uid="' + u + '"] select[data-xcol="status"]'); return el && el.disabled === true; })"""))
+    page.select_option('tr[data-uid="uid-user"] select[data-xcol="status"]', "approved")
+    page.wait_for_function("() => { const b = document.querySelector('#excelSaveBtn'); return b && b.textContent.indexOf('(1)') >= 0; }")
+    page.click("#excelSaveBtn")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-user') || {}).status === 'approved'")
+    uu2 = fs_get(page, "users/uid-user")
+    C.check("subadmin Excel save approves plain user (approvedBy == subadmin, approvedAt recent)", uu2.get("status") == "approved" and uu2.get("approvedBy") == "uid-sub" and uu2.get("approvedAt", 0) > T0, str({"status": uu2.get("status"), "approvedBy": uu2.get("approvedBy")}))
+    C.check("subadmin Excel save logged admin.user_approve via excel", any(d.get("action") == "admin.user_approve" and d.get("actorUid") == "uid-sub" and d.get("targetId") == "uid-user" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    # direct Firestore attempts by subadmin on blocked paths are denied
+    today = today_str()
+    denials = [
+        ("subadmin restrictions update denied by rules", "await firebase.firestore().collection('users').doc('uid-user').update({restrictions:{canCreate:false,canShare:false,canEditOwn:false,banned:true,timeoutUntil:0}})"),
+        ("subadmin displayName update denied by rules", "await firebase.firestore().collection('users').doc('uid-user').update({displayName:'Hacked'})"),
+        ("subadmin self status -> pending denied by rules", "await firebase.firestore().collection('users').doc('uid-sub').update({status:'pending', approvedBy:'', approvedAt:0})"),
+        ("subadmin read logs denied by rules", "await firebase.firestore().collection('logs').doc('l1').get().then((s) => s.exists ? 'allowed' : 'allowed')"),
+        ("subadmin list logs denied by rules", "await firebase.firestore().collection('logs').get().then(() => 'allowed')"),
+        ("subadmin list all shareLinks denied by rules", "await firebase.firestore().collection('shareLinks').get().then(() => 'allowed')"),
+        ("subadmin soft-delete another user's shareLink denied by rules", "await firebase.firestore().collection('shareLinks').doc('sh_seedadmin01').update({deleted:true, deletedAt:Date.now(), deletedBy:'uid-sub'})"),
+        ("subadmin read another user's shareQuota denied by rules", "await firebase.firestore().collection('shareQuota').doc('uid-user').collection('days').doc('" + today + "').get().then(() => 'allowed')"),
+        ("subadmin read shareVisits denied by rules", "await firebase.firestore().collection('shareVisits').doc('v-none').get().then(() => 'allowed')"),
+        ("subadmin read another user's activity denied by rules", "await firebase.firestore().collection('users').doc('uid-user').collection('activity_codes').doc('c1').get().then(() => 'allowed')"),
+        ("subadmin siteControl write denied by rules", "await firebase.firestore().collection('siteControl').doc('state').set({readOnly:true,lockdown:false,autoApproveSignup:false,dailyShareLimit:99,maintenanceMessage:'',updatedAt:Date.now(),updatedBy:'uid-sub'})"),
+        ("subadmin taxonomy write denied by rules", "await firebase.firestore().collection('taxonomy').doc('main').collection('categories').doc('drivers').set({en:'Drivers',ko:'드라이버',order:9,deleted:false,updatedAt:Date.now(),updatedBy:'uid-sub'})"),
+        ("subadmin roles write denied by rules", "await firebase.firestore().collection('roles').doc('uid-sub').set({role:'admin'})"),
+        ("subadmin hard delete post denied by rules", "await firebase.firestore().collection('posts').doc('user-owned-post').delete()"),
+        ("subadmin create seeded post denied by rules", "await firebase.firestore().collection('posts').doc('p-sub-seed').set({authorUid:'uid-sub', authorName:'Sub Kid', category:'bcd', shell:'cmd', tags:[], title_en:'Seed', title_ko:'시드', summary_en:'', summary_ko:'', body_en:'', body_ko:'', codeBlocks:[], toolLinks:[], confer:[], qa:[], viewCount:0, copyCount:0, deleted:false, deletedAt:0, deletedBy:'', createdAt:Date.now(), updatedAt:Date.now(), isSeed:true})"),
+    ]
+    for label, js in denials:
+        r = try_fs(js)
+        C.check(label, r == "permission-denied", str(r))
+    # subadmin CAN still moderate posts
     page.click('#sideNav [data-sec="posts"]')
     page.wait_for_selector('tr[data-post-id="user-owned-post"]')
     page.click('tr[data-post-id="user-owned-post"] [data-act="soft-post"]')
@@ -958,25 +1019,12 @@ def run_admin(browser):
     page.wait_for_function("() => window.__mockFsGet('posts/user-owned-post').deleted === false")
     C.check("subadmin restores a soft-deleted post", fs_get(page, "posts/user-owned-post").get("deleted") is False)
     page.click('#adminContent [data-act="post-filter"][data-filter="live"]')
-    page.wait_for_timeout(2600)
-    # shares: limit disabled; soft-delete link
-    page.click('#sideNav [data-sec="shares"]')
-    page.wait_for_selector("#admDailyLimitInput")
-    C.check("subadmin cannot edit daily share limit", page.eval_on_selector("#admDailyLimitInput", "el => el.disabled") is True and page.eval_on_selector('[data-act="save-sharelimit"]', "el => el.disabled") is True)
-    page.click('[data-share-row="sh_seedadmin01"] [data-act="soft-share"]')
-    page.wait_for_function("() => (window.__mockFsGet('shareLinks/sh_seedadmin01') || {}).deleted === true")
-    C.check("subadmin soft-deletes a share link (Firestore)", fs_get(page, "shareLinks/sh_seedadmin01").get("deletedBy") == "uid-sub")
-    page.click('[data-share-row="sh_seedadmin01"] [data-act="restore-share"]')
-    page.wait_for_function("() => (window.__mockFsGet('shareLinks/sh_seedadmin01') || {}).deleted === false")
-    C.check("subadmin restores a share link", fs_get(page, "shareLinks/sh_seedadmin01").get("deleted") is False)
-    # logs view-only
-    page.click('#sideNav [data-sec="logs"]')
-    page.wait_for_selector("#adminContent table.tbl")
-    page.wait_for_function("() => document.querySelector('#adminContent').innerText.includes('admin.user_approve')")
-    C.check("subadmin can view audit logs (view-only)", "admin.user_approve" in page.inner_text("#adminContent") and page.eval_on_selector_all("#adminContent [data-act='soft-post'], #adminContent [data-act='hard-post']", "els => els.length") == 0)
     C.check("subadmin never sees the admin self-approve button", page.eval_on_selector_all("#selfApprovePanel, [data-act='self-approve']", "els => els.length") == 0)
+    C.check("subadmin console loaded no logs / shareLinks / siteControl data", page.evaluate("() => { const s = window.WMAdmin.state; return s.logs.length === 0 && Object.keys(s.shareLinks).length === 0 && Object.keys(s.taxonomy.categories).length === 0; }"))
+    page.wait_for_timeout(2600)
     page.click("#admSignOut")
     page.wait_for_selector("#adminAuth", state="visible")
+    page.evaluate("() => { history.replaceState(null, '', location.pathname); }")
 
     # ── admin ──
     C.set_group("admin:admin")
@@ -984,21 +1032,26 @@ def run_admin(browser):
     page.fill("#admPassword", "adminpw123")
     page.click('#admSigninForm button[type="submit"]')
     page.wait_for_selector("#adminApp", state="visible")
-    nav_vis = page.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => !e.hidden).map(e => e.getAttribute('data-sec'))")
-    C.check("admin sees all 9 sidebar tabs", nav_vis == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "logs", "trash", "seed"], str(nav_vis))
     page.wait_for_selector(".stat-grid .stat-card")
+    nav_vis = page.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => !e.hidden).map(e => e.getAttribute('data-sec'))")
+    C.check("admin sees all 10 sidebar tabs (incl. taxonomy)", nav_vis == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "logs", "trash", "seed", "taxonomy"], str(nav_vis))
     C.check("overview shows 8 stat cards", page.eval_on_selector_all(".stat-grid .stat-card", "els => els.length") == 8)
     page.wait_for_timeout(3000)
     page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin.png"))
-    # permissions: admin restores canShare for uid-other
+    # permissions: admin saves restrictions for uid-other (false then true)
     page.click('#sideNav [data-sec="permissions"]')
     page.wait_for_selector("#permUserSelect")
     page.select_option("#permUserSelect", "uid-other")
     page.wait_for_selector('label:has(#permCanShare)', state="attached")
+    js_check(page, "#permCanShare", False)
+    page.click('[data-act="save-perm"]')
+    page.wait_for_function("() => ((window.__mockFsGet('users/uid-other') || {}).restrictions || {}).canShare === false")
+    C.check("admin saves restrictions off (users/{uid}.restrictions.canShare=false)", fs_field(page, "users/uid-other", "restrictions", "canShare") is False)
+    page.wait_for_timeout(200)
     js_check(page, "#permCanShare", True)
     page.click('[data-act="save-perm"]')
     page.wait_for_function("() => ((window.__mockFsGet('users/uid-other') || {}).restrictions || {}).canShare === true")
-    C.check("admin can save restrictions (users/{uid}.restrictions)", fs_field(page, "users/uid-other", "restrictions", "canShare") is True)
+    C.check("admin saves restrictions on (users/{uid}.restrictions.canShare=true)", fs_field(page, "users/uid-other", "restrictions", "canShare") is True)
     page.wait_for_timeout(2600)
     # shares: daily limit
     page.click('#sideNav [data-sec="shares"]')
@@ -1008,7 +1061,7 @@ def run_admin(browser):
     page.wait_for_function("() => window.__mockFsGet('siteControl/state').dailyShareLimit === 2")
     C.check("admin edits dailyShareLimit (siteControl/state single source)", fs_get(page, "siteControl/state").get("dailyShareLimit") == 2)
     page.wait_for_timeout(2600)
-    # site control: readOnly on/off
+    # site control toggles
     page.click('#sideNav [data-sec="sitecontrol"]')
     page.wait_for_selector("#scReadOnly", state="attached")
     C.check("site control toggles present for admin", page.evaluate("() => !!document.querySelector('#scReadOnly') && !!document.querySelector('#scLockdown') && !!document.querySelector('#scAutoApprove') && !!document.querySelector('#scDailyLimit')"))
@@ -1024,7 +1077,6 @@ def run_admin(browser):
     page.fill("#scMessage", "")
     page.click('[data-act="save-site-control"]')
     page.wait_for_function("() => window.__mockFsGet('siteControl/state').readOnly === false")
-    # lockdown on/off
     page.wait_for_timeout(300)
     js_check(page, "#scLockdown", True)
     page.click('[data-act="save-site-control"]')
@@ -1034,7 +1086,6 @@ def run_admin(browser):
     js_check(page, "#scLockdown", False)
     page.click('[data-act="save-site-control"]')
     page.wait_for_function("() => window.__mockFsGet('siteControl/state').lockdown === false")
-    # autoApprove toggle
     page.wait_for_timeout(300)
     js_check(page, "#scAutoApprove", True)
     page.click('[data-act="save-site-control"]')
@@ -1045,7 +1096,6 @@ def run_admin(browser):
     page.click('[data-act="save-site-control"]')
     page.wait_for_function("() => window.__mockFsGet('siteControl/state').autoApproveSignup === false")
     page.wait_for_timeout(2600)
-
     # trash & hard delete with re-auth
     page.click('#sideNav [data-sec="posts"]')
     page.wait_for_selector('tr[data-post-id="user-owned-post"]')
@@ -1067,10 +1117,7 @@ def run_admin(browser):
     C.check("admin.hard_delete_post logged", any(d.get("action") == "admin.hard_delete_post" for p, d in fs_dump(page).items() if p.startswith("logs/")))
     page.wait_for_timeout(400)
     C.check("trash is empty after hard delete", page.eval_on_selector_all('[data-trash-post="user-owned-post"]', "els => els.length") == 0)
-    # hard delete share link too
-    page.wait_for_selector('[data-trash-share="sh_seedadmin01"]') if page.is_visible('[data-trash-share="sh_seedadmin01"]') else None
     page.wait_for_timeout(2600)
-
     # logs tab
     page.click('#sideNav [data-sec="logs"]')
     page.wait_for_selector("#adminContent table.tbl")
@@ -1078,9 +1125,7 @@ def run_admin(browser):
     C.check("logs tab shows audit actions including hard delete", "admin.hard_delete_post" in lt and "admin.site_control_update" in lt)
     acts = page.eval_on_selector_all("#adminContent button", "els => els.map(e => e.getAttribute('data-act'))")
     C.check("logs tab has no edit controls", all(a in ("log-prefix", "refresh-fs", None) for a in acts) and page.eval_on_selector_all("#adminContent textarea, #adminContent select", "els => els.length") == 0, str(acts))
-
-    # seed & export
-    page.navigate(BASE + "/admin/") if False else None
+    # standard seed (all 16) → missing post restored, authored by the signed-in admin
     page.evaluate("() => window.__mockFsDelete('posts/sfc-scannow')")
     page.click('#sideNav [data-sec="posts"]')
     page.wait_for_selector("#adminContent [data-act='refresh-fs']")
@@ -1092,6 +1137,7 @@ def run_admin(browser):
     wait_toast(page, "Seeded 1 posts, skipped 15.", timeout=8000)
     restored = fs_get(page, "posts/sfc-scannow")
     C.check("Seed Official Posts restores missing post (16 official total)", restored is not None and restored.get("title_en", "").startswith("sfc /scannow"), str(restored.get("title_en") if restored else None))
+    C.check("seeded post authorUid == signed-in admin uid (not official-seed)", restored.get("authorUid") == "uid-admin" and restored.get("authorName") == "Admin" and restored.get("isSeed") is True, str({"authorUid": restored.get("authorUid"), "authorName": restored.get("authorName"), "isSeed": restored.get("isSeed")}))
     C.check("admin.seed_posts logged", any(d.get("action") == "admin.seed_posts" for p, d in fs_dump(page).items() if p.startswith("logs/")))
     page.wait_for_timeout(400)
     # exports
@@ -1099,8 +1145,7 @@ def run_admin(browser):
         page.click('[data-act="export"][data-kind="posts"][data-format="json"]')
     d = dl.value
     C.check("export posts JSON download filename", re.match(r"^posts-\d{4}-\d{2}-\d{2}\.json$", d.suggested_filename) is not None, d.suggested_filename)
-    pth = d.path()
-    exported = json.loads(open(pth, encoding="utf-8").read())
+    exported = json.loads(open(d.path(), encoding="utf-8").read())
     C.check("exported posts JSON contains official posts", isinstance(exported, list) and len(exported) >= 16 and any(p.get("id") == "sfc-scannow" for p in exported), str(len(exported)))
     with page.expect_download() as dl:
         page.click('[data-act="export"][data-kind="users"][data-format="csv"]')
@@ -1120,10 +1165,228 @@ def run_admin(browser):
     C.check("export activity JSON download", re.match(r"^activity-\d{4}-\d{2}-\d{2}\.json$", d4.suggested_filename) is not None, d4.suggested_filename)
     page.wait_for_timeout(400)
 
+    # ── seeded post detail shows the admin as author ──
+    C.set_group("admin:seed_author")
+    page.goto(BASE + "/desktop.html?post=sfc-scannow")
+    page.wait_for_selector("#view-post", state="visible")
+    meta = page.inner_text(".post-meta")
+    C.check("UI post detail shows the signed-in admin as the author (By Admin)", "By Admin" in meta and "By official" not in meta, meta[:160])
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector(".stat-grid .stat-card")
+
+    # ── schema: saved post created at numeric epoch ms ──
+    C.check("seeded post timestamps are numeric epoch ms", isinstance(restored.get("createdAt"), (int, float)) and isinstance(restored.get("updatedAt"), (int, float)) and restored.get("createdAt") > 1700000000000 if restored else False, str({"c": restored.get("createdAt") if restored else None}))
+
+    # ── Categories & Shells (taxonomy) editor ──
+    C.set_group("admin:taxonomy")
+    page.click('#sideNav [data-sec="taxonomy"]')
+    page.wait_for_selector("#taxTable_categories")
+    cat_ids = page.eval_on_selector_all('#taxTable_categories tr[data-tax-row]', "els => els.map(e => e.getAttribute('data-tax-id'))")
+    shell_ids = page.eval_on_selector_all('#taxTable_shells tr[data-tax-row]', "els => els.map(e => e.getAttribute('data-tax-id'))")
+    C.check("taxonomy editor lists built-in default categories (fallback shown before first save)", cat_ids == ["bcd", "recovery", "system", "tools", "compare", "general"], str(cat_ids))
+    C.check("taxonomy editor lists built-in default shells", shell_ids == ["cmd", "powershell", "both", "tool"], str(shell_ids))
+    # add category
+    page.fill("#taxNewId_categories", "drivers")
+    page.fill("#taxNewEn_categories", "Drivers & Devices")
+    page.fill("#taxNewKo_categories", "드라이버 · 장치")
+    page.click('#adminContent [data-act="tax-add"][data-tax-kind="categories"]')
+    page.wait_for_selector('tr[data-tax-row="categories"][data-tax-id="drivers"]')
+    C.check("taxonomy add category appears in draft with labels", "Drivers & Devices" in page.eval_on_selector('tr[data-tax-id="drivers"] input[data-tax-field="en"]', "el => el.value") and "드라이버 · 장치" in page.eval_on_selector('tr[data-tax-id="drivers"] input[data-tax-field="ko"]', "el => el.value"))
+    # add shell
+    page.fill("#taxNewId_shells", "bash")
+    page.fill("#taxNewEn_shells", "Bash")
+    page.fill("#taxNewKo_shells", "Bash")
+    page.click('#adminContent [data-act="tax-add"][data-tax-kind="shells"]')
+    page.wait_for_selector('tr[data-tax-row="shells"][data-tax-id="bash"]')
+    C.check("taxonomy add shell appears in draft", page.is_visible('tr[data-tax-row="shells"][data-tax-id="bash"]'))
+    # invalid id
+    page.fill("#taxNewId_categories", "Bad ID!")
+    page.fill("#taxNewEn_categories", "Bad"); page.fill("#taxNewKo_categories", "나쁨")
+    page.click('#adminContent [data-act="tax-add"][data-tax-kind="categories"]')
+    page.wait_for_selector("#taxErrors", state="visible")
+    C.check("taxonomy rejects an invalid id with validation feedback", "lowercase" in page.inner_text("#taxErrors").lower() and page.eval_on_selector_all('tr[data-tax-row="categories"]', "els => els.length") == 7, page.inner_text("#taxErrors"))
+    # duplicate id
+    page.fill("#taxNewId_categories", "drivers")
+    page.click('#adminContent [data-act="tax-add"][data-tax-kind="categories"]')
+    page.wait_for_selector("#taxErrors", state="visible")
+    C.check("taxonomy rejects a duplicate id", "Duplicate" in page.inner_text("#taxErrors"), page.inner_text("#taxErrors"))
+    page.fill("#taxNewId_categories", ""); page.fill("#taxNewEn_categories", ""); page.fill("#taxNewKo_categories", "")
+    # rename default recovery (inline input → draft)
+    page.fill('tr[data-tax-id="recovery"] input[data-tax-field="en"]', "Recovery & Repair Tools")
+    # reorder: move drivers up one (swaps with general)
+    page.click('tr[data-tax-id="drivers"] [data-act="tax-up"]')
+    page.wait_for_function("() => { const ids = Array.from(document.querySelectorAll('#taxTable_categories tr[data-tax-row]')).map(e => e.getAttribute('data-tax-id')); return ids.indexOf('drivers') === 5; }")
+    order_ids = page.eval_on_selector_all('#taxTable_categories tr[data-tax-row]', "els => els.map(e => e.getAttribute('data-tax-id'))")
+    C.check("taxonomy reorder moves the entry up (order saved by position)", order_ids == ["bcd", "recovery", "system", "tools", "compare", "drivers", "general"], str(order_ids))
+    C.check("taxonomy rename kept in draft after reorder re-render", page.eval_on_selector('tr[data-tax-id="recovery"] input[data-tax-field="en"]', "el => el.value") == "Recovery & Repair Tools")
+    # soft-remove compare
+    page.click('tr[data-tax-id="compare"] [data-act="tax-remove"]')
+    page.wait_for_selector('tr[data-tax-id="compare"].tax-removed')
+    C.check("taxonomy soft-remove marks the entry removed (restorable)", "removed" in page.inner_text('tr[data-tax-id="compare"]').lower())
+    # save
+    page.click("#taxSaveBtn")
+    page.wait_for_function("() => window.__mockFsGet('taxonomy/main/categories/drivers') && window.__mockFsGet('taxonomy/main/shells/bash')")
+    wait_toast(page, "taxonomy entries", timeout=8000)
+    dr = fs_get(page, "taxonomy/main/categories/drivers")
+    ba = fs_get(page, "taxonomy/main/shells/bash")
+    rc = fs_get(page, "taxonomy/main/categories/recovery")
+    cp = fs_get(page, "taxonomy/main/categories/compare")
+    gn = fs_get(page, "taxonomy/main/categories/general")
+    C.check("taxonomy save writes custom category doc (en/ko/order/deleted/updatedBy)", dr.get("en") == "Drivers & Devices" and dr.get("ko") == "드라이버 · 장치" and dr.get("deleted") is False and dr.get("order") == 5 and dr.get("updatedBy") == "uid-admin" and dr.get("updatedAt", 0) > T0, str(dr))
+    C.check("taxonomy save writes custom shell doc", ba.get("en") == "Bash" and ba.get("order") == 4 and ba.get("deleted") is False and ba.get("updatedBy") == "uid-admin", str(ba))
+    C.check("taxonomy rename persisted on built-in category", rc.get("en") == "Recovery & Repair Tools" and rc.get("order") == 1, str(rc))
+    C.check("taxonomy soft-remove persisted as deleted:true (doc kept in Firestore)", cp.get("deleted") is True and cp.get("order") == 4, str(cp))
+    C.check("taxonomy reorder persisted (general order 6)", gn.get("order") == 6, str(gn))
+    C.check("taxonomy save migrates all defaults into Firestore (7 categories, 5 shells)", len([p for p in fs_dump(page) if p.startswith("taxonomy/main/categories/")]) == 7 and len([p for p in fs_dump(page) if p.startswith("taxonomy/main/shells/")]) == 5, str(len([p for p in fs_dump(page) if p.startswith("taxonomy/main/")])))
+    C.check("admin.taxonomy_update logged", any(d.get("action") == "admin.taxonomy_update" and d.get("targetType") == "taxonomy" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    # restore compare then save again
+    page.wait_for_selector('tr[data-tax-id="compare"] [data-act="tax-restore"]')
+    page.click('tr[data-tax-id="compare"] [data-act="tax-restore"]')
+    page.click("#taxSaveBtn")
+    page.wait_for_function("() => (window.__mockFsGet('taxonomy/main/categories/compare') || {}).deleted === false")
+    C.check("taxonomy restore brings a soft-removed category back", fs_get(page, "taxonomy/main/categories/compare").get("deleted") is False)
+    page.wait_for_timeout(2600)
+
+    # ── Users & Approvals: Excel / Spreadsheet Edit mode ──
+    C.set_group("admin:excel")
+    page.click('#sideNav [data-sec="users"]')
+    page.wait_for_selector("#usersTable")
+    C.check("view toggle present (List view active by default)", page.is_visible("#usersViewToggle") and "active" in page.get_attribute('#usersViewToggle [data-view="list"]', "class"))
+    page.click('#usersViewToggle [data-view="excel"]')
+    page.wait_for_selector("#excelTable")
+    C.check("Excel edit mode shows dense editable table for all users", page.eval_on_selector_all("#excelTable tbody tr[data-uid]", "els => els.length") == 7)
+    C.check("Excel mode has bulk save/export/paste controls", page.is_visible("#excelSaveBtn") and page.is_visible('[data-act="excel-export"]') and page.is_visible('[data-act="excel-paste"]'))
+    # invalid displayName blocks the save with feedback
+    page.fill('tr[data-uid="uid-other"] [data-xcol="displayName"]', "")
+    page.click("#excelSaveBtn")
+    page.wait_for_selector("#excelErrors", state="visible")
+    C.check("Excel validation flags an empty displayName before saving", "1–60" in page.inner_text("#excelErrors") and (fs_get(page, "users/uid-other") or {}).get("displayName") == "Other Kid", page.inner_text("#excelErrors"))
+    # fix + other edits
+    page.fill('tr[data-uid="uid-other"] [data-xcol="displayName"]', "Other Kid Pro")
+    page.select_option('tr[data-uid="uid-other"] select[data-xcol="lang"]', "ko")
+    page.evaluate("""() => { const el = document.querySelector('tr[data-uid="uid-other"] [data-xcol="canShare"]'); el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }""")
+    page.select_option('tr[data-uid="uid-user"] select[data-xcol="status"]', "rejected")
+    page.evaluate("""() => { const el = document.querySelector('tr[data-uid="uid-user"] [data-xcol="timeoutUntil"]'); el.value = '2030-01-02T03:04'; el.dispatchEvent(new Event('change', { bubbles: true })); }""")
+    page.wait_for_function("() => { const b = document.querySelector('#excelSaveBtn'); return b && b.textContent.indexOf('(2)') >= 0; }")
+    C.check("Excel mode tracks modified rows (2 users staged)", page.eval_on_selector_all("#excelTable tr.xl-row.dirty", "els => els.length") == 2)
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin-excel.png"))
+    # keyboard: Enter jumps to the next row in the same column
+    page.focus('tr[data-uid="uid-other"] [data-xcol="displayName"]')
+    page.keyboard.press("Enter")
+    focused = page.evaluate("() => ({ uid: document.activeElement && document.activeElement.getAttribute('data-xuid'), col: document.activeElement && document.activeElement.getAttribute('data-xcol') })")
+    C.check("Excel keyboard: Enter moves to the next row, same column", focused.get("col") == "displayName" and focused.get("uid") != "uid-other", str(focused))
+    page.click("#excelSaveBtn")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-other') || {}).displayName === 'Other Kid Pro'")
+    o = fs_get(page, "users/uid-other")
+    u2 = fs_get(page, "users/uid-user")
+    C.check("Excel bulk save writes displayName + lang + restrictions (full restriction object)", o.get("displayName") == "Other Kid Pro" and o.get("lang") == "ko" and o.get("restrictions") == {"canCreate": True, "canShare": False, "canEditOwn": True, "banned": False, "timeoutUntil": 0}, str(o.get("restrictions")))
+    exp_timeout = int(page.evaluate("() => new Date('2030-01-02T03:04').getTime()"))
+    C.check("Excel bulk save writes status -> rejected (approval cleared) + timeoutUntil", u2.get("status") == "rejected" and u2.get("approvedBy") == "" and u2.get("approvedAt") == 0 and u2.get("restrictions", {}).get("timeoutUntil") == exp_timeout, str({"status": u2.get("status"), "approvedBy": u2.get("approvedBy"), "timeout": u2.get("restrictions", {}).get("timeoutUntil"), "expected": exp_timeout}))
+    waits = [d for p, d in fs_dump(page).items() if p.startswith("logs/")]
+    C.check("Excel bulk save logs admin.user_update + admin.user_reject", any(d.get("action") == "admin.user_update" and d.get("targetId") == "uid-other" for d in waits) and any(d.get("action") == "admin.user_reject" and d.get("targetId") == "uid-user" for d in waits))
+    # CSV paste stages edits (TSV, email key) then save applies
+    page.wait_for_timeout(300)
+    page.click('[data-act="excel-paste"]')
+    page.wait_for_selector("#excelPasteArea")
+    page.fill("#excelPasteArea", "email\tdisplayName\tstatus\tlang\tcanCreate\tcanShare\tcanEditOwn\tbanned\ttimeoutUntil\npend@wm.test\t\tpending\ten\t\t\t\t\t\nuser@wm.test\t\tapproved\ten\t\t\t\t\t")
+    page.click("#excelPasteApplyBtn")
+    page.wait_for_function("() => { const b = document.querySelector('#excelSaveBtn'); return b && b.textContent.indexOf('(2)') >= 0; }")
+    page.click("#excelSaveBtn")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-pending') || {}).status === 'pending'")
+    up2 = fs_get(page, "users/uid-pending")
+    C.check("CSV paste + bulk save sets uid-pending back to pending (approval fields cleared)", up2.get("status") == "pending" and up2.get("approvedBy") == "" and up2.get("approvedAt") == 0, str({"status": up2.get("status"), "approvedBy": up2.get("approvedBy"), "approvedAt": up2.get("approvedAt")}))
+    u3 = fs_get(page, "users/uid-user")
+    C.check("CSV paste + bulk save approves a rejected user (approvedBy == admin uid, approvedAt recent)", u3.get("status") == "approved" and u3.get("approvedBy") == "uid-admin" and u3.get("approvedAt", 0) > T0, str({"status": u3.get("status"), "approvedBy": u3.get("approvedBy"), "approvedAt": u3.get("approvedAt")}))
+    C.check("CSV paste approval keeps the timeoutUntil restriction intact", u3.get("restrictions", {}).get("timeoutUntil") == exp_timeout and u3.get("restrictions", {}).get("canShare") is True)
+    # export CSV from Excel mode
+    with page.expect_download() as dl:
+        page.click('[data-act="excel-export"]')
+    dx = dl.value
+    C.check("Excel mode exports CSV with current values", re.match(r"^users-\d{4}-\d{2}-\d{2}\.csv$", dx.suggested_filename) is not None and "Other Kid Pro" in open(dx.path(), encoding="utf-8-sig").read(), dx.suggested_filename)
+    page.wait_for_timeout(400)
+    # self row locked in Excel, admin can still edit own restrictions in permissions
+    C.check("admin own row is locked in Excel (status) but other rows editable", page.eval_on_selector('tr[data-uid="uid-admin"] select[data-xcol="status"]', "el => el.disabled") is True and page.eval_on_selector('tr[data-uid="uid-user"] select[data-xcol="status"]', "el => el.disabled") is False)
+
+    # ── Permissions → jump from Users & Approvals ──
+    C.set_group("admin:permissions_jump")
+    page.click('#usersViewToggle [data-view="list"]')
+    page.wait_for_selector("#usersTable")
+    C.check("list view restored from Excel mode", page.is_visible("#usersTable") and page.eval_on_selector_all("#excelTable", "els => els.length") == 0)
+    page.click('tr[data-uid="uid-other"] [data-act="open-permissions"]')
+    page.wait_for_selector("#permUserSelect")
+    C.check("Permissions → opens Permissions & Restrictions with that user pre-selected", page.inner_text("#admSectionTitle") == "Permissions & Restrictions" and page.input_value("#permUserSelect") == "uid-other" and "uid=uid-other" in page.url, page.url + " | " + page.input_value("#permUserSelect"))
+    js_check(page, "#permCanShare", True)
+    page.click('[data-act="save-perm"]')
+    page.wait_for_function("() => ((window.__mockFsGet('users/uid-other') || {}).restrictions || {}).canShare === true")
+    C.check("jumped Permissions screen saves straight away", fs_field(page, "users/uid-other", "restrictions", "canShare") is True)
+    # deep link reload keeps the preselection
+    page.goto(BASE + "/admin/#sec=permissions&uid=uid-banned")
+    page.wait_for_selector("#permUserSelect")
+    C.check("deep link #sec=permissions&uid=… preselects that user after reload", page.input_value("#permUserSelect") == "uid-banned", page.input_value("#permUserSelect"))
+    page.wait_for_timeout(400)
+
+    # ── Custom Seed Official Posts (subset only) ──
+    C.set_group("admin:custom_seed")
+    page.evaluate("() => { ['sfc-scannow', 'shutdown-s-f-t-0', 'fix-0xc0000098-winload-efi'].forEach((id) => { if (window.__mockFsGet('posts/' + id)) window.__mockFsDelete('posts/' + id); }); }")
+    page.click('#sideNav [data-sec="seed"]')
+    page.wait_for_selector('#adminContent [data-act="seed-custom-open"]')
+    page.click('#adminContent [data-act="seed-custom-open"]')
+    page.wait_for_selector("#seedPickList")
+    C.check("custom seed picker lists all 16 official posts with checkboxes", page.eval_on_selector_all("#seedPickList .seed-pick-cb", "els => els.length") == 16)
+    row_txt = page.inner_text('#seedPickList [data-seed-row="sfc-scannow"]')
+    C.check("picker row shows title, category, shell and preview", "sfc /scannow" in row_txt and "recovery" in row_txt.lower() and "cmd" in row_txt.lower() and "System File Checker" in row_txt, row_txt[:200])
+    page.click('#modalRoot [data-act="seed-sel-all"]')
+    page.wait_for_function("() => document.querySelectorAll('#seedPickList .seed-pick-cb:checked').length === 16")
+    C.check("Select all checks 16 and updates the counter", "16 selected" in page.inner_text("#seedSelCount"), page.inner_text("#seedSelCount"))
+    page.click('#modalRoot [data-act="seed-sel-none"]')
+    page.wait_for_function("() => document.querySelectorAll('#seedPickList .seed-pick-cb:checked').length === 0")
+    C.check("Select none clears all selections", "0 selected" in page.inner_text("#seedSelCount"))
+    page.check('#seedPickList [data-seed-id="sfc-scannow"]')
+    page.check('#seedPickList [data-seed-id="shutdown-s-f-t-0"]')
+    page.wait_for_function("() => document.querySelector('#seedSelCount').textContent.indexOf('2 selected') >= 0")
+    page.wait_for_timeout(2700)
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin-seed.png"))
+    page.click("#seedCustomRun")
+    wait_toast(page, "Seeded 2 of 2 selected posts, skipped 0.", timeout=8000)
+    s1 = fs_get(page, "posts/sfc-scannow")
+    s2 = fs_get(page, "posts/shutdown-s-f-t-0")
+    C.check("Custom seed inserts ONLY the selected posts", s1 is not None and s2 is not None and fs_get(page, "posts/fix-0xc0000098-winload-efi") is None)
+    C.check("custom-seeded posts authored by the admin (authorUid/authorName/isSeed)", s1.get("authorUid") == "uid-admin" and s1.get("authorName") == "Admin" and s1.get("isSeed") is True and s2.get("authorUid") == "uid-admin" and s2.get("isSeed") is True, str({"a1": s1.get("authorUid"), "n1": s1.get("authorName"), "s1": s1.get("isSeed"), "a2": s2.get("authorUid")}))
+    C.check("admin.seed_posts logged for custom seed (custom:true, 2 ids)", any(d.get("action") == "admin.seed_posts" and "official-seed-custom" == d.get("targetId") and "sfc-scannow" in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_timeout(300)
+    # skip existing unless overwrite
+    page.click('#adminContent [data-act="seed-custom-open"]')
+    page.wait_for_selector("#seedPickList")
+    page.check('#seedPickList [data-seed-id="sfc-scannow"]')
+    page.click("#seedCustomRun")
+    wait_toast(page, "Seeded 0 of 1 selected posts, skipped 1.", timeout=8000)
+    C.check("custom seed skips existing posts unless Overwrite is checked", fs_get(page, "posts/sfc-scannow").get("updatedAt") == s1.get("updatedAt"))
+    page.wait_for_timeout(300)
+    # overwrite checked
+    page.click('#adminContent [data-act="seed-custom-open"]')
+    page.wait_for_selector("#seedPickList")
+    page.check('#seedPickList [data-seed-id="sfc-scannow"]')
+    page.check("#seedCustomOverwrite")
+    page.click("#seedCustomRun")
+    wait_toast(page, "Seeded 1 of 1 selected posts, skipped 0.", timeout=8000)
+    s1b = fs_get(page, "posts/sfc-scannow")
+    C.check("custom seed with Overwrite re-writes the selected existing post (author still admin)", s1b.get("updatedAt", 0) > s1.get("updatedAt", 0) and s1b.get("authorUid") == "uid-admin" and s1b.get("isSeed") is True)
+    page.wait_for_timeout(300)
+    # none selected → error
+    page.click('#adminContent [data-act="seed-custom-open"]')
+    page.wait_for_selector("#seedPickList")
+    page.click("#seedCustomRun")
+    wait_toast(page, "Select at least one post.", timeout=4000)
+    C.check("custom seed with nothing selected warns and seeds nothing", True)
+    page.click("#modalRoot [data-close]")
+    page.wait_for_timeout(2600)
+
     # ── admin self-approve (pending admin account) ──
     C.set_group("admin:self_approve")
     page.click("#admSignOut")
     page.wait_for_selector("#adminAuth", state="visible")
+    page.evaluate("() => { history.replaceState(null, '', location.pathname); }")
     page.fill("#admEmail", "admin2@wm.test")
     page.fill("#admPassword", "admin2pw123")
     page.click('#admSigninForm button[type="submit"]')
@@ -1140,7 +1403,6 @@ def run_admin(browser):
     C.check("admin.self_approve logged with actorRole admin", any(d.get("action") == "admin.self_approve" and d.get("actorUid") == "uid-admin2" and d.get("actorRole") == "admin" and d.get("targetId") == "uid-admin2" for p, d in fs_dump(page).items() if p.startswith("logs/")))
     page.wait_for_function("() => document.querySelectorAll('#selfApprovePanel').length === 0")
     C.check("self-approve panel disappears once approved", page.eval_on_selector_all("#selfApprovePanel", "els => els.length") == 0)
-    # approvedBy shown in Users & Approvals (self)
     page.click('#sideNav [data-sec="users"]')
     page.wait_for_selector('tr[data-uid="uid-admin2"]')
     row_txt = page.inner_text('tr[data-uid="uid-admin2"]')
@@ -1148,9 +1410,158 @@ def run_admin(browser):
     C.check("approved admin (uid-admin) also shows Approved by (self) in the users table", "(self)" in page.inner_text('tr[data-uid="uid-admin"]'), page.inner_text('tr[data-uid="uid-admin"]')[:200])
     page.wait_for_timeout(2600)
 
+    # ── status → pending from list view; that user gets the pending gate again ──
+    C.set_group("admin:status_pending")
+    page.click('tr[data-uid="uid-other"] [data-act="pending"]')
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-other') || {}).status === 'pending'")
+    o3 = fs_get(page, "users/uid-other")
+    C.check("admin sets an approved user back to pending (approvedBy '' / approvedAt 0)", o3.get("status") == "pending" and o3.get("approvedBy") == "" and o3.get("approvedAt") == 0, str({"status": o3.get("status"), "approvedBy": o3.get("approvedBy"), "approvedAt": o3.get("approvedAt")}))
+    C.check("admin.user_pending logged by admin", any(d.get("action") == "admin.user_pending" and d.get("actorUid") == "uid-admin2" and d.get("targetId") == "uid-other" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    C.check("admin own row cannot be set to pending/rejected from the users list", page.eval_on_selector('tr[data-uid="uid-admin2"] [data-act="pending"]', "el => el.disabled") is True and page.eval_on_selector('tr[data-uid="uid-admin2"] [data-act="reject"]', "el => el.disabled") is True)
+    page.click("#admSignOut")
+    page.wait_for_selector("#adminAuth", state="visible")
+    page.evaluate("() => { history.replaceState(null, '', location.pathname); }")
+    page.fill("#admEmail", "other@wm.test")
+    page.fill("#admPassword", "otherpw123")
+    page.click('#admSigninForm button[type="submit"]')
+    page.wait_for_selector("#adminDenied", state="visible")
+    C.check("user set back to pending is denied the admin console", page.is_visible("#adminDenied"))
+    page.click("#admDeniedSignOut")
+    page.wait_for_selector("#adminAuth", state="visible")
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#view-auth", state="visible")
+    do_signin(page, "other@wm.test", "otherpw123")
+    page.wait_for_selector("#view-gate", state="visible")
+    gate_txt = page.inner_text("#gateTitle")
+    C.check("user set back to pending gets the pending gate again in the manual app", ("Waiting for approval" in gate_txt) or ("승인 대기" in gate_txt), gate_txt)
+
     C.set_group("admin:console")
     C.check("zero console/page errors (admin)", len(errors) == 0, str(errors[:6]))
     ctx.close()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Custom taxonomy E2E: admin-managed categories/shells drive Manual filters + editor
+# ═══════════════════════════════════════════════════════════════════════════
+def mk_tax_entry(en, ko, order, deleted=False, uid="uid-admin", now=None):
+    return {"en": en, "ko": ko, "order": order, "deleted": deleted, "updatedAt": now or int(time.time() * 1000), "updatedBy": uid}
+
+
+def taxonomy_docs(now):
+    cats = [("bcd", "BCD & Boot", "BCD · 부팅"), ("recovery", "Recovery & Repair", "복구 · 수리"), ("system", "Windows Tools", "Windows 도구"), ("tools", "External Tools", "외부 도구"), ("compare", "Comparisons", "비교"), ("general", "General", "일반"), ("drivers", "Drivers & Devices", "드라이버 · 장치")]
+    shells = [("cmd", "CMD", "CMD"), ("powershell", "PowerShell", "PowerShell"), ("both", "CMD + PS", "CMD + PS"), ("tool", "Tool", "도구"), ("bash", "Bash", "Bash")]
+    out = {}
+    for i, (cid, en, ko) in enumerate(cats):
+        out["taxonomy/main/categories/" + cid] = mk_tax_entry(en, ko, i, deleted=(cid == "compare"), now=now)
+    for i, (sid, en, ko) in enumerate(shells):
+        out["taxonomy/main/shells/" + sid] = mk_tax_entry(en, ko, i, now=now)
+    return out
+
+
+def run_taxonomy_e2e(browser):
+    seed = build_seed()
+    seed["fs"].update(taxonomy_docs(T0))
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-user")
+    errors = []
+    page = new_page(ctx, errors)
+
+    C.set_group("taxonomy:manual")
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#view-manual", state="visible")
+    page.wait_for_selector("#filterCategory .pill")
+    pills = page.eval_on_selector_all("#filterCategory .pill", "els => els.map(e => ({id: e.getAttribute('data-cat'), text: e.textContent.trim()}))")
+    ids = [p["id"] for p in pills]
+    labels = {p["id"]: p["text"] for p in pills}
+    C.check("manual category pills use admin taxonomy order with custom entry appended", ids == ["all", "bcd", "recovery", "system", "tools", "general", "drivers"], str(ids))
+    C.check("custom category pill shows its EN label", labels.get("drivers") == "Drivers & Devices", str(labels))
+    C.check("soft-removed category (compare) is hidden from filter pills", "compare" not in ids)
+    sp = page.eval_on_selector_all("#filterShell .pill", "els => els.map(e => ({id: e.getAttribute('data-shell'), text: e.textContent.trim()}))")
+    sids = [p["id"] for p in sp]
+    slabels = {p["id"]: p["text"] for p in sp}
+    C.check("manual shell pills include admin custom shell (bash)", sids == ["all", "cmd", "powershell", "both", "tool", "bash"], str(sids))
+    C.check("custom shell pill shows its label", slabels.get("bash") == "Bash", str(slabels))
+    C.check("renamed taxonomy label drives the built-in pill? (default label intact)", slabels.get("tool") == "Tool")
+    # KO labels
+    ensure_profile_menu(page)
+    page.click('#pmLangToggle [data-lang="ko"]')
+    page.wait_for_timeout(400)
+    ko_pills = page.eval_on_selector_all("#filterCategory .pill", "els => els.map(e => ({id: e.getAttribute('data-cat'), text: e.textContent.trim()}))")
+    ko_labels = {p["id"]: p["text"] for p in ko_pills}
+    C.check("KO toggle shows the custom category KO label", ko_labels.get("drivers") == "드라이버 · 장치", str(ko_labels))
+    ensure_profile_menu(page)
+    page.click('#pmLangToggle [data-lang="en"]')
+    page.wait_for_timeout(400)
+
+    # editor dropdowns offer the admin-managed entries
+    page.click('#mainTabs [data-tab="create"]')
+    page.wait_for_selector("#view-create", state="visible")
+    opts = page.eval_on_selector_all('select[data-path="category"] option', "els => els.map(e => e.value)")
+    sopts = page.eval_on_selector_all('select[data-path="shell"] option', "els => els.map(e => e.value)")
+    bopts = page.eval_on_selector_all('select[data-path="codeBlocks.0.shell"] option', "els => els.map(e => e.value)")
+    C.check("editor category dropdown lists admin-managed categories (custom included, soft-removed excluded)", opts == ["bcd", "recovery", "system", "tools", "general", "drivers"], str(opts))
+    C.check("editor shell dropdown lists admin-managed shells (custom bash included)", sopts == ["cmd", "powershell", "both", "tool", "bash"], str(sopts))
+    C.check("code block shell dropdown lists admin-managed shells", bopts == ["cmd", "powershell", "both", "tool", "bash"], str(bopts))
+    C.check("editor category option shows the custom EN label", "Drivers & Devices" in page.eval_on_selector('select[data-path="category"] option[value="drivers"]', "el => el.textContent"))
+    # create a post with the custom category + shell (rules accept it)
+    fill_editor_basic(page, "Custom taxonomy post", "커스텀 분류 게시물")
+    page.select_option('select[data-path="category"]', "drivers")
+    page.select_option('select[data-path="shell"]', "bash")
+    page.select_option('select[data-path="codeBlocks.0.shell"]', "bash")
+    page.fill('[data-path="codeBlocks.0.code"]', "drvquery --list")
+    page.select_option('[data-path="codeBlocks.0.recoveryOption"]', "none")
+    page.click("#publishBtn")
+    page.wait_for_selector("#view-post", state="visible")
+    dump = fs_dump(page)
+    new_paths = [p[len("posts/"):] for p, d in dump.items() if p.startswith("posts/") and d.get("title_en") == "Custom taxonomy post"]
+    new = [dump["posts/" + x] for x in new_paths]
+    C.check("post saves with custom category + shell through the real rules", len(new) == 1 and new[0]["category"] == "drivers" and new[0]["shell"] == "bash" and new[0]["codeBlocks"][0]["shell"] == "bash" and new[0]["isSeed"] is False, str(new)[:200])
+    hdr = page.inner_text(".post-header").upper()
+    C.check("post detail shows custom category + shell labels", "DRIVERS & DEVICES" in hdr and "BASH" in hdr, hdr[:160])
+    # copy with custom shell → activity log accepted by rules
+    page.click('[data-copy-code="0"]')
+    wait_toast(page, "Copied!")
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).some(p => p.indexOf('users/uid-user/activity_codes/') === 0 && window.__mockFsGet(p).shell === 'bash')")
+    C.check("code copy with a custom shell is logged (activity_codes shell=bash)", any(d.get("shell") == "bash" for p, d in fs_dump(page).items() if p.startswith("users/uid-user/activity_codes/")))
+    new_id = new_paths[0] if new_paths else "?"
+    # edit view preselects custom values
+    page.click("#postEditBtn")
+    page.wait_for_selector("#view-create", state="visible")
+    C.check("edit view preselects the custom category/shell", page.input_value('select[data-path="category"]') == "drivers" and page.input_value('select[data-path="shell"]') == "bash")
+    page.click("#cancelEditBtn")
+    page.wait_for_selector("#view-post", state="visible")
+    page.click("#postBackBtn")
+    page.wait_for_selector("#view-manual", state="visible")
+    # pills filter to the custom post
+    page.click('#filterCategory [data-cat="drivers"]')
+    page.wait_for_timeout(200)
+    cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("custom category pill filters the manual to the custom post", cards == [new_id], str(cards))
+    page.click('#filterShell [data-shell="bash"]')
+    page.wait_for_timeout(200)
+    cards2 = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("custom shell pill filters the manual to the custom post", cards2 == [new_id], str(cards2))
+    page.click('#filterCategory [data-cat="all"]')
+    page.click('#filterShell [data-shell="all"]')
+    page.wait_for_timeout(200)
+    C.check("no console/page errors after taxonomy manual flow", len(errors) == 0, str(errors[:4]))
+
+    # mobile: custom pills + editor dropdown, no overflow
+    C.set_group("taxonomy:mobile")
+    ctxm = make_context(browser, seed, {"width": 390, "height": 844}, auth_uid="uid-user")
+    errorsm = []
+    mp = new_page(ctxm, errorsm)
+    mp.goto(BASE + "/mobile.html")
+    mp.wait_for_selector("#view-manual", state="visible")
+    mp.wait_for_selector("#filterCategory .pill")
+    mids = mp.eval_on_selector_all("#filterCategory .pill", "els => els.map(e => e.getAttribute('data-cat'))")
+    C.check("mobile manual shows the custom category pill with no horizontal overflow", "drivers" in mids and no_overflow(mp), str(mids))
+    mp.click('#mainTabs [data-tab="create"]')
+    mp.wait_for_selector("#view-create", state="visible")
+    mopts = mp.eval_on_selector_all('select[data-path="category"] option', "els => els.map(e => e.value)")
+    C.check("mobile editor uses admin-managed category/shell dropdowns with no overflow", "drivers" in mopts and "bash" in mp.eval_on_selector_all('select[data-path="shell"] option', "els => els.map(e => e.value)") and no_overflow(mp))
+    C.check("zero console/page errors (taxonomy mobile)", len(errorsm) == 0, str(errorsm[:4]))
+    ctx.close()
+    ctxm.close()
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1208,6 +1619,30 @@ def run_user_admin_block(browser):
     C.check("plain user overwriting roles doc denied by rules", r11 == "permission-denied", str(r11))
     r12 = try_fs("await firebase.firestore().collection('users').doc('uid-other').get().then((s) => s.exists ? 'allowed' : 'allowed')")
     C.check("plain user reading another user's profile denied by rules", r12 == "permission-denied", str(r12))
+    # new admin surfaces: taxonomy, pending transitions, seeded flag, admin-only lists
+    page.evaluate("() => window.__mockFsSet('taxonomy/main/categories/bcd', {en:'BCD & Boot', ko:'BCD · 부팅', order:0, deleted:false, updatedAt: Date.now(), updatedBy:'uid-admin'})")
+    r13 = try_fs("await firebase.firestore().collection('taxonomy').doc('main').collection('categories').doc('drivers').set({en:'Drivers',ko:'드라이버',order:9,deleted:false,updatedAt:Date.now(),updatedBy:'uid-user'})")
+    C.check("plain user creating a taxonomy category denied by rules", r13 == "permission-denied", str(r13))
+    r14 = try_fs("await firebase.firestore().collection('taxonomy').doc('main').collection('categories').doc('bcd').update({en:'Hacked', updatedAt:Date.now(), updatedBy:'uid-user'})")
+    C.check("plain user updating an existing taxonomy entry denied by rules", r14 == "permission-denied", str(r14))
+    r15 = try_fs("await firebase.firestore().collection('taxonomy').doc('main').collection('categories').doc('bcd').delete()")
+    C.check("plain user deleting a taxonomy entry denied by rules", r15 == "permission-denied", str(r15))
+    r16 = try_fs("await firebase.firestore().collection('taxonomy').doc('main').collection('categories').doc('bcd').get().then((s) => s.exists ? 'allowed' : 'denied')")
+    C.check("plain user can READ taxonomy (public read needed for manual filters)", r16 == "allowed", str(r16))
+    r17 = try_fs("await firebase.firestore().collection('users').doc('uid-other').update({status:'pending', approvedBy:'', approvedAt:0})")
+    C.check("plain user setting another account back to pending denied by rules", r17 == "permission-denied", str(r17))
+    r18 = try_fs("await firebase.firestore().collection('users').doc('uid-user').update({status:'pending', approvedBy:'', approvedAt:0})")
+    C.check("plain user setting own status to pending denied by rules", r18 == "permission-denied", str(r18))
+    r19 = try_fs("await firebase.firestore().collection('posts').doc('user-owned-post').update({isSeed:true, updatedAt:Date.now()})")
+    C.check("plain user minting a seeded/official post (isSeed) denied by rules", r19 == "permission-denied", str(r19))
+    r20 = try_fs("await firebase.firestore().collection('shareLinks').get().then(() => 'allowed')")
+    C.check("plain user listing all shareLinks (admin-style query) denied by rules", r20 == "permission-denied", str(r20))
+    r21 = try_fs("await firebase.firestore().collection('shareQuota').doc('uid-other').collection('days').doc('" + today_str() + "').get().then(() => 'allowed')")
+    C.check("plain user reading another user's shareQuota denied by rules", r21 == "permission-denied", str(r21))
+    r22 = try_fs("await firebase.firestore().collection('users').doc('uid-other').collection('activity_codes').doc('c1').get().then(() => 'allowed')")
+    C.check("plain user reading another user's activity denied by rules", r22 == "permission-denied", str(r22))
+    r23 = try_fs("await firebase.firestore().collection('taxonomy').doc('main').collection('shells').doc('zsh').set({en:'Zsh',ko:'Zsh',order:5,deleted:false,updatedAt:Date.now(),updatedBy:'uid-user'})")
+    C.check("plain user creating a taxonomy shell denied by rules", r23 == "permission-denied", str(r23))
 
     # mobile nav: no admin tab either
     ctx2 = make_context(browser, seed, {"width": 390, "height": 844}, auth_uid="uid-user")
@@ -1243,7 +1678,7 @@ def main():
     print("Serving repo at " + BASE)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        for fn in (run_desktop_main, run_mobile, run_admin, run_user_admin_block):
+        for fn in (run_desktop_main, run_mobile, run_admin, run_taxonomy_e2e, run_user_admin_block):
             print("== " + fn.__name__ + " ==", flush=True)
             try:
                 fn(browser)

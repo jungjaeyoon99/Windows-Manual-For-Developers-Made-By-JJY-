@@ -52,14 +52,33 @@
       'adm.backToManual': '← Back to Manual', 'adm.deniedTitle': 'Access denied', 'adm.deniedText': 'This console is only available to administrators and sub-admins.',
       'adm.signOut': 'Sign Out', 'adm.refresh': '⟳ Refresh',
       'adm.nav.overview': 'Overview', 'adm.nav.users': 'Users & Approvals', 'adm.nav.permissions': 'Permissions & Restrictions', 'adm.nav.posts': 'Posts Moderation',
-      'adm.nav.shares': 'Share Links & Quota', 'adm.nav.sitecontrol': 'Site Control', 'adm.nav.logs': 'Activity & Audit Logs', 'adm.nav.trash': 'Trash & Hard Delete', 'adm.nav.seed': 'Seed & Export',
+      'adm.nav.shares': 'Share Links & Quota', 'adm.nav.sitecontrol': 'Site Control', 'adm.nav.logs': 'Activity & Audit Logs', 'adm.nav.trash': 'Trash & Hard Delete', 'adm.nav.seed': 'Seed & Export', 'adm.nav.taxonomy': 'Categories & Shells',
+      'adm.sectionDenied': 'Access denied — your role cannot open this section.',
+      'adm.subadmin.usersOnly': 'Sub-admins can only review signups (Users & Approvals) and moderate posts (Posts Moderation).',
       'adm.stat.totalPosts': 'Total posts', 'adm.stat.livePosts': 'Live posts', 'adm.stat.totalUsers': 'Total users', 'adm.stat.pending': 'Pending approvals',
       'adm.stat.approved': 'Approved users', 'adm.stat.shareLinks': 'Share links', 'adm.stat.clicks': 'Share clicks', 'adm.stat.logs': 'Audit logs',
       'adm.recentLogs': 'Recent audit logs', 'adm.siteStatus': 'Site status', 'adm.readOnly': 'Read-Only', 'adm.lockdown': 'Lockdown', 'adm.autoApprove': 'Auto-approve signups', 'adm.dailyLimit': 'Daily share limit', 'adm.on': 'ON', 'adm.off': 'OFF',
       'adm.searchUsers': 'Search users by email or name…', 'adm.searchPosts': 'Search posts…', 'adm.searchLogs': 'Search logs…',
       'adm.filter.all': 'All', 'adm.filter.pending': 'Pending', 'adm.filter.approved': 'Approved', 'adm.filter.rejected': 'Rejected', 'adm.filter.live': 'Live', 'adm.filter.deleted': 'Deleted',
       'adm.col.user': 'User', 'adm.col.role': 'Role', 'adm.col.status': 'Status', 'adm.col.created': 'Created', 'adm.col.actions': 'Actions', 'adm.col.title': 'Title', 'adm.col.author': 'Author', 'adm.col.shell': 'Shell', 'adm.col.updated': 'Updated',
-      'adm.approve': 'Approve', 'adm.reject': 'Reject', 'adm.view': 'View', 'adm.softDelete': 'Soft delete', 'adm.restore': 'Restore', 'adm.hardDelete': 'Hard delete', 'adm.copyLink': 'Copy link', 'adm.copy': 'Copy',
+      'adm.approve': 'Approve', 'adm.reject': 'Reject', 'adm.pending': 'Pending', 'adm.view': 'View', 'adm.softDelete': 'Soft delete', 'adm.restore': 'Restore', 'adm.hardDelete': 'Hard delete', 'adm.copyLink': 'Copy link', 'adm.copy': 'Copy',
+      'adm.userPending': 'User set back to pending.', 'adm.permLink': 'Permissions →', 'adm.view.list': 'List view', 'adm.view.excel': 'Excel edit',
+      'adm.excel.title': 'Excel / Spreadsheet Edit', 'adm.excel.hint': 'Edit cells inline — Tab moves to the next cell, Enter jumps to the next row in the same column. Nothing is saved until you press Save changes.',
+      'adm.excel.email': 'Email / UID', 'adm.excel.displayName': 'Display name', 'adm.excel.lang': 'Lang', 'adm.excel.restrictions': 'Restrictions', 'adm.excel.timeout': 'Timeout until',
+      'adm.excel.canCreate': 'Create', 'adm.excel.canShare': 'Share', 'adm.excel.canEditOwn': 'Edit own', 'adm.excel.banned': 'Banned',
+      'adm.excel.save': 'Save changes', 'adm.excel.saveN': 'Save changes ({n})', 'adm.excel.discard': 'Discard', 'adm.excel.noChanges': 'No changes to save yet.', 'adm.excel.saved': 'Saved {n} user(s).', 'adm.excel.failed': 'Saved {ok} user(s); {fail} failed.',
+      'adm.excel.exportCsv': '⬇ Export CSV', 'adm.excel.pasteCsv': '📋 Paste CSV', 'adm.excel.pasteTitle': 'Paste CSV / TSV rows',
+      'adm.excel.pasteHint': 'One user per line: email-or-uid, displayName, status (pending|approved|rejected), lang (en|ko), canCreate, canShare, canEditOwn, banned (true|false), timeoutUntil (YYYY-MM-DDTHH:mm or epoch ms; blank = none). Tab (Excel copy) or comma separated. Values are staged as edits — press Save changes to write them.',
+      'adm.excel.pasteApply': 'Stage rows', 'adm.excel.pasteDone': 'Staged {n} row(s). Review and press Save changes.', 'adm.excel.pasteNone': 'No matching user rows found in the pasted text.',
+      'adm.excel.errDisplayName': 'Display name must be 1–60 characters.', 'adm.excel.errTimeout': 'Timeout must be a valid date/time.', 'adm.excel.errStatus': 'Status must be pending, approved, or rejected.', 'adm.excel.errLang': 'Language must be en or ko.',
+      'adm.excel.adminOnly': 'Restrictions, display name, language and timeout are admin-only — sub-admins can only change status of plain user accounts.', 'adm.excel.locked': 'Read-only for your role', 'adm.excel.rows': '{n} rows',
+      'adm.tax.title': 'Categories & Shells', 'adm.tax.hint': 'Admin-managed taxonomy. The Manual page filter pills and the Create/Edit editor dropdowns read this list. Soft-removed entries stay in Firestore and can be restored. Built-in defaults are the fallback until you save.',
+      'adm.tax.categories': 'Categories', 'adm.tax.shells': 'Shell types', 'adm.tax.id': 'ID', 'adm.tax.en': 'Label (EN)', 'adm.tax.ko': 'Label (KO)', 'adm.tax.add': '+ Add', 'adm.tax.save': 'Save taxonomy', 'adm.tax.saved': 'Saved {n} taxonomy entries.',
+      'adm.tax.softRemove': 'Remove', 'adm.tax.restore': 'Restore', 'adm.tax.removed': 'removed', 'adm.tax.builtin': 'default', 'adm.tax.newId': 'new id (a-z, 0-9, -, _)', 'adm.tax.unsaved': 'Unsaved changes',
+      'adm.tax.errId': 'ID must be lowercase letters, digits, “-” or “_” (1–30 chars).', 'adm.tax.errDup': 'Duplicate ID: {id}', 'adm.tax.errLabel': 'EN and KO labels are required (max 60 chars).', 'adm.tax.errNone': 'Fix the validation errors before saving.', 'adm.tax.up': 'Move up', 'adm.tax.down': 'Move down',
+      'adm.seed.customTitle': 'Custom Seed Official Posts', 'adm.seed.customText': 'Pick only the official posts you want to seed. Selected posts are written to Cloud Firestore with you (the signed-in admin) as the author (authorUid = your UID). Existing posts are skipped unless Overwrite is checked.',
+      'adm.seed.customButton': '🎯 Custom Seed Official Posts', 'adm.seed.selectAll': 'Select all', 'adm.seed.selectNone': 'Select none', 'adm.seed.selected': '{n} selected', 'adm.seed.run': 'Seed selected posts', 'adm.seed.noneSelected': 'Select at least one post.',
+      'adm.seed.customDone': 'Seeded {written} of {selected} selected posts, skipped {skipped}.', 'adm.seed.exists': 'exists', 'adm.seed.authorNote': 'Seeded posts are authored by the signed-in admin (authorUid = your UID, isSeed = true).',
       'adm.email': 'Email',
       'adm.noUsers': 'No users match.', 'adm.noPosts': 'No posts yet.', 'adm.noLogs': 'No logs yet.', 'adm.noLinks': 'No share links yet.', 'adm.noTrash': 'Trash is empty.',
       'adm.subadminNote': 'Sub-admin accounts cannot modify admin or sub-admin accounts.',
@@ -95,14 +114,33 @@
       'adm.backToManual': '← 매뉴얼로 돌아가기', 'adm.deniedTitle': '접근 거부', 'adm.deniedText': '이 콘솔은 관리자와 부관리자만 사용할 수 있습니다.',
       'adm.signOut': '로그아웃', 'adm.refresh': '⟳ 새로고침',
       'adm.nav.overview': '개요', 'adm.nav.users': '사용자 · 승인', 'adm.nav.permissions': '권한 · 제한', 'adm.nav.posts': '게시물 관리',
-      'adm.nav.shares': '공유 링크 · 할당량', 'adm.nav.sitecontrol': '사이트 제어', 'adm.nav.logs': '활동 · 감사 로그', 'adm.nav.trash': '휴지통 · 영구 삭제', 'adm.nav.seed': '시드 · 내보내기',
+      'adm.nav.shares': '공유 링크 · 할당량', 'adm.nav.sitecontrol': '사이트 제어', 'adm.nav.logs': '활동 · 감사 로그', 'adm.nav.trash': '휴지통 · 영구 삭제', 'adm.nav.seed': '시드 · 내보내기', 'adm.nav.taxonomy': '카테고리 · 셸',
+      'adm.sectionDenied': '접근 거부 — 현재 역할로는 이 섹션을 열 수 없습니다.',
+      'adm.subadmin.usersOnly': '부관리자는 가입 검토(사용자 · 승인)와 게시물 관리만 할 수 있습니다.',
       'adm.stat.totalPosts': '전체 게시물', 'adm.stat.livePosts': '게시 중', 'adm.stat.totalUsers': '전체 사용자', 'adm.stat.pending': '승인 대기',
       'adm.stat.approved': '승인된 사용자', 'adm.stat.shareLinks': '공유 링크', 'adm.stat.clicks': '공유 클릭', 'adm.stat.logs': '감사 로그',
       'adm.recentLogs': '최근 감사 로그', 'adm.siteStatus': '사이트 상태', 'adm.readOnly': '읽기 전용', 'adm.lockdown': '전체 잠금', 'adm.autoApprove': '가입 자동 승인', 'adm.dailyLimit': '일일 공유 한도', 'adm.on': '켜짐', 'adm.off': '꺼짐',
       'adm.searchUsers': '이메일 또는 이름으로 사용자 검색…', 'adm.searchPosts': '게시물 검색…', 'adm.searchLogs': '로그 검색…',
       'adm.filter.all': '전체', 'adm.filter.pending': '대기', 'adm.filter.approved': '승인', 'adm.filter.rejected': '거절', 'adm.filter.live': '게시 중', 'adm.filter.deleted': '삭제됨',
       'adm.col.user': '사용자', 'adm.col.role': '역할', 'adm.col.status': '상태', 'adm.col.created': '생성일', 'adm.col.actions': '작업', 'adm.col.title': '제목', 'adm.col.author': '작성자', 'adm.col.shell': '셸', 'adm.col.updated': '수정일',
-      'adm.approve': '승인', 'adm.reject': '거절', 'adm.view': '보기', 'adm.softDelete': '소프트 삭제', 'adm.restore': '복구', 'adm.hardDelete': '영구 삭제', 'adm.copyLink': '링크 복사', 'adm.copy': '복사',
+      'adm.approve': '승인', 'adm.reject': '거절', 'adm.pending': '대기', 'adm.view': '보기', 'adm.softDelete': '소프트 삭제', 'adm.restore': '복구', 'adm.hardDelete': '영구 삭제', 'adm.copyLink': '링크 복사', 'adm.copy': '복사',
+      'adm.userPending': '사용자를 대기로 되돌렸습니다.', 'adm.permLink': '권한 →', 'adm.view.list': '목록 보기', 'adm.view.excel': '엑셀 편집',
+      'adm.excel.title': '엑셀 / 스프레드시트 편집', 'adm.excel.hint': '셀을 직접 편집하세요 — Tab은 다음 셀, Enter는 같은 열의 다음 행으로 이동합니다. 변경 저장을 누르기 전까지는 아무것도 기록되지 않습니다.',
+      'adm.excel.email': '이메일 / UID', 'adm.excel.displayName': '표시 이름', 'adm.excel.lang': '언어', 'adm.excel.restrictions': '제한', 'adm.excel.timeout': '제한 해제 시각',
+      'adm.excel.canCreate': '작성', 'adm.excel.canShare': '공유', 'adm.excel.canEditOwn': '본인 편집', 'adm.excel.banned': '정지',
+      'adm.excel.save': '변경 저장', 'adm.excel.saveN': '변경 저장 ({n})', 'adm.excel.discard': '되돌리기', 'adm.excel.noChanges': '저장할 변경이 없습니다.', 'adm.excel.saved': '{n}명 저장했습니다.', 'adm.excel.failed': '{ok}명 저장, {fail}명 실패.',
+      'adm.excel.exportCsv': '⬇ CSV 내보내기', 'adm.excel.pasteCsv': '📋 CSV 붙여넣기', 'adm.excel.pasteTitle': 'CSV / TSV 행 붙여넣기',
+      'adm.excel.pasteHint': '한 줄에 한 사용자: 이메일 또는 uid, displayName, status (pending|approved|rejected), lang (en|ko), canCreate, canShare, canEditOwn, banned (true|false), timeoutUntil (YYYY-MM-DDTHH:mm 또는 epoch ms, 비우면 없음). 탭(엑셀 복사) 또는 쉼표 구분. 값은 편집으로만 쌓이며 변경 저장을 눌러야 기록됩니다.',
+      'adm.excel.pasteApply': '행 반영', 'adm.excel.pasteDone': '{n}개 행을 편집에 반영했습니다. 확인 후 변경 저장을 누르세요.', 'adm.excel.pasteNone': '붙여넣은 텍스트에서 일치하는 사용자가 없습니다.',
+      'adm.excel.errDisplayName': '표시 이름은 1–60자여야 합니다.', 'adm.excel.errTimeout': '제한 해제 시각이 올바르지 않습니다.', 'adm.excel.errStatus': '상태는 pending, approved, rejected 중 하나여야 합니다.', 'adm.excel.errLang': '언어는 en 또는 ko여야 합니다.',
+      'adm.excel.adminOnly': '제한·표시 이름·언어·제한 해제 시각은 관리자 전용입니다 — 부관리자는 일반 user 계정의 상태만 변경할 수 있습니다.', 'adm.excel.locked': '현재 역할로는 수정할 수 없습니다', 'adm.excel.rows': '{n}행',
+      'adm.tax.title': '카테고리 · 셸', 'adm.tax.hint': '관리자가 관리하는 분류 목록입니다. 매뉴얼 페이지의 필터와 작성/편집기의 드롭다운이 이 목록을 사용합니다. 제거한 항목은 Firestore에 남아 있으며 복구할 수 있습니다. 저장 전까지는 기본값이 대체로 사용됩니다.',
+      'adm.tax.categories': '카테고리', 'adm.tax.shells': '셸 종류', 'adm.tax.id': 'ID', 'adm.tax.en': '라벨 (EN)', 'adm.tax.ko': '라벨 (KO)', 'adm.tax.add': '+ 추가', 'adm.tax.save': '분류 저장', 'adm.tax.saved': '분류 항목 {n}개를 저장했습니다.',
+      'adm.tax.softRemove': '제거', 'adm.tax.restore': '복구', 'adm.tax.removed': '제거됨', 'adm.tax.builtin': '기본값', 'adm.tax.newId': '새 id (a-z, 0-9, -, _)', 'adm.tax.unsaved': '저장되지 않은 변경',
+      'adm.tax.errId': 'ID는 소문자·숫자·“-”·“_”만 가능합니다 (1–30자).', 'adm.tax.errDup': '중복된 ID: {id}', 'adm.tax.errLabel': 'EN·KO 라벨은 필수입니다 (최대 60자).', 'adm.tax.errNone': '저장 전에 검증 오류를 수정하세요.', 'adm.tax.up': '위로', 'adm.tax.down': '아래로',
+      'adm.seed.customTitle': '공식 게시물 선택 시드', 'adm.seed.customText': '시드할 공식 게시물만 선택하세요. 선택한 게시물은 현재 로그인한 관리자 본인을 작성자로 기록됩니다(authorUid = 내 UID). 기존 게시물은 덮어쓰기를 체크하지 않으면 건너뜁니다.',
+      'adm.seed.customButton': '🎯 공식 게시물 선택 시드', 'adm.seed.selectAll': '전체 선택', 'adm.seed.selectNone': '전체 해제', 'adm.seed.selected': '{n}개 선택', 'adm.seed.run': '선택한 게시물 시드', 'adm.seed.noneSelected': '게시물을 하나 이상 선택하세요.',
+      'adm.seed.customDone': '선택한 {selected}개 중 {written}개 기록, {skipped}개 건너뜀.', 'adm.seed.exists': '존재함', 'adm.seed.authorNote': '시드 게시물의 작성자는 로그인한 관리자입니다(authorUid = 내 UID, isSeed = true).',
       'adm.noUsers': '조건에 맞는 사용자가 없습니다.', 'adm.noPosts': '게시물이 없습니다.', 'adm.noLogs': '로그가 없습니다.', 'adm.noLinks': '공유 링크가 없습니다.', 'adm.noTrash': '휴지통이 비어 있습니다.',
       'adm.subadminNote': '부관리자 계정은 관리자·부관리자 계정을 수정할 수 없습니다.',
       'adm.perm.selectUser': '사용자 선택', 'adm.perm.roleNote': '역할은 Firebase Console에서만 관리합니다(Firestore roles/{uid} — admin/subadmin 항목만 존재하며, 없으면 일반 user입니다). 클라이언트는 역할을 쓸 수 없습니다.',
@@ -148,15 +186,78 @@
     profile: null,
     section: 'overview',
     siteControl: { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' },
+    taxonomy: { categories: {}, shells: {} },
     users: {}, roles: {}, shareLinks: {}, shareQuotaToday: {},
     posts: [], logs: [], fsLoaded: false,
     myProfile: null, dataUnsubs: [], roleUnsub: null, profileUnsub: null, quotaTimer: null,
-    ui: { userFilter: 'all', userQuery: '', postFilter: 'live', postQuery: '', logQuery: '', logPrefix: 'all', permUid: '' },
+    ui: { userFilter: 'all', userQuery: '', postFilter: 'live', postQuery: '', logQuery: '', logPrefix: 'all', permUid: '', usersView: 'list', excelEdits: {}, excelErrors: [], taxDraft: null, taxDirty: false, taxErrors: '' },
     listenersAttached: false,
     booted: false,
     lastUid: null
   };
   const DEFAULT_SC = { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' };
+  const DEFAULT_TAXONOMY = {
+    categories: [
+      { id: 'bcd', en: 'BCD & Boot', ko: 'BCD · 부팅' },
+      { id: 'recovery', en: 'Recovery & Repair', ko: '복구 · 수리' },
+      { id: 'system', en: 'Windows Tools', ko: 'Windows 도구' },
+      { id: 'tools', en: 'External Tools', ko: '외부 도구' },
+      { id: 'compare', en: 'Comparisons', ko: '비교' },
+      { id: 'general', en: 'General', ko: '일반' }
+    ],
+    shells: [
+      { id: 'cmd', en: 'CMD', ko: 'CMD' },
+      { id: 'powershell', en: 'PowerShell', ko: 'PowerShell' },
+      { id: 'both', en: 'CMD + PS', ko: 'CMD + PS' },
+      { id: 'tool', en: 'Tool', ko: '도구' }
+    ]
+  };
+  const ALL_SECTIONS = ['overview', 'users', 'permissions', 'posts', 'shares', 'sitecontrol', 'logs', 'trash', 'seed', 'taxonomy'];
+  const SUBADMIN_SECTIONS = ['users', 'posts'];
+
+  /* ── taxonomy helpers (same merge rules as js/app.js) ── */
+  function taxEntry(kind, id) {
+    const map = (state.taxonomy && state.taxonomy[kind]) || {};
+    if (Object.prototype.hasOwnProperty.call(map, id)) return map[id] || {};
+    const defs = DEFAULT_TAXONOMY[kind] || [];
+    const di = defs.findIndex((x) => x.id === id);
+    return di >= 0 ? { en: defs[di].en, ko: defs[di].ko, deleted: false, order: di } : null;
+  }
+  function taxLabel(kind, id) {
+    const e = taxEntry(kind, id);
+    if (e) {
+      const v = state.lang === 'ko' ? (e.ko || e.en) : (e.en || e.ko);
+      if (v) return v;
+    }
+    return id;
+  }
+  function taxMerged(kind) {
+    const map = state.taxonomy[kind] || {};
+    const defs = DEFAULT_TAXONOMY[kind] || [];
+    const out = [];
+    const seen = {};
+    defs.forEach((d, i) => {
+      seen[d.id] = 1;
+      const e = Object.prototype.hasOwnProperty.call(map, d.id) ? (map[d.id] || {}) : null;
+      out.push(e
+        ? { id: d.id, en: e.en || d.en, ko: e.ko || d.ko, order: typeof e.order === 'number' ? e.order : i, deleted: e.deleted === true, builtin: true, saved: true }
+        : { id: d.id, en: d.en, ko: d.ko, order: i, deleted: false, builtin: true, saved: false });
+    });
+    Object.keys(map).forEach((id) => {
+      if (seen[id]) return;
+      const e = map[id] || {};
+      out.push({ id: id, en: e.en || id, ko: e.ko || id, order: typeof e.order === 'number' ? e.order : 1000, deleted: e.deleted === true, builtin: false, saved: true });
+    });
+    out.sort((a, b) => (a.order - b.order) || (a.builtin === b.builtin ? 0 : a.builtin ? -1 : 1));
+    out.forEach((x, i) => { x.order = i; });
+    return out;
+  }
+  function ensureTaxDraft() {
+    if (!state.ui.taxDraft || !state.ui.taxDirty) {
+      state.ui.taxDraft = { categories: taxMerged('categories'), shells: taxMerged('shells') };
+    }
+    return state.ui.taxDraft;
+  }
 
   /* ── toast / modal / download ── */
   function toast(msg, kind) {
@@ -249,7 +350,11 @@
   function handleAuth(user) {
     if (!user) {
       detachAdminListeners();
+      detachDataListeners();
       state.user = null; state.role = 'none'; state.profile = null;
+      state.users = {}; state.roles = {}; state.shareLinks = {}; state.shareQuotaToday = {}; state.posts = []; state.logs = [];
+      state.taxonomy = { categories: {}, shells: {} }; state.myProfile = null;
+      state.ui.excelEdits = {}; state.ui.excelErrors = []; state.ui.taxDraft = null; state.ui.taxDirty = false; state.ui.taxErrors = '';
       showGate('adminAuth');
       return;
     }
@@ -260,6 +365,9 @@
       state.section = 'overview';
       state.fsLoaded = false;
       state.ui.permUid = '';
+      state.ui.userFilter = 'all'; state.ui.userQuery = '';
+      state.ui.usersView = 'list'; state.ui.excelEdits = {}; state.ui.excelErrors = [];
+      state.ui.taxDraft = null; state.ui.taxDirty = false; state.ui.taxErrors = '';
     }
     // role listener — roles/{uid} exists ONLY for admin / subadmin (Console-only); missing doc = regular user
     if (state.roleUnsub) { try { state.roleUnsub(); } catch (e) {} state.roleUnsub = null; }
@@ -270,6 +378,9 @@
       if (state.role === 'admin' || state.role === 'subadmin') {
         showGate('adminApp');
         applyRoleVisibility();
+        const h = parseHash();
+        if (h && h.sec) { state.section = h.sec; }
+        if (h && h.uid) { state.ui.permUid = h.uid; }
         attachDataListeners();
         attachOwnProfileListener(user.uid);
         if (!state.fsLoaded) loadFirestore();
@@ -283,28 +394,46 @@
   }
   function isAdmin() { return state.role === 'admin'; }
   function isStaff() { return state.role === 'admin' || state.role === 'subadmin'; }
+  function allowedSections() { return isAdmin() ? ALL_SECTIONS : SUBADMIN_SECTIONS; }
+  function sectionAllowed(sec) { return allowedSections().indexOf(sec) >= 0; }
+  function parseHash() {
+    const h = String(location.hash || '').replace(/^#/, '');
+    if (!h) return null;
+    try {
+      const p = new URLSearchParams(h);
+      const out = {};
+      const sec = p.get('sec'); if (sec) out.sec = sec;
+      const uid = p.get('uid'); if (uid) out.uid = uid;
+      return out.sec || out.uid ? out : null;
+    } catch (e) { return null; }
+  }
+  function applyHash() {
+    const h = parseHash(); if (!h || !isStaff()) return;
+    if (h.sec) state.section = h.sec;
+    if (h.uid) state.ui.permUid = h.uid;
+    renderSection();
+  }
+  function setHash(sec, uid) {
+    const h = '#sec=' + encodeURIComponent(sec || 'overview') + (uid ? '&uid=' + encodeURIComponent(uid) : '');
+    try { history.replaceState(null, '', h); } catch (e) { try { location.hash = h; } catch (e2) {} }
+  }
   function applyRoleVisibility() {
-    // hide admin-only sections for subadmin
-    $$('#sideNav .side-item').forEach((b) => {
-      const sec = b.getAttribute('data-sec');
-      if (['sitecontrol', 'trash', 'seed'].indexOf(sec) >= 0) b.hidden = !isAdmin();
-    });
-    if (!isAdmin() && ['sitecontrol', 'trash', 'seed'].indexOf(state.section) >= 0) { state.section = 'overview'; }
+    // Subadmin sees exactly two tabs: Users & Approvals and Posts Moderation.
+    const allow = allowedSections();
+    $$('#sideNav .side-item').forEach((b) => { b.hidden = allow.indexOf(b.getAttribute('data-sec')) < 0; });
+    if (ALL_SECTIONS.indexOf(state.section) < 0) state.section = isAdmin() ? 'overview' : 'users';
+    if (!isAdmin() && state.section === 'overview') state.section = 'users';
   }
 
   function attachDataListeners() {
     if (state.listenersAttached) return;
     state.listenersAttached = true;
-    state.dataUnsubs.push(fdb.collection('siteControl').doc('state').onSnapshot((snap) => {
-      state.siteControl = Object.assign({}, DEFAULT_SC, snap.exists ? (snap.data() || {}) : {});
-      renderSection();
-    }, () => {}));
     state.dataUnsubs.push(fdb.collection('users').onSnapshot((snap) => {
       const map = {};
       snap.docs.forEach((d) => { map[d.id] = d.data(); });
       state.users = map;
       renderSection();
-      scheduleQuotaRefresh();
+      if (isAdmin()) scheduleQuotaRefresh();
     }, () => {}));
     state.dataUnsubs.push(fdb.collection('roles').onSnapshot((snap) => {
       const map = {};
@@ -312,13 +441,33 @@
       state.roles = map;
       renderSection();
     }, () => {}));
-    state.dataUnsubs.push(fdb.collection('shareLinks').onSnapshot((snap) => {
-      const map = {};
-      snap.docs.forEach((d) => { map[d.id] = d.data(); });
-      state.shareLinks = map;
-      renderSection();
-    }, () => {}));
-    scheduleQuotaRefresh();
+    if (isAdmin()) {
+      state.dataUnsubs.push(fdb.collection('siteControl').doc('state').onSnapshot((snap) => {
+        state.siteControl = Object.assign({}, DEFAULT_SC, snap.exists ? (snap.data() || {}) : {});
+        renderSection();
+      }, () => {}));
+      state.dataUnsubs.push(fdb.collection('shareLinks').onSnapshot((snap) => {
+        const map = {};
+        snap.docs.forEach((d) => { map[d.id] = d.data(); });
+        state.shareLinks = map;
+        renderSection();
+      }, () => {}));
+      ['categories', 'shells'].forEach((kind) => {
+        state.dataUnsubs.push(fdb.collection('taxonomy').doc('main').collection(kind).onSnapshot((snap) => {
+          const map = {};
+          snap.docs.forEach((d) => { map[d.id] = d.data() || {}; });
+          state.taxonomy[kind] = map;
+          if (state.section === 'taxonomy' && !state.ui.taxDirty) { state.ui.taxDraft = null; renderSection(); }
+        }, () => {}));
+      });
+      scheduleQuotaRefresh();
+    }
+  }
+  function detachDataListeners() {
+    (state.dataUnsubs || []).forEach((u) => { try { u(); } catch (e) {} });
+    state.dataUnsubs = [];
+    state.listenersAttached = false;
+    clearTimeout(state.quotaTimer);
   }
   function scheduleQuotaRefresh() {
     clearTimeout(state.quotaTimer);
@@ -342,10 +491,14 @@
       const ps = await fdb.collection('posts').get();
       state.posts = ps.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     } catch (e) { console.warn('[WM Admin] posts load failed', e); }
-    try {
-      const ls = await fdb.collection('logs').get();
-      state.logs = ls.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    } catch (e) { console.warn('[WM Admin] logs load failed', e); }
+    if (isAdmin()) {
+      try {
+        const ls = await fdb.collection('logs').get();
+        state.logs = ls.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      } catch (e) { console.warn('[WM Admin] logs load failed', e); }
+    } else {
+      state.logs = [];
+    }
     state.fsLoaded = true;
     renderSection();
   }
@@ -354,10 +507,12 @@
 
   /* ── actions ── */
   async function setUserStatus(uid, status) {
+    if (['pending', 'approved', 'rejected'].indexOf(status) < 0) return;
     const target = state.users[uid]; if (!target) return;
     const targetRole = roleOfUid(uid);
-    if (!isAdmin() && (targetRole === 'admin' || targetRole === 'subadmin')) { toast(t('adm.action.denied'), 'red'); return; }
-    if (!isAdmin() && uid === state.user.uid) { toast(t('adm.action.denied'), 'red'); return; }
+    const isSelf = !!state.user && uid === state.user.uid;
+    if (!isAdmin() && (targetRole === 'admin' || targetRole === 'subadmin' || isSelf)) { toast(t('adm.action.denied'), 'red'); return; }
+    if (isSelf && status !== 'approved') { toast(t('adm.action.denied'), 'red'); return; }
     const now = Date.now();
     const patch = status === 'approved'
       ? { status: 'approved', approvedBy: state.user.uid, approvedAt: now }
@@ -365,8 +520,17 @@
     try {
       await fdb.collection('users').doc(uid).update(patch);
     } catch (e) { toast(t('adm.action.failed'), 'red'); return; }
-    logAction(status === 'approved' ? 'admin.user_approve' : 'admin.user_reject', 'user', uid, { status: status });
-    toast(status === 'approved' ? t('adm.userApproved') : t('adm.userRejected'), 'green');
+    const act = status === 'approved' ? 'admin.user_approve' : status === 'rejected' ? 'admin.user_reject' : 'admin.user_pending';
+    logAction(act, 'user', uid, { status: status });
+    toast(status === 'approved' ? t('adm.userApproved') : status === 'rejected' ? t('adm.userRejected') : t('adm.userPending'), 'green');
+  }
+  function openPermissionsFor(uid) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    if (!state.users[uid]) return;
+    state.ui.permUid = uid;
+    state.section = 'permissions';
+    setHash('permissions', uid);
+    renderSection();
   }
   async function selfApproveAdmin() {
     if (!state.user || state.role !== 'admin') { toast(t('adm.self.denied'), 'red'); return; }
@@ -523,36 +687,105 @@
   }
   function showErrorToModal(m) { const errEl = $('#reauthError'); if (errEl) { errEl.textContent = m; errEl.hidden = false; } }
 
-  /* ── seed official posts ── */
-  async function seedOfficialPosts() {
-    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
-    const overwrite = !!($('#seedOverwrite') || {}).checked;
-    let data;
+  /* ── seed official posts (author = the signed-in admin, isSeed = true) ── */
+  async function refreshPostsCache() {
     try {
-      const res = await fetch('../seed/initial-posts.json', { cache: 'no-store' });
-      data = await res.json();
+      const ps = await fdb.collection('posts').get();
+      state.posts = ps.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    } catch (e) { /* keep the cached list */ }
+  }
+  async function loadSeedPosts() {
+    const res = await fetch('../seed/initial-posts.json', { cache: 'no-store' });
+    const data = await res.json();
+    return (data && data.posts) || [];
+  }
+  function seedAuthor() {
+    const p = state.myProfile || (state.user && state.users[state.user.uid]) || {};
+    const name = String(p.displayName || (state.user && state.user.email) || 'Admin').slice(0, 100);
+    return { uid: state.user.uid, name: name };
+  }
+  async function seedOfficialPosts(opts) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    opts = opts || {};
+    const overwrite = opts.overwrite === true;
+    const only = Array.isArray(opts.ids) ? opts.ids.slice() : null;
+    let posts;
+    try {
+      posts = await loadSeedPosts();
     } catch (e) { toast(t('adm.seed.failed'), 'red'); return; }
-    const posts = (data && data.posts) || [];
+    await refreshPostsCache();
     const existing = new Set(state.posts.map((p) => p.id));
-    let written = 0, skipped = 0;
+    const author = seedAuthor();
+    let written = 0, skipped = 0, failed = 0, selected = 0;
     const now = Date.now();
     for (let i = 0; i < posts.length; i++) {
       const src = posts[i];
       const id = src.id;
+      if (only && only.indexOf(id) < 0) continue;
+      selected++;
       if (existing.has(id) && !overwrite) { skipped++; continue; }
       const doc = Object.assign({}, src);
       delete doc.id;
+      // Seeded/official posts are authored by the admin who ran the seed.
+      doc.authorUid = author.uid;
+      doc.authorName = author.name;
+      doc.isSeed = true;
       doc.createdAt = now + i;
       doc.updatedAt = now + i;
       try {
         await fdb.collection('posts').doc(id).set(doc);
         written++;
-      } catch (e) { console.warn('[WM Admin] seed failed for ' + id, e); }
+      } catch (e) { failed++; console.warn('[WM Admin] seed failed for ' + id, e); }
     }
-    logAction('admin.seed_posts', 'post', 'official-seed', { written: written, skipped: skipped, overwrite: overwrite });
-    toast(t('adm.seed.done', { written: written, skipped: skipped }), 'green');
+    logAction('admin.seed_posts', 'post', only ? 'official-seed-custom' : 'official-seed', {
+      written: written, skipped: skipped, failed: failed, overwrite: overwrite, custom: !!only,
+      selected: selected, ids: only || undefined, authorUid: author.uid,
+    });
+    if (only) toast(t('adm.seed.customDone', { written: written, selected: selected, skipped: skipped }), failed ? 'red' : 'green');
+    else toast(t('adm.seed.done', { written: written, skipped: skipped }), failed ? 'red' : 'green');
     state.fsLoaded = false;
     await loadFirestore();
+  }
+  async function openSeedPicker() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    let posts;
+    try { posts = await loadSeedPosts(); } catch (e) { toast(t('adm.seed.failed'), 'red'); return; }
+    await refreshPostsCache();
+    const existing = new Set(state.posts.map((p) => p.id));
+    const rows = posts.map((p) => {
+      const title = p.title_en || p.title_ko || p.id;
+      const prev = String(p.summary_en || p.summary_ko || '').slice(0, 110);
+      return '<label class="seed-pick-row" data-seed-row="' + escAttr(p.id) + '">' +
+        '<input type="checkbox" class="seed-pick-cb" data-seed-id="' + escAttr(p.id) + '">' +
+        '<span class="seed-pick-main"><b>' + esc(title) + '</b>' +
+        '<span class="mono">' + esc(p.id) + ' · ' + esc(taxLabel('categories', p.category)) + ' · ' + esc(taxLabel('shells', p.shell)) + (existing.has(p.id) ? ' · ' + esc(t('adm.seed.exists')) : '') + '</span>' +
+        '<span class="seed-pick-prev">' + esc(prev) + '</span></span></label>';
+    }).join('');
+    openModal(
+      '<div class="modal-head"><h3>' + esc(t('adm.seed.customTitle')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div>' +
+      '<div class="modal-body"><p class="panel-hint">' + esc(t('adm.seed.customText')) + '</p>' +
+      '<div class="toolbar"><button class="btn small" type="button" data-act="seed-sel-all">' + esc(t('adm.seed.selectAll')) + '</button>' +
+      '<button class="btn small" type="button" data-act="seed-sel-none">' + esc(t('adm.seed.selectNone')) + '</button>' +
+      '<span class="mono" id="seedSelCount">0 selected</span></div>' +
+      '<div class="seed-pick-list" id="seedPickList">' + rows + '</div>' +
+      '<label class="check-pill" style="margin-top:10px"><input type="checkbox" id="seedCustomOverwrite"> ' + esc(t('adm.seed.overwrite')) + '</label>' +
+      '</div>' +
+      '<div class="modal-foot"><button class="btn ghost" type="button" data-close>' + esc(t('adm.cancel')) + '</button>' +
+      '<button class="btn primary" type="button" id="seedCustomRun">' + esc(t('adm.seed.run')) + '</button></div>'
+    );
+    updateSeedSelCount();
+  }
+  function updateSeedSelCount() {
+    const el = $('#seedSelCount'); if (!el) return;
+    const n = $$('#seedPickList .seed-pick-cb:checked').length;
+    el.textContent = t('adm.seed.selected', { n: n });
+  }
+  function runCustomSeed() {
+    const ids = $$('#seedPickList .seed-pick-cb:checked').map((el) => el.getAttribute('data-seed-id'));
+    if (!ids.length) { toast(t('adm.seed.noneSelected'), 'red'); return; }
+    const overwrite = !!($('#seedCustomOverwrite') || {}).checked;
+    closeModal();
+    seedOfficialPosts({ ids: ids, overwrite: overwrite });
   }
 
   /* ── exports ── */
@@ -591,11 +824,18 @@
   function renderSection() {
     if (!isStaff()) return;
     const root = $('#adminContent'); if (!root) return;
-    const titleEl = $('#admSectionTitle'); if (titleEl) titleEl.textContent = sectionTitle(state.section);
+    const titleEl = $('#admSectionTitle');
+    const allowed = sectionAllowed(state.section);
+    if (titleEl) titleEl.textContent = allowed ? sectionTitle(state.section) : t('adm.deniedTitle');
     $$('#sideNav .side-item').forEach((b) => b.classList.toggle('active', b.getAttribute('data-sec') === state.section));
+    if (!allowed) {
+      root.innerHTML = '<div class="panel" id="sectionDenied"><div class="warn-box">⛔ ' + esc(t('adm.sectionDenied')) + '</div>' +
+        (isAdmin() ? '' : '<div class="hint-box">' + esc(t('adm.subadmin.usersOnly')) + '</div>') + '</div>';
+      return;
+    }
     const fn = {
       overview: renderOverview, users: renderUsers, permissions: renderPermissions, posts: renderPosts,
-      shares: renderShares, sitecontrol: renderSiteControl, logs: renderLogs, trash: renderTrash, seed: renderSeed
+      shares: renderShares, sitecontrol: renderSiteControl, logs: renderLogs, trash: renderTrash, seed: renderSeed, taxonomy: renderTaxonomy
     }[state.section];
     if (!fn) return;
     root.innerHTML = fn();
@@ -659,25 +899,40 @@
   }
   function statCard(label, value) { return '<div class="stat-card"><div class="stat-label">' + esc(label) + '</div><div class="stat-value">' + esc(value) + '</div></div>'; }
 
-  function renderUsers() {
+  /* ── Users & Approvals: shared row data ── */
+  function filteredUsers() {
     const q = (state.ui.userQuery || '').toLowerCase();
     const filter = state.ui.userFilter;
-    const rows = Object.keys(state.users || {}).map((uid) => Object.assign({ uid: uid, role: roleOfUid(uid) }, state.users[uid] || {}))
+    return Object.keys(state.users || {}).map((uid) => Object.assign({ uid: uid, role: roleOfUid(uid) }, state.users[uid] || {}))
       .filter((u) => {
         if (filter !== 'all' && u.status !== filter) return false;
-        if (q && String(u.email || '').toLowerCase().indexOf(q) < 0 && String(u.displayName || '').toLowerCase().indexOf(q) < 0) return false;
+        if (q && String(u.email || '').toLowerCase().indexOf(q) < 0 && String(u.displayName || '').toLowerCase().indexOf(q) < 0 && String(u.uid || '').toLowerCase().indexOf(q) < 0) return false;
         return true;
       })
       .sort((a, b) => { const rank = (s) => s === 'pending' ? 0 : s === 'approved' ? 1 : 2; const r = rank(a.status) - rank(b.status); return r !== 0 ? r : (b.createdAt || 0) - (a.createdAt || 0); });
-    let h = selfApprovePanelHtml();
-    h += '<div class="hint-box">' + esc(t('adm.perm.roleNote')) + '</div>';
-    if (!isAdmin()) h += '<div class="warn-box">' + esc(t('adm.subadminNote')) + '</div>';
-    h += '<div class="toolbar"><input type="search" id="admUserSearch" placeholder="' + esc(t('adm.searchUsers')) + '" value="' + esc(state.ui.userQuery) + '">' +
-      ['all', 'pending', 'approved', 'rejected'].map((f) => '<button class="btn small' + (filter === f ? ' primary' : '') + '" data-act="user-filter" data-filter="' + f + '">' + esc(t('adm.filter.' + f)) + '</button>').join('') + '</div>';
-    h += '<div class="panel"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + esc(t('adm.col.user')) + '</th><th>' + esc(t('adm.col.role')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.col.created')) + '</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
+  }
+  function usersViewMode() { return state.ui.usersView === 'excel' ? 'excel' : 'list'; }
+  function usersToolbarHtml() {
+    const filter = state.ui.userFilter;
+    const view = usersViewMode();
+    let h = '<div class="toolbar"><input type="search" id="admUserSearch" placeholder="' + esc(t('adm.searchUsers')) + '" value="' + esc(state.ui.userQuery) + '">' +
+      ['all', 'pending', 'approved', 'rejected'].map((f) => '<button class="btn small' + (filter === f ? ' primary' : '') + '" data-act="user-filter" data-filter="' + f + '">' + esc(t('adm.filter.' + f)) + '</button>').join('') +
+      '</div>';
+    h += '<div class="toolbar"><div class="seg-toggle" id="usersViewToggle">' +
+      '<button class="seg-btn' + (view === 'list' ? ' active' : '') + '" type="button" data-act="users-view" data-view="list">☰ ' + esc(t('adm.view.list')) + '</button>' +
+      '<button class="seg-btn' + (view === 'excel' ? ' active' : '') + '" type="button" data-act="users-view" data-view="excel">▦ ' + esc(t('adm.view.excel')) + '</button>' +
+      '</div></div>';
+    return h;
+  }
+
+  /* ── Users & Approvals: list view ── */
+  function renderUsersList(rows) {
+    let h = '<div class="panel"><div class="tbl-wrap"><table class="tbl" id="usersTable"><thead><tr><th>' + esc(t('adm.col.user')) + '</th><th>' + esc(t('adm.col.role')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.col.created')) + '</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
     if (!rows.length) h += '<tr><td colspan="5"><div class="empty-state">' + esc(t('adm.noUsers')) + '</div></td></tr>';
     rows.forEach((u) => {
-      const locked = !isAdmin() && (u.role === 'admin' || u.role === 'subadmin');
+      const isSelf = u.uid === state.user.uid;
+      const subLocked = !isAdmin() && (u.role !== 'user' || isSelf);
+      const otherLocked = subLocked || isSelf;
       const r = u.restrictions || {};
       let flags = '';
       if (r.banned) flags += ' <span class="badge banned">banned</span>';
@@ -685,12 +940,250 @@
       h += '<tr data-uid="' + esc(u.uid) + '"><td><div><b>' + esc(u.email || '') + '</b></div><div class="mono">' + esc(u.displayName || '') + ' · ' + esc(u.uid) + '</div></td>' +
         '<td>' + roleBadge(u.role) + '</td><td>' + statusBadge(u.status) + flags + approvedByHtml(u) + '</td><td class="mono">' + esc(fmtDate(u.createdAt)) + '</td>' +
         '<td><div class="row-actions">' +
-        (u.status !== 'approved' ? '<button class="btn small green" data-act="approve" data-uid="' + esc(u.uid) + '"' + (locked ? ' disabled' : '') + '>' + esc(t('adm.approve')) + '</button>' : '') +
-        (u.status !== 'rejected' ? '<button class="btn small danger" data-act="reject" data-uid="' + esc(u.uid) + '"' + (locked ? ' disabled' : '') + '>' + esc(t('adm.reject')) + '</button>' : '') +
+        (u.status !== 'approved' ? '<button class="btn small green" data-act="approve" data-uid="' + esc(u.uid) + '"' + (subLocked ? ' disabled' : '') + '>' + esc(t('adm.approve')) + '</button>' : '') +
+        (u.status !== 'pending' ? '<button class="btn small" data-act="pending" data-uid="' + esc(u.uid) + '"' + (otherLocked ? ' disabled' : '') + '>' + esc(t('adm.pending')) + '</button>' : '') +
+        (u.status !== 'rejected' ? '<button class="btn small danger" data-act="reject" data-uid="' + esc(u.uid) + '"' + (otherLocked ? ' disabled' : '') + '>' + esc(t('adm.reject')) + '</button>' : '') +
+        (isAdmin() ? '<button class="btn small" data-act="open-permissions" data-uid="' + esc(u.uid) + '">' + esc(t('adm.permLink')) + '</button>' : '') +
         '</div></td></tr>';
     });
     h += '</tbody></table></div></div>';
     return h;
+  }
+
+  /* ── Users & Approvals: Excel / spreadsheet edit mode ── */
+  function excelOrig(u, col) {
+    const r = u.restrictions || {};
+    if (col === 'displayName') return u.displayName || '';
+    if (col === 'status') return u.status || 'pending';
+    if (col === 'lang') return u.lang || 'en';
+    if (col === 'canCreate') return r.canCreate !== false;
+    if (col === 'canShare') return r.canShare !== false;
+    if (col === 'canEditOwn') return r.canEditOwn !== false;
+    if (col === 'banned') return r.banned === true;
+    if (col === 'timeoutUntil') return toLocalInput(Number(r.timeoutUntil || 0));
+    return '';
+  }
+  function excelVal(u, col) {
+    const e = state.ui.excelEdits[u.uid];
+    if (e && Object.prototype.hasOwnProperty.call(e, col)) return e[col];
+    return excelOrig(u, col);
+  }
+  function excelEditCount() { return Object.keys(state.ui.excelEdits || {}).length; }
+  function renderUsersExcel(rows) {
+    const errs = state.ui.excelErrors || [];
+    let h = '<div class="hint-box">' + esc(t('adm.excel.hint')) + (isAdmin() ? '' : '<br>' + esc(t('adm.excel.adminOnly'))) + '</div>';
+    h += '<div class="form-error" id="excelErrors"' + (errs.length ? '' : ' hidden') + '>⚠ ' + errs.map((e) => esc(e.msg)).join('<br>') + '</div>';
+    h += '<div class="panel"><h2>' + esc(t('adm.excel.title')) + ' <span class="mono">' + esc(t('adm.excel.rows', { n: rows.length })) + '</span></h2>' +
+      '<div class="toolbar">' +
+      '<button class="btn primary small" type="button" id="excelSaveBtn" data-act="excel-save">' + esc(t('adm.excel.saveN', { n: excelEditCount() })) + '</button>' +
+      '<button class="btn small" type="button" data-act="excel-discard">' + esc(t('adm.excel.discard')) + '</button>' +
+      '<button class="btn small" type="button" data-act="excel-export">' + esc(t('adm.excel.exportCsv')) + '</button>' +
+      '<button class="btn small" type="button" data-act="excel-paste">' + esc(t('adm.excel.pasteCsv')) + '</button>' +
+      '</div>';
+    h += '<div class="tbl-wrap xl-wrap"><table class="tbl xl-tbl" id="excelTable"><thead><tr>' +
+      '<th>' + esc(t('adm.excel.email')) + '</th><th>' + esc(t('adm.excel.displayName')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.excel.lang')) + '</th>' +
+      '<th>' + esc(t('adm.excel.restrictions')) + '</th><th>' + esc(t('adm.excel.timeout')) + '</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
+    if (!rows.length) h += '<tr><td colspan="7"><div class="empty-state">' + esc(t('adm.noUsers')) + '</div></td></tr>';
+    rows.forEach((u) => {
+      const isSelf = u.uid === state.user.uid;
+      const subLocked = !isAdmin() && (u.role !== 'user' || isSelf);
+      const dirty = !!state.ui.excelEdits[u.uid];
+      const stDis = subLocked || isSelf;
+      const dnDis = !isAdmin() || subLocked || isSelf;
+      const langDis = !isAdmin();
+      const rDis = !isAdmin();
+      const stVal = excelVal(u, 'status');
+      h += '<tr data-uid="' + esc(u.uid) + '" class="xl-row' + (dirty ? ' dirty' : '') + '">' +
+        '<td><b>' + esc(u.email || '') + '</b><div class="mono">' + esc(u.uid) + '</div><div>' + roleBadge(u.role) + '</div></td>' +
+        '<td><input class="xl-in" type="text" maxlength="60" data-xcol="displayName" data-xuid="' + esc(u.uid) + '" value="' + escAttr(excelVal(u, 'displayName')) + '"' + (dnDis ? ' disabled' : '') + '></td>' +
+        '<td><select class="xl-in" data-xcol="status" data-xuid="' + esc(u.uid) + '"' + (stDis ? ' disabled' : '') + '>' + ['pending', 'approved', 'rejected'].map((s) => '<option value="' + s + '"' + (stVal === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
+        '<td><select class="xl-in" data-xcol="lang" data-xuid="' + esc(u.uid) + '"' + (langDis ? ' disabled' : '') + '>' + ['en', 'ko'].map((s) => '<option value="' + s + '"' + (excelVal(u, 'lang') === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
+        '<td class="xl-rest">' + ['canCreate', 'canShare', 'canEditOwn', 'banned'].map((k) => '<label title="' + esc(t('adm.excel.' + k)) + '"><input type="checkbox" data-xcol="' + k + '" data-xuid="' + esc(u.uid) + '"' + (excelVal(u, k) === true ? ' checked' : '') + (rDis ? ' disabled' : '') + '><span>' + esc(t('adm.excel.' + k)) + '</span></label>').join('') + '</td>' +
+        '<td><input class="xl-in" type="datetime-local" data-xcol="timeoutUntil" data-xuid="' + esc(u.uid) + '" value="' + escAttr(excelVal(u, 'timeoutUntil')) + '"' + (rDis ? ' disabled' : '') + '></td>' +
+        '<td>' + (isAdmin() ? '<button class="btn small" type="button" data-act="open-permissions" data-uid="' + esc(u.uid) + '">' + esc(t('adm.permLink')) + '</button>' : '<span class="mono">' + esc(t('adm.excel.locked')) + '</span>') + '</td></tr>';
+    });
+    h += '</tbody></table></div></div>';
+    return h;
+  }
+  function renderUsers() {
+    const rows = filteredUsers();
+    const view = usersViewMode();
+    let h = selfApprovePanelHtml();
+    h += '<div class="hint-box">' + esc(t('adm.perm.roleNote')) + '</div>';
+    if (!isAdmin()) h += '<div class="warn-box">' + esc(t('adm.subadminNote')) + '</div>';
+    h += usersToolbarHtml();
+    h += view === 'excel' ? renderUsersExcel(rows) : renderUsersList(rows);
+    return h;
+  }
+  function setExcelEdit(uid, col, raw) {
+    const u = state.users[uid]; if (!u) return;
+    const edits = state.ui.excelEdits;
+    if (!edits[uid]) edits[uid] = {};
+    const orig = excelOrig(u, col);
+    const val = typeof raw === 'boolean' ? raw : String(raw);
+    if (String(val) === String(orig)) delete edits[uid][col]; else edits[uid][col] = val;
+    if (!Object.keys(edits[uid]).length) delete edits[uid];
+    state.ui.excelErrors = [];
+  }
+  function refreshExcelChrome() {
+    $$('#adminContent tr[data-uid]').forEach((tr) => { tr.classList.toggle('dirty', !!state.ui.excelEdits[tr.getAttribute('data-uid')]); });
+    const btn = $('#excelSaveBtn'); if (btn) btn.textContent = t('adm.excel.saveN', { n: excelEditCount() });
+    const box = $('#excelErrors'); if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+  async function excelSave() {
+    const edits = state.ui.excelEdits || {};
+    const uids = Object.keys(edits);
+    if (!uids.length) { toast(t('adm.excel.noChanges'), 'red'); return; }
+    const errs = [];
+    for (let i = 0; i < uids.length; i++) {
+      const uid = uids[i];
+      const u = state.users[uid] || {};
+      const e = edits[uid] || {};
+      const isSelf = uid === state.user.uid;
+      const targetRole = roleOfUid(uid);
+      const subLocked = !isAdmin() && (targetRole !== 'user' || isSelf);
+      if (subLocked) { errs.push({ msg: t('adm.action.denied') + ' (' + (u.email || uid) + ')' }); continue; }
+      if (isSelf && Object.prototype.hasOwnProperty.call(e, 'status')) errs.push({ msg: t('adm.action.denied') + ' (' + (u.email || uid) + ')' });
+      if (Object.prototype.hasOwnProperty.call(e, 'displayName')) {
+        const dn = String(e.displayName || '').trim();
+        if (dn.length < 1 || dn.length > 60) errs.push({ msg: t('adm.excel.errDisplayName') + ' (' + (u.email || uid) + ')' });
+      }
+      if (Object.prototype.hasOwnProperty.call(e, 'status') && ['pending', 'approved', 'rejected'].indexOf(e.status) < 0) errs.push({ msg: t('adm.excel.errStatus') });
+      if (Object.prototype.hasOwnProperty.call(e, 'lang') && ['en', 'ko'].indexOf(e.lang) < 0) errs.push({ msg: t('adm.excel.errLang') });
+      if (!isAdmin() && ['displayName', 'lang', 'canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'].some((k) => Object.prototype.hasOwnProperty.call(e, k))) errs.push({ msg: t('adm.excel.adminOnly') + ' (' + (u.email || uid) + ')' });
+      if (Object.prototype.hasOwnProperty.call(e, 'timeoutUntil')) {
+        const raw = String(e.timeoutUntil || '').trim();
+        if (raw) { const ms = new Date(raw).getTime(); if (isNaN(ms) || ms < 0 || ms > 4102444800000) errs.push({ msg: t('adm.excel.errTimeout') + ' (' + (u.email || uid) + ')' }); }
+      }
+    }
+    if (errs.length) { state.ui.excelErrors = errs; renderSection(); return; }
+    const now = Date.now();
+    let ok = 0, fail = 0;
+    for (let i = 0; i < uids.length; i++) {
+      const uid = uids[i];
+      const u = state.users[uid] || {};
+      const e = edits[uid] || {};
+      const isSelf = uid === state.user.uid;
+      const patch = {};
+      const logActs = [];
+      if (Object.prototype.hasOwnProperty.call(e, 'status') && e.status !== u.status) {
+        if (e.status === 'approved') Object.assign(patch, { status: 'approved', approvedBy: state.user.uid, approvedAt: now });
+        else Object.assign(patch, { status: e.status, approvedBy: '', approvedAt: 0 });
+        logActs.push(e.status === 'approved' ? 'admin.user_approve' : e.status === 'rejected' ? 'admin.user_reject' : 'admin.user_pending');
+      }
+      if (isAdmin()) {
+        if (!isSelf && Object.prototype.hasOwnProperty.call(e, 'displayName') && String(e.displayName).trim() !== (u.displayName || '')) patch.displayName = String(e.displayName).trim();
+        if (Object.prototype.hasOwnProperty.call(e, 'lang') && e.lang !== (u.lang || 'en')) patch.lang = e.lang;
+        const r = Object.assign({ canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 }, u.restrictions || {});
+        let rChanged = false;
+        ['canCreate', 'canShare', 'canEditOwn', 'banned'].forEach((k) => {
+          if (!Object.prototype.hasOwnProperty.call(e, k)) return;
+          const v = e[k] === true || e[k] === 'true';
+          const cur = k === 'banned' ? r.banned === true : r[k] !== false;
+          if (v !== cur) { r[k] = v; rChanged = true; }
+        });
+        if (Object.prototype.hasOwnProperty.call(e, 'timeoutUntil')) {
+          const raw = String(e.timeoutUntil || '').trim();
+          const ms = raw ? new Date(raw).getTime() : 0;
+          if (ms !== Number(r.timeoutUntil || 0)) { r.timeoutUntil = ms; rChanged = true; }
+        }
+        if (rChanged) patch.restrictions = { canCreate: r.canCreate !== false, canShare: r.canShare !== false, canEditOwn: r.canEditOwn !== false, banned: r.banned === true, timeoutUntil: Number(r.timeoutUntil || 0) };
+      }
+      if (!Object.keys(patch).length) { delete edits[uid]; continue; }
+      // admin editing own doc: rules allow either restrictions OR self-profile fields per write — split them.
+      const parts = [];
+      if (isSelf) {
+        const pRest = {}; const pLang = {};
+        Object.keys(patch).forEach((k) => { if (k === 'restrictions') pRest[k] = patch[k]; else if (k === 'lang') pLang[k] = patch[k]; });
+        if (Object.keys(pRest).length) parts.push(pRest);
+        if (Object.keys(pLang).length) parts.push(pLang);
+      } else parts.push(patch);
+      try {
+        for (let p = 0; p < parts.length; p++) await fdb.collection('users').doc(uid).update(parts[p]);
+        ok++;
+        if (Object.keys(patch).some((k) => k !== 'status' && k !== 'approvedBy' && k !== 'approvedAt')) {
+          logActs.push('admin.user_update');
+          logAction('admin.user_update', 'user', uid, { fields: Object.keys(patch), via: 'excel' });
+        }
+        logActs.forEach((a) => { if (a !== 'admin.user_update') logAction(a, 'user', uid, { status: patch.status, via: 'excel' }); });
+        delete edits[uid];
+      } catch (err) {
+        fail++;
+        console.warn('[WM Admin] bulk save failed for ' + uid, err);
+      }
+    }
+    renderSection();
+    toast(fail ? t('adm.excel.failed', { ok: ok, fail: fail }) : t('adm.excel.saved', { n: ok }), fail ? 'red' : 'green');
+  }
+  function excelExportCsv() {
+    const rows = filteredUsers().map((u) => ({
+      uid: u.uid, email: u.email, displayName: excelVal(u, 'displayName'), role: u.role, status: excelVal(u, 'status'), lang: excelVal(u, 'lang'),
+      canCreate: excelVal(u, 'canCreate'), canShare: excelVal(u, 'canShare'), canEditOwn: excelVal(u, 'canEditOwn'), banned: excelVal(u, 'banned'), timeoutUntil: excelVal(u, 'timeoutUntil'),
+    }));
+    const cols = rows.length ? Object.keys(rows[0]) : ['uid', 'email', 'displayName', 'role', 'status', 'lang', 'canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'];
+    downloadFile('users-' + localDateStr() + '.csv', toCsv(rows, cols), 'text/csv;charset=utf-8');
+    logAction('admin.export', 'export', 'users.csv', { rows: rows.length, source: 'excel' });
+    toast(t('adm.action.done') + ' (users · CSV, ' + rows.length + ')', 'green');
+  }
+  function parseDelimitedLine(line, delim) {
+    const out = []; let cur = ''; let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQ) {
+        if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+        else cur += ch;
+      } else if (ch === '"') inQ = true;
+      else if (ch === delim) { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out.map((s) => String(s).trim());
+  }
+  function openExcelPasteModal() {
+    if (!state.users || !Object.keys(state.users).length) { toast(t('adm.noUsers'), 'red'); return; }
+    openModal(
+      '<div class="modal-head"><h3>' + esc(t('adm.excel.pasteTitle')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div>' +
+      '<div class="modal-body"><p class="panel-hint">' + esc(t('adm.excel.pasteHint')) + '</p>' +
+      '<textarea id="excelPasteArea" rows="10" spellcheck="false" placeholder="user@wm.test, User Kid, approved, en, true, true, true, false,"></textarea></div>' +
+      '<div class="modal-foot"><button class="btn ghost" type="button" data-close>' + esc(t('adm.cancel')) + '</button>' +
+      '<button class="btn primary" type="button" id="excelPasteApplyBtn">' + esc(t('adm.excel.pasteApply')) + '</button></div>'
+    );
+  }
+  function applyExcelPaste() {
+    const ta = $('#excelPasteArea'); if (!ta) return;
+    const lines = String(ta.value || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const byEmail = {}; Object.keys(state.users).forEach((uid) => { const u = state.users[uid] || {}; if (u.email) byEmail[String(u.email).toLowerCase()] = uid; });
+    let staged = 0;
+    lines.forEach((line) => {
+      const delim = line.indexOf('\t') >= 0 ? '\t' : ',';
+      const cells = parseDelimitedLine(line, delim);
+      if (!cells.length || !cells[0]) return;
+      const key = cells[0];
+      if (['uid', 'email', 'email / uid'].indexOf(key.toLowerCase()) >= 0) return; // header row
+      const uid = state.users[key] ? key : byEmail[key.toLowerCase()];
+      if (!uid) return;
+      const u = state.users[uid] || {};
+      const isSelf = uid === state.user.uid;
+      const put = (col, val) => { setExcelEdit(uid, col, val); staged++; };
+      const boolOf = (s) => ['true', '1', 'yes', 'y', 'o'].indexOf(String(s).toLowerCase()) >= 0;
+      if (cells.length > 1 && cells[1] !== '' && isAdmin() && !isSelf) put('displayName', cells[1]);
+      if (cells.length > 2 && ['pending', 'approved', 'rejected'].indexOf(cells[2]) >= 0 && !isSelf) put('status', cells[2]);
+      if (isAdmin()) {
+        if (cells.length > 3 && ['en', 'ko'].indexOf(cells[3]) >= 0) put('lang', cells[3]);
+        ['canCreate', 'canShare', 'canEditOwn', 'banned'].forEach((k, i) => { const v = cells[4 + i]; if (v !== undefined && v !== '') put(k, boolOf(v)); });
+        if (cells.length > 8 && cells[8] !== '') {
+          let ms = Number(cells[8]);
+          if (!isFinite(ms) || String(cells[8]).indexOf('-') >= 0) ms = new Date(cells[8]).getTime();
+          if (!isNaN(ms)) put('timeoutUntil', toLocalInput(ms));
+        }
+      }
+    });
+    closeModal();
+    if (!staged) { toast(t('adm.excel.pasteNone'), 'red'); return; }
+    if (state.section !== 'users') state.section = 'users';
+    state.ui.usersView = 'excel';
+    renderSection();
+    toast(t('adm.excel.pasteDone', { n: staged }), 'green');
   }
 
   function renderPermissions() {
@@ -841,11 +1334,110 @@
     return h;
   }
 
+  /* ── Categories & Shells (admin-managed taxonomy) ── */
+  function renderTaxonomy() {
+    if (!isAdmin()) return '<div class="warn-box">' + esc(t('adm.action.denied')) + '</div>';
+    const draft = ensureTaxDraft();
+    const err = state.ui.taxErrors;
+    let h = '<div class="hint-box">' + esc(t('adm.tax.hint')) + (state.ui.taxDirty ? ' <span class="badge pending">' + esc(t('adm.tax.unsaved')) + '</span>' : '') + '</div>';
+    h += '<div class="form-error" id="taxErrors"' + (err ? '' : ' hidden') + '>⚠ ' + esc(err || '') + '</div>';
+    ['categories', 'shells'].forEach((kind) => {
+      const list = draft[kind] || [];
+      h += '<div class="panel" data-tax-panel="' + kind + '"><h2>' + esc(t('adm.tax.' + kind)) + ' <span class="mono">' + list.length + '</span></h2>';
+      h += '<div class="tbl-wrap"><table class="tbl tax-tbl" id="taxTable_' + kind + '"><thead><tr><th>#</th><th>' + esc(t('adm.tax.id')) + '</th><th>' + esc(t('adm.tax.en')) + '</th><th>' + esc(t('adm.tax.ko')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
+      list.forEach((e, i) => {
+        h += '<tr data-tax-row="' + kind + '" data-tax-id="' + escAttr(e.id) + '"' + (e.deleted ? ' class="tax-removed"' : '') + '>' +
+          '<td class="mono">' + (i + 1) + '</td>' +
+          '<td><b class="mono">' + esc(e.id) + '</b>' + (e.builtin ? ' <span class="badge">' + esc(t('adm.tax.builtin')) + '</span>' : '') + '</td>' +
+          '<td><input type="text" maxlength="60" data-tax-field="en" data-tax-kind="' + kind + '" data-tax-idx="' + i + '" value="' + escAttr(e.en) + '"></td>' +
+          '<td><input type="text" maxlength="60" data-tax-field="ko" data-tax-kind="' + kind + '" data-tax-idx="' + i + '" value="' + escAttr(e.ko) + '"></td>' +
+          '<td>' + (e.deleted ? '<span class="badge deleted">' + esc(t('adm.tax.removed')) + '</span>' : '<span class="badge approved">active</span>') + '</td>' +
+          '<td><div class="row-actions">' +
+          '<button class="btn small" type="button" data-act="tax-up" data-tax-kind="' + kind + '" data-idx="' + i + '" title="' + esc(t('adm.tax.up')) + '">↑</button>' +
+          '<button class="btn small" type="button" data-act="tax-down" data-tax-kind="' + kind + '" data-idx="' + i + '" title="' + esc(t('adm.tax.down')) + '">↓</button>' +
+          (e.deleted
+            ? '<button class="btn small green" type="button" data-act="tax-restore" data-tax-kind="' + kind + '" data-idx="' + i + '">' + esc(t('adm.tax.restore')) + '</button>'
+            : '<button class="btn small danger" type="button" data-act="tax-remove" data-tax-kind="' + kind + '" data-idx="' + i + '">' + esc(t('adm.tax.softRemove')) + '</button>') +
+          '</div></td></tr>';
+      });
+      h += '</tbody></table></div>';
+      h += '<div class="tax-add"><input type="text" id="taxNewId_' + kind + '" maxlength="30" placeholder="' + esc(t('adm.tax.newId')) + '">' +
+        '<input type="text" id="taxNewEn_' + kind + '" maxlength="60" placeholder="' + esc(t('adm.tax.en')) + '">' +
+        '<input type="text" id="taxNewKo_' + kind + '" maxlength="60" placeholder="' + esc(t('adm.tax.ko')) + '">' +
+        '<button class="btn small" type="button" data-act="tax-add" data-tax-kind="' + kind + '">' + esc(t('adm.tax.add')) + '</button></div>';
+      h += '</div>';
+    });
+    h += '<div class="toolbar"><button class="btn primary" type="button" id="taxSaveBtn" data-act="tax-save">' + esc(t('adm.tax.save')) + '</button></div>';
+    return h;
+  }
+  function taxMove(kind, idx, delta) {
+    const list = (ensureTaxDraft()[kind] || []); const j = idx + delta;
+    if (j < 0 || j >= list.length) return;
+    const tmp = list[idx]; list[idx] = list[j]; list[j] = tmp;
+    state.ui.taxDirty = true; state.ui.taxErrors = ''; renderSection();
+  }
+  function taxAdd(kind) {
+    const draft = ensureTaxDraft();
+    const id = String(($('#taxNewId_' + kind) || {}).value || '').trim().toLowerCase();
+    const en = String(($('#taxNewEn_' + kind) || {}).value || '').trim();
+    const ko = String(($('#taxNewKo_' + kind) || {}).value || '').trim();
+    state.ui.taxErrors = '';
+    if (!/^[a-z0-9][a-z0-9_-]{0,29}$/.test(id)) { state.ui.taxErrors = t('adm.tax.errId'); renderSection(); return; }
+    if ((draft[kind] || []).some((e) => e.id === id)) { state.ui.taxErrors = t('adm.tax.errDup', { id: id }); renderSection(); return; }
+    if (!en || en.length > 60 || !ko || ko.length > 60) { state.ui.taxErrors = t('adm.tax.errLabel'); renderSection(); return; }
+    draft[kind].push({ id: id, en: en, ko: ko, deleted: false, builtin: false, saved: false, order: draft[kind].length });
+    state.ui.taxDirty = true;
+    renderSection();
+  }
+  function taxValidateDraft(draft) {
+    const errs = [];
+    ['categories', 'shells'].forEach((kind) => {
+      const seen = {};
+      (draft[kind] || []).forEach((e) => {
+        if (!/^[a-z0-9][a-z0-9_-]{0,29}$/.test(e.id)) errs.push(t('adm.tax.errId') + ' (' + e.id + ')');
+        if (seen[e.id]) errs.push(t('adm.tax.errDup', { id: e.id })); seen[e.id] = 1;
+        const en = String(e.en || '').trim(); const ko = String(e.ko || '').trim();
+        if (!en || en.length > 60 || !ko || ko.length > 60) errs.push(t('adm.tax.errLabel') + ' (' + e.id + ')');
+      });
+    });
+    return errs;
+  }
+  async function saveTaxonomy() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const draft = ensureTaxDraft();
+    const errs = taxValidateDraft(draft);
+    if (errs.length) { state.ui.taxErrors = t('adm.tax.errNone') + ' ' + errs.slice(0, 4).join(' · '); renderSection(); return; }
+    const now = Date.now();
+    const authorUid = state.user.uid;
+    let saved = 0, failed = 0;
+    const counts = {};
+    for (let k = 0; k < 2; k++) {
+      const kind = k === 0 ? 'categories' : 'shells';
+      const list = draft[kind] || [];
+      counts[kind] = list.length;
+      const col = fdb.collection('taxonomy').doc('main').collection(kind);
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        const doc = { en: String(e.en || '').trim().slice(0, 60), ko: String(e.ko || '').trim().slice(0, 60), order: i, deleted: !!e.deleted, updatedAt: now + i, updatedBy: authorUid };
+        try { await col.doc(e.id).set(doc); saved++; e.saved = true; }
+        catch (err) { failed++; console.warn('[WM Admin] taxonomy save failed for ' + kind + '/' + e.id, err); }
+      }
+    }
+    logAction('admin.taxonomy_update', 'taxonomy', 'main', { categories: counts.categories, shells: counts.shells, written: saved, failed: failed });
+    state.ui.taxErrors = '';
+    state.ui.taxDirty = false;
+    state.ui.taxDraft = null;
+    renderSection();
+    toast(t('adm.tax.saved', { n: saved }), failed ? 'red' : 'green');
+  }
+
   function renderSeed() {
     if (!isAdmin()) return '<div class="warn-box">' + esc(t('adm.action.denied')) + '</div>';
-    let h = '<div class="panel"><h2>' + esc(t('adm.seed.title')) + '</h2><p class="panel-hint">' + esc(t('adm.seed.text')) + '</p>' +
+    let h = '<div class="panel"><h2>' + esc(t('adm.seed.title')) + '</h2><p class="panel-hint">' + esc(t('adm.seed.text')) + '</p><p class="panel-hint">' + esc(t('adm.seed.authorNote')) + '</p>' +
       '<div class="checks" style="margin-bottom:12px"><label class="check-pill"><input type="checkbox" id="seedOverwrite"> ' + esc(t('adm.seed.overwrite')) + '</label></div>' +
       '<button class="btn primary" type="button" data-act="seed">' + esc(t('adm.seed.button')) + '</button></div>';
+    h += '<div class="panel"><h2>' + esc(t('adm.seed.customTitle')) + '</h2><p class="panel-hint">' + esc(t('adm.seed.customText')) + '</p>' +
+      '<button class="btn primary" type="button" data-act="seed-custom-open">' + esc(t('adm.seed.customButton')) + '</button></div>';
     h += '<div class="panel"><h2>' + esc(t('adm.export.title')) + '</h2><p class="panel-hint">' + esc(t('adm.export.text')) + '</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>JSON</th><th>CSV</th></tr></thead><tbody>';
     ['posts', 'users', 'logs', 'activity'].forEach((kind) => {
       h += '<tr><td><b>' + esc(t('adm.export.' + kind)) + '</b></td>' +
@@ -868,6 +1460,61 @@
     if (sel) sel.addEventListener('change', () => { state.ui.permUid = sel.value; renderSection(); });
   }
 
+  /* ── inline cell / taxonomy input handlers (no re-render, keeps focus) ── */
+  function onContentInput(e) {
+    const el = e.target;
+    if (!el || !el.getAttribute) return;
+    const xcol = el.getAttribute('data-xcol');
+    if (xcol && el.getAttribute('data-xuid')) {
+      if (el.type === 'checkbox' || el.tagName === 'SELECT' || el.type === 'datetime-local') return;
+      setExcelEdit(el.getAttribute('data-xuid'), xcol, el.value);
+      refreshExcelChrome();
+      return;
+    }
+    const tf = el.getAttribute('data-tax-field');
+    if (tf) {
+      const kind = el.getAttribute('data-tax-kind'); const idx = Number(el.getAttribute('data-tax-idx'));
+      const draft = ensureTaxDraft(); const row = (draft[kind] || [])[idx]; if (!row) return;
+      row[tf] = el.value; state.ui.taxDirty = true; state.ui.taxErrors = '';
+      const warn = $('#taxErrors'); if (warn) warn.hidden = true;
+    }
+  }
+  function onContentChange(e) {
+    const el = e.target;
+    if (!el || !el.getAttribute) return;
+    const xcol = el.getAttribute('data-xcol');
+    if (xcol && el.getAttribute('data-xuid')) {
+      const val = el.type === 'checkbox' ? !!el.checked : el.value;
+      setExcelEdit(el.getAttribute('data-xuid'), xcol, val);
+      refreshExcelChrome();
+    }
+  }
+  function onExcelKeydown(e) {
+    const el = e.target;
+    if (!el || !el.getAttribute || e.key !== 'Enter') return;
+    const xcol = el.getAttribute('data-xcol'); const uid = el.getAttribute('data-xuid');
+    if (!xcol || !uid || el.tagName === 'SELECT') return;
+    e.preventDefault();
+    const same = $$('#adminContent [data-xcol="' + xcol + '"]');
+    const i = same.indexOf(el);
+    if (i >= 0 && i + 1 < same.length) { same[i + 1].focus(); try { if (same[i + 1].select) same[i + 1].select(); } catch (err) {} }
+  }
+  function onModalClick(e) {
+    if (e.target.closest('[data-close]')) { closeModal(); return; }
+    const btn = e.target.closest('[data-act]');
+    if (btn) {
+      const act = btn.getAttribute('data-act');
+      if (act === 'seed-sel-all') { $$('#seedPickList .seed-pick-cb').forEach((el) => { el.checked = true; }); updateSeedSelCount(); return; }
+      if (act === 'seed-sel-none') { $$('#seedPickList .seed-pick-cb').forEach((el) => { el.checked = false; }); updateSeedSelCount(); return; }
+    }
+    if (e.target.closest('#seedCustomRun')) { runCustomSeed(); return; }
+    if (e.target.closest('#excelPasteApplyBtn')) { applyExcelPaste(); return; }
+  }
+  function onModalChange(e) {
+    const el = e.target;
+    if (el && el.classList && el.classList.contains('seed-pick-cb')) updateSeedSelCount();
+  }
+
   /* ── delegated click handler for adminContent ── */
   function onContentClick(e) {
     if (e.target.closest('[data-close]')) { closeModal(); return; }
@@ -877,10 +1524,17 @@
     const id = btn.getAttribute('data-id');
     const uid = btn.getAttribute('data-uid');
     if (act === 'user-filter') { state.ui.userFilter = btn.getAttribute('data-filter'); renderSection(); }
+    else if (act === 'users-view') { state.ui.usersView = btn.getAttribute('data-view') === 'excel' ? 'excel' : 'list'; renderSection(); }
     else if (act === 'self-approve') selfApproveAdmin();
     else if (act === 'approve') setUserStatus(uid, 'approved');
+    else if (act === 'pending') setUserStatus(uid, 'pending');
     else if (act === 'reject') setUserStatus(uid, 'rejected');
+    else if (act === 'open-permissions') openPermissionsFor(uid);
     else if (act === 'save-perm') saveRestrictions(uid);
+    else if (act === 'excel-save') excelSave();
+    else if (act === 'excel-discard') { state.ui.excelEdits = {}; state.ui.excelErrors = []; renderSection(); }
+    else if (act === 'excel-export') excelExportCsv();
+    else if (act === 'excel-paste') openExcelPasteModal();
     else if (act === 'post-filter') { state.ui.postFilter = btn.getAttribute('data-filter'); renderSection(); }
     else if (act === 'soft-post') softDeletePost(id);
     else if (act === 'restore-post') restorePost(id);
@@ -891,10 +1545,17 @@
     else if (act === 'save-site-control') saveSiteControl();
     else if (act === 'hard-post') openReauthModal('post', id);
     else if (act === 'hard-share') openReauthModal('share', id);
-    else if (act === 'refresh-fs') { state.fsLoaded = false; loadFirestore(); scheduleQuotaRefresh(); }
+    else if (act === 'refresh-fs') { state.fsLoaded = false; loadFirestore(); if (isAdmin()) scheduleQuotaRefresh(); }
     else if (act === 'log-prefix') { state.ui.logPrefix = btn.getAttribute('data-prefix'); renderSection(); }
-    else if (act === 'seed') seedOfficialPosts();
+    else if (act === 'seed') seedOfficialPosts({ overwrite: !!($('#seedOverwrite') || {}).checked });
+    else if (act === 'seed-custom-open') openSeedPicker();
     else if (act === 'export') exportData(btn.getAttribute('data-kind'), btn.getAttribute('data-format'));
+    else if (act === 'tax-up') taxMove(btn.getAttribute('data-tax-kind'), Number(btn.getAttribute('data-idx')), -1);
+    else if (act === 'tax-down') taxMove(btn.getAttribute('data-tax-kind'), Number(btn.getAttribute('data-idx')), 1);
+    else if (act === 'tax-remove') { const d = (ensureTaxDraft()[btn.getAttribute('data-tax-kind')] || [])[Number(btn.getAttribute('data-idx'))]; if (d) { d.deleted = true; state.ui.taxDirty = true; state.ui.taxErrors = ''; renderSection(); } }
+    else if (act === 'tax-restore') { const d = (ensureTaxDraft()[btn.getAttribute('data-tax-kind')] || [])[Number(btn.getAttribute('data-idx'))]; if (d) { d.deleted = false; state.ui.taxDirty = true; state.ui.taxErrors = ''; renderSection(); } }
+    else if (act === 'tax-add') taxAdd(btn.getAttribute('data-tax-kind'));
+    else if (act === 'tax-save') saveTaxonomy();
   }
 
   /* ── boot ── */
@@ -929,12 +1590,21 @@
     if (nav) nav.addEventListener('click', (e) => {
       const b = e.target.closest('.side-item'); if (!b) return;
       state.section = b.getAttribute('data-sec');
+      setHash(state.section);
       renderSection();
     });
     const content = $('#adminContent');
-    if (content) content.addEventListener('click', onContentClick);
+    if (content) {
+      content.addEventListener('click', onContentClick);
+      content.addEventListener('input', onContentInput);
+      content.addEventListener('change', onContentChange);
+      content.addEventListener('keydown', onExcelKeydown);
+    }
+    const modalRoot = $('#modalRoot');
+    if (modalRoot) { modalRoot.addEventListener('click', onModalClick); modalRoot.addEventListener('change', onModalChange); }
+    window.addEventListener('hashchange', applyHash);
     const refresh = $('#admRefreshBtn');
-    if (refresh) refresh.addEventListener('click', () => { state.fsLoaded = false; loadFirestore(); });
+    if (refresh) refresh.addEventListener('click', () => { state.fsLoaded = false; loadFirestore(); if (isAdmin()) scheduleQuotaRefresh(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
     auth.onAuthStateChanged(handleAuth);

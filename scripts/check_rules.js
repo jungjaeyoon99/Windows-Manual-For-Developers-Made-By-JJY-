@@ -138,6 +138,39 @@ function checkFirestoreGrammar(fsRaw) {
     /isStaff\(\)[\s\S]{0,200}roleOf\(uid\)\s*==\s*'user'/.test(fsRaw));
   check('subadmin cannot update own doc via staff branch (request.auth.uid != uid)',
     /isStaff\(\)\s*&&\s*request\.auth\.uid\s*!=\s*uid/.test(fsRaw));
+  // ── 2027-01 admin upgrades: taxonomy + subadmin scope + status -> pending ──
+  check('taxonomy entries live at taxonomy/{docId}/categories/{catId} and /shells/{shellId}',
+    /match\s+\/taxonomy\/\{docId\}\/categories\/\{catId\}/.test(fsRaw) && /match\s+\/taxonomy\/\{docId\}\/shells\/\{shellId\}/.test(fsRaw));
+  check('taxonomy read is public (docId == main) and write is admin-only + validated',
+    /match\s+\/taxonomy\/\{docId\}\/categories\/\{catId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+docId\s*==\s*'main'\s*;\s*allow\s+create,\s*update:\s*if\s+docId\s*==\s*'main'\s*&&\s*isAdmin\(\)\s*&&\s*validTaxId\(catId\)\s*&&\s*validTaxEntry/.test(fsRaw));
+  check('taxonomy shell write is admin-only + validated',
+    /match\s+\/taxonomy\/\{docId\}\/shells\/\{shellId\}\s*\{[\s\S]{0,220}allow\s+create,\s*update:\s*if\s+docId\s*==\s*'main'\s*&&\s*isAdmin\(\)\s*&&\s*validTaxId\(shellId\)\s*&&\s*validTaxEntry/.test(fsRaw));
+  check('posts validate category/shell against admin-managed taxonomy',
+    /categoryAllowed\(d\.category\)/.test(fsRaw) && /shellAllowed\(d\.shell\)/.test(fsRaw) && /validTaxId\(d\.category\)/.test(fsRaw) && /validTaxId\(d\.shell\)/.test(fsRaw));
+  check('taxonomy fallback: built-in categories/shells valid while no taxonomy doc exists',
+    /function\s+builtinCategory\(id\)\s*\{[\s\S]{0,200}'bcd'[\s\S]{0,120}'general'/.test(fsRaw) && /function\s+builtinShell\(id\)\s*\{[\s\S]{0,200}'cmd'[\s\S]{0,120}'tool'/.test(fsRaw));
+  check('taxonomy soft-remove: deleted entry is rejected by categoryAllowed/shellAllowed',
+    /get\(\/databases\/\$\(database\)\/documents\/taxonomy\/main\/categories\/\$\(id\)\)\.data\.get\('deleted', false\)\s*!=\s*true/.test(fsRaw) &&
+    /get\(\/databases\/\$\(database\)\/documents\/taxonomy\/main\/shells\/\$\(id\)\)\.data\.get\('deleted', false\)\s*!=\s*true/.test(fsRaw));
+  check('code activity log accepts safe custom shell ids (regex, no fixed enum)',
+    /function\s+validCodeLog\(d\)[\s\S]{0,400}d\.shell is string && validTaxId\(d\.shell\)/.test(fsRaw));
+  check('subadmin approval keys are ONLY status/approvedBy/approvedAt (no restrictions)',
+    /isStaff\(\)[\s\S]{0,400}affectedKeys\(\)\.hasOnly\(\['status', 'approvedBy', 'approvedAt'\]\)/.test(fsRaw) &&
+    !/isStaff\(\)[\s\S]{0,400}hasOnly\(\['status', 'restrictions'/.test(fsRaw));
+  check('status may return to pending for non-approved transitions with approvedBy cleared',
+    /status in \['pending', 'rejected'\][\s\S]{0,160}approvedBy == ''[\s\S]{0,80}approvedAt == 0/.test(fsRaw));
+  check('subadmin cannot read logs (allow get, list: isAdmin only)',
+    /match\s+\/logs\/\{logId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*isAdmin\(\)/.test(fsRaw));
+  check('subadmin cannot list all shareLinks (admin or creatorUid == self only)',
+    /allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.get\('creatorUid', ''\)\s*==\s*request\.auth\.uid\)/.test(fsRaw));
+  check('subadmin cannot read others\' quota or activity (admin-only staff branches removed)',
+    /match\s+\/shareQuota\/\{uid\}\/days\/\{day\}[\s\S]{0,300}allow\s+get:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)[\s\S]{0,120}allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*isAdmin\(\)/.test(fsRaw) &&
+    /match\s+\/users\/\{uid\}\/activity_codes\/\{logId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)/.test(fsRaw) &&
+    /match\s+\/users\/\{uid\}\/activity_views\/\{logId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)/.test(fsRaw));
+  check('subadmin cannot read shareVisits of others (admin or creatorUid == self only)',
+    /match\s+\/shareVisits\/\{visitId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.get\('creatorUid', ''\)\s*==\s*request\.auth\.uid\)/.test(fsRaw));
+  check('shareLinks staff moderation branch removed (no isStaff in shareLinks update)',
+    !/match\s+\/shareLinks\/\{shareId\}[\s\S]*?isStaff\(\)[\s\S]*?match\s+\/posts\//.test(fsRaw));
 
   return { size, engine, stats: v };
 }
@@ -172,7 +205,7 @@ function buildFsSeed() {
     authorUid: authorUid, authorName: 'Jeong Jae Yun', category: 'bcd', shell: 'cmd', tags: ['bcdedit'],
     title_en: 'Title EN', title_ko: '제목 KO', summary_en: 'Summary', summary_ko: '요약',
     body_en: 'Body EN text', body_ko: '본문 KO', codeBlocks: [], toolLinks: [], confer: [], qa: [],
-    viewCount: 0, copyCount: 0, deleted: false, deletedAt: 0, deletedBy: '', createdAt: T0, updatedAt: T0,
+    viewCount: 0, copyCount: 0, deleted: false, deletedAt: 0, deletedBy: '', createdAt: T0, updatedAt: T0, isSeed: false,
   }, extra || {});
   const mkLink = (creatorUid, extra) => Object.assign({
     creatorUid: creatorUid, postId: 'p1', createdAt: T0, deleted: false, deletedAt: 0, deletedBy: '',
@@ -209,6 +242,7 @@ function buildFsSeed() {
     'posts/p1': mkPost('uid-user', { viewCount: 2 }),
     'posts/p2-del': mkPost('uid-user', { deleted: true, deletedAt: T0, deletedBy: 'uid-admin', updatedAt: T0 }),
     'posts/p3-other': mkPost('uid-other'),
+    'posts/p-seed-admin': mkPost('uid-admin', { authorName: 'Admin', isSeed: true, viewCount: 0 }),
   };
   return { docs: docs };
 }
@@ -285,6 +319,19 @@ function runFsSimulation(fsEngine) {
     clickCount: 0, quotaDate: TODAY,
   }, extra || {});
   const mkQuota = (count) => ({ count: count });
+  const taxEntry = (uid, extra) => Object.assign({
+    en: 'BCD & Boot', ko: 'BCD · 부팅', order: 0, deleted: false, updatedAt: NOW2, updatedBy: uid,
+  }, extra || {});
+  const taxSeed = (extra) => {
+    const dd = clone(D);
+    dd['taxonomy/main/categories/bcd'] = taxEntry('uid-admin', { en: 'BCD & Boot', ko: 'BCD · 부팅', order: 0 });
+    dd['taxonomy/main/categories/drivers'] = taxEntry('uid-admin', { en: 'Drivers & Devices', ko: '드라이버 · 장치', order: 6 });
+    dd['taxonomy/main/categories/compare'] = taxEntry('uid-admin', { en: 'Comparisons', ko: '비교', order: 4, deleted: true });
+    dd['taxonomy/main/shells/cmd'] = taxEntry('uid-admin', { en: 'CMD', ko: 'CMD', order: 0 });
+    dd['taxonomy/main/shells/bash'] = taxEntry('uid-admin', { en: 'Bash', ko: 'Bash', order: 4 });
+    dd['taxonomy/main/shells/tool'] = taxEntry('uid-admin', { en: 'Tool', ko: '도구', order: 3, deleted: true });
+    return Object.assign(dd, extra || {});
+  };
 
   /* ── anon ──────────────────────────────────────────────────────────── */
   setGroup('fs:anon');
@@ -324,6 +371,12 @@ function runFsSimulation(fsEngine) {
   expect('anon', 'create shareLink denied', create('anon', 'shareLinks/sh_anon_0001', mkLink('uid-user')), false);
   expect('anon', 'read shareQuota denied', get('anon', 'shareQuota/uid-user/days/' + TODAY), false);
   expect('anon', 'write shareQuota denied', create('anon', 'shareQuota/uid-user/days/2099-01-01', mkQuota(1)), false);
+  // taxonomy: public read, write denied
+  expect('anon', 'read taxonomy category public allowed', get('anon', 'taxonomy/main/categories/bcd', taxSeed()), true);
+  expect('anon', 'list taxonomy shells public allowed', list('anon', 'taxonomy/main/shells', taxSeed()), true);
+  expect('anon', 'update taxonomy category denied', update('anon', 'taxonomy/main/categories/bcd', taxEntry('uid-admin'), taxSeed()), false);
+  expect('anon', 'create taxonomy shell denied', create('anon', 'taxonomy/main/shells/zsh', taxEntry('uid-admin'), taxSeed()), false);
+  expect('anon', 'delete taxonomy category denied', del('anon', 'taxonomy/main/categories/drivers', taxSeed()), false);
 
   /* ── pending ───────────────────────────────────────────────────────── */
   setGroup('fs:pending');
@@ -347,6 +400,10 @@ function runFsSimulation(fsEngine) {
   expect('pending', 'self-approve own status denied', update('pending', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedBy: 'uid-pending', approvedAt: NOW2 })), false);
   expect('pending', 'self-approve plus lang change denied', update('pending', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedBy: 'uid-pending', approvedAt: NOW2, lang: 'ko' })), false);
   expect('pending', 'create shareQuota denied while pending', create('pending', 'shareQuota/uid-pending/days/' + TODAY, mkQuota(1)), false);
+  expect('pending', 'read taxonomy public allowed', get('pending', 'taxonomy/main/categories/drivers', taxSeed()), true);
+  expect('pending', 'write taxonomy category denied while pending', update('pending', 'taxonomy/main/categories/drivers', taxEntry('uid-pending'), taxSeed()), false);
+  expect('pending', 'create taxonomy shell denied while pending', create('pending', 'taxonomy/main/shells/zsh', taxEntry('uid-pending'), taxSeed()), false);
+  expect('pending', 'approve another pending-looking account denied while pending', update('pending', 'users/uid-user', edit(D['users/uid-user'], { status: 'pending', approvedBy: '', approvedAt: 0 })), false);
   expect('pending', 'create shareLink denied while pending', create('pending', 'shareLinks/sh_pend_0001', mkLink('uid-pending')), false);
 
   /* ── user ──────────────────────────────────────────────────────────── */
@@ -357,11 +414,28 @@ function runFsSimulation(fsEngine) {
   expect('user', 'create own valid post allowed', create('user', 'posts/p-new', mkPost('uid-user')), true);
   expect('user', 'create post with spoofed authorUid denied', create('user', 'posts/p-new', mkPost('uid-other')), false);
   expect('user', 'create post with invalid shell denied', create('user', 'posts/p-new', mkPost('uid-user', { shell: 'bash' })), false);
+  expect('user', 'create post with builtin category/shell (no taxonomy docs) allowed', create('user', 'posts/p-new', mkPost('uid-user', { category: 'recovery', shell: 'both' })), true);
+  expect('user', 'create post with unknown custom category denied (not in taxonomy)', create('user', 'posts/p-new', mkPost('uid-user', { category: 'drivers' })), false);
+  expect('user', 'create post with taxonomy custom category allowed', create('user', 'posts/p-new', mkPost('uid-user', { category: 'drivers' }), taxSeed()), true);
+  expect('user', 'create post with taxonomy custom shell allowed', create('user', 'posts/p-new', mkPost('uid-user', { shell: 'bash' }), taxSeed()), true);
+  expect('user', 'create post with soft-removed category denied (deleted taxonomy entry)', create('user', 'posts/p-new', mkPost('uid-user', { category: 'compare' }), taxSeed()), false);
+  expect('user', 'create post with soft-removed shell denied (tool deleted)', create('user', 'posts/p-new', mkPost('uid-user', { shell: 'tool' }), taxSeed()), false);
+  expect('user', 'create post with unsafe category id denied (regex)', create('user', 'posts/p-new', mkPost('uid-user', { category: 'Bad Cat!' }), taxSeed()), false);
+  expect('user', 'create post with category > 30 chars denied', create('user', 'posts/p-new', mkPost('uid-user', { category: 'a'.repeat(31) }), taxSeed()), false);
+  expect('user', 'create post with builtin category soft-removed denied', create('user', 'posts/p-new', mkPost('uid-user', { category: 'bcd' }), taxSeed({ 'taxonomy/main/categories/bcd': taxEntry('uid-admin', { deleted: true }) })), false);
+  expect('user', 'author edit of own post with taxonomy custom category allowed', update('user', 'posts/p1', edit(D['posts/p1'], { category: 'drivers', updatedAt: NOW2 }), taxSeed()), true);
+  expect('user', 'author edit to soft-removed category denied', update('user', 'posts/p1', edit(D['posts/p1'], { category: 'compare', updatedAt: NOW2 }), taxSeed()), false);
   expect('user', 'create post with empty title_ko denied', create('user', 'posts/p-new', mkPost('uid-user', { title_ko: '' })), false);
   expect('user', 'create post with deleted=true denied', create('user', 'posts/p-new', mkPost('uid-user', { deleted: true })), false);
   expect('user', 'create post with viewCount 5 denied', create('user', 'posts/p-new', mkPost('uid-user', { viewCount: 5 })), false);
   expect('user', 'create post missing field denied', create('user', 'posts/p-new', (() => { const p = mkPost('uid-user'); delete p.qa; return p; })()), false);
   expect('user', 'create post with extra field denied', create('user', 'posts/p-new', mkPost('uid-user', { hacked: 1 })), false);
+  expect('user', 'create post with isSeed true DENIED for plain user', create('user', 'posts/p-new', mkPost('uid-user', { isSeed: true })), false);
+  expect('user', 'create post missing isSeed key denied', create('user', 'posts/p-new', (() => { const p = mkPost('uid-user'); delete p.isSeed; return p; })()), false);
+  expect('user', 'create post with isSeed non-bool denied', create('user', 'posts/p-new', mkPost('uid-user', { isSeed: 'yes' })), false);
+  expect('user', 'viewCount +1 on admin-seeded post still allowed (seedUpdateAllowed counter branch)', update('user', 'posts/p-seed-admin', edit(D['posts/p-seed-admin'], { viewCount: 1 })), true);
+  expect('user', 'cannot flip own post to isSeed true', update('user', 'posts/p1', edit(D['posts/p1'], { isSeed: true, updatedAt: NOW2 })), false);
+  expect('user', 'cannot rewrite admin-seeded post authorUid', update('user', 'posts/p-seed-admin', edit(D['posts/p-seed-admin'], { authorUid: 'uid-user', updatedAt: NOW2 })), false);
   expect('user', 'create post with >20 codeBlocks denied', create('user', 'posts/p-new', mkPost('uid-user', { codeBlocks: new Array(21).fill({}) })), false);
   expect('user', 'create post during readOnly denied', create('user', 'posts/p-new', mkPost('uid-user'), edit(D, { 'siteControl/state': mkControl({ readOnly: true }) })), false);
   expect('user', 'create post during lockdown denied', create('user', 'posts/p-new', mkPost('uid-user'), edit(D, { 'siteControl/state': mkControl({ lockdown: true }) })), false);
@@ -401,6 +475,7 @@ function runFsSimulation(fsEngine) {
   expect('user', 'self change displayName denied', update('user', 'users/uid-user', edit(D['users/uid-user'], { displayName: 'Renamed' })), false);
   expect('user', 'self change createdAt denied', update('user', 'users/uid-user', edit(D['users/uid-user'], { createdAt: T0 - 1 })), false);
   expect('user', 'self change status to rejected denied', update('user', 'users/uid-user', edit(D['users/uid-user'], { status: 'rejected' })), false);
+  expect('user', 'self change status to pending denied', update('user', 'users/uid-user', edit(D['users/uid-user'], { status: 'pending', approvedBy: '', approvedAt: 0 })), false);
   expect('user', 'self-approve from pending denied', update('user', 'users/uid-user', edit(D['users/uid-user'], { status: 'approved', approvedBy: 'uid-user', approvedAt: NOW2 }), edit(D, { 'users/uid-user': edit(D['users/uid-user'], { status: 'pending', approvedBy: '', approvedAt: 0 }) })), false);
   expect('user', 'self change restrictions denied', update('user', 'users/uid-user', edit(D['users/uid-user'], { restrictions: edit(D['users/uid-user'].restrictions, { canCreate: false }) })), false);
   expect('user', 'self change approvedBy/approvedAt denied', update('user', 'users/uid-user', edit(D['users/uid-user'], { approvedBy: 'uid-user', approvedAt: NOW2 })), false);
@@ -429,6 +504,11 @@ function runFsSimulation(fsEngine) {
 
   // site control
   expect('user', 'write siteControl/state denied', update('user', 'siteControl/state', mkControl({ lockdown: true, updatedBy: 'uid-user' })), false);
+  // taxonomy (public read, admin-only write)
+  expect('user', 'read taxonomy public allowed', list('user', 'taxonomy/main/categories', taxSeed()), true);
+  expect('user', 'write taxonomy category denied', update('user', 'taxonomy/main/categories/bcd', taxEntry('uid-user'), taxSeed()), false);
+  expect('user', 'create taxonomy shell denied', create('user', 'taxonomy/main/shells/zsh', taxEntry('uid-user'), taxSeed()), false);
+  expect('user', 'delete taxonomy entry denied', del('user', 'taxonomy/main/categories/drivers', taxSeed()), false);
 
   // share quota (days/{YYYY-MM-DD})
   expect('user', 'read own quota allowed', get('user', 'shareQuota/uid-user/days/' + TODAY), true);
@@ -483,6 +563,9 @@ function runFsSimulation(fsEngine) {
   expect('user', 'create activity_codes for other uid denied', create('user', 'users/uid-other/activity_codes/c2', mkCodeLog()), false);
   expect('user', 'create activity_codes recoverable without recoveryCode denied', create('user', 'users/uid-user/activity_codes/c3', mkCodeLog({ recoveryOption: 'recoverable', recoveryCode: '' })), false);
   expect('user', 'create activity_codes irreversible with empty recoveryCode allowed', create('user', 'users/uid-user/activity_codes/c4', mkCodeLog({ recoveryOption: 'irreversible', recoveryCode: '' })), true);
+  expect('user', 'create activity_codes with custom shell allowed (safe id format)', create('user', 'users/uid-user/activity_codes/c6', mkCodeLog({ shell: 'bash' })), true);
+  expect('user', 'create activity_codes with unsafe shell denied', create('user', 'users/uid-user/activity_codes/c7', mkCodeLog({ shell: 'Bash!' })), false);
+  expect('user', 'create activity_codes with shell > 30 chars denied', create('user', 'users/uid-user/activity_codes/c8', mkCodeLog({ shell: 's'.repeat(31) })), false);
   expect('user', 'create activity_codes bad recoveryOption denied', create('user', 'users/uid-user/activity_codes/c5', mkCodeLog({ recoveryOption: 'maybe' })), false);
   expect('user', 'update own activity_codes denied (immutable)', update('user', 'users/uid-user/activity_codes/c1', edit(mkCodeLog(), { code: 'tamper' }), Object.assign({}, D, { 'users/uid-user/activity_codes/c1': mkCodeLog() })), false);
   expect('user', 'delete own activity_codes denied', del('user', 'users/uid-user/activity_codes/c1', Object.assign({}, D, { 'users/uid-user/activity_codes/c1': mkCodeLog() })), false);
@@ -530,71 +613,120 @@ function runFsSimulation(fsEngine) {
 
   /* ── subadmin ──────────────────────────────────────────────────────── */
   setGroup('fs:subadmin');
+  // ── allowed area 1/2: Posts Moderation ──
   expect('subadmin', 'get live post', get('subadmin', 'posts/p1'), true);
   expect('subadmin', 'get soft-deleted post allowed', get('subadmin', 'posts/p2-del'), true);
   expect('subadmin', 'get post during lockdown allowed', get('subadmin', 'posts/p1', edit(D, { 'siteControl/state': mkControl({ lockdown: true }) })), true);
   expect('subadmin', 'create post allowed (approved + canCreate)', create('subadmin', 'posts/p-sub', mkPost('uid-sub')), true);
+  expect('subadmin', 'create post with custom taxonomy category/shell allowed', create('subadmin', 'posts/p-sub-tax', mkPost('uid-sub', { category: 'drivers', shell: 'bash' }), taxSeed()), true);
   expect('subadmin', 'soft delete any post allowed', update('subadmin', 'posts/p3-other', edit(D['posts/p3-other'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub', updatedAt: NOW2 })), true);
   expect('subadmin', 'restore post allowed', update('subadmin', 'posts/p2-del', edit(D['posts/p2-del'], { deleted: false, deletedAt: 0, deletedBy: '', updatedAt: NOW2 })), true);
   expect('subadmin', 'soft delete during readOnly denied', update('subadmin', 'posts/p1', edit(D['posts/p1'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub', updatedAt: NOW2 }), edit(D, { 'siteControl/state': mkControl({ readOnly: true }) })), false);
   expect('subadmin', 'edit content of another user post denied', update('subadmin', 'posts/p3-other', edit(D['posts/p3-other'], { title_en: 'Edited by sub', updatedAt: NOW2 })), false);
   expect('subadmin', 'hard delete post denied', del('subadmin', 'posts/p1'), false);
-  expect('subadmin', 'read logs allowed', get('subadmin', 'logs/l1', Object.assign({}, D, { 'logs/l1': mkLog('uid-user', EMAILS['uid-user'], 'user', 'post.view') })), true);
-  expect('subadmin', 'create own log as subadmin allowed', create('subadmin', 'logs/l-s-1', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'post.delete')), true);
-  expect('subadmin', 'create log claiming admin role denied', create('subadmin', 'logs/l-s-2', mkLog('uid-sub', EMAILS['uid-sub'], 'admin', 'admin.lockdown')), false);
-  expect('subadmin', 'update log denied', update('subadmin', 'logs/l1', edit(mkLog('uid-user', EMAILS['uid-user'], 'user', 'post.view'), { meta: 'x' }), Object.assign({}, D, { 'logs/l1': mkLog('uid-user', EMAILS['uid-user'], 'user', 'post.view') })), false);
-  expect('subadmin', 'read another user activity allowed (staff)', get('subadmin', 'users/uid-user/activity_codes/c1', Object.assign({}, D, { 'users/uid-user/activity_codes/c1': mkCodeLog() })), true);
-  expect('subadmin', 'create activity for another user denied', create('subadmin', 'users/uid-user/activity_codes/c9', mkCodeLog()), false);
+  expect('subadmin', 'soft delete admin-seeded post (moderation) allowed', update('subadmin', 'posts/p-seed-admin', edit(D['posts/p-seed-admin'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub', updatedAt: NOW2 })), true);
+  expect('subadmin', 'restore admin-seeded post (moderation) allowed', update('subadmin', 'posts/p-seed-admin', edit(D['posts/p-seed-admin'], { deleted: false, deletedAt: 0, deletedBy: '', updatedAt: NOW2 }), edit(D, { 'posts/p-seed-admin': edit(D['posts/p-seed-admin'], { deleted: true, deletedAt: T0, deletedBy: 'uid-sub' }) })), true);
+  // ── seeded / official posts: ONLY a true admin (roles/{uid}.role == admin) with authorUid == own uid ──
+  expect('subadmin', 'create seeded post (isSeed true) DENIED for subadmin', create('subadmin', 'posts/p-sub-seed', mkPost('uid-sub', { isSeed: true })), false);
+  expect('subadmin', 'create seeded post claiming admin authorUid DENIED', create('subadmin', 'posts/p-sub-seed2', mkPost('uid-admin', { isSeed: true })), false);
+  expect('subadmin', 'flip own post to isSeed true DENIED', update('subadmin', 'posts/p1', edit(D['posts/p1'], { isSeed: true, updatedAt: NOW2 })), false);
+  expect('subadmin', 'rewrite seeded post authorUid DENIED', update('subadmin', 'posts/p-seed-admin', edit(D['posts/p-seed-admin'], { authorUid: 'uid-sub', updatedAt: NOW2 })), false);
+  // ── allowed area 2/2: Users & Approvals (status ONLY, plain user targets only) ──
   expect('subadmin', 'read all users docs allowed', get('subadmin', 'users/uid-admin'), true);
   expect('subadmin', 'list users allowed', list('subadmin', 'users'), true);
-  expect('subadmin', 'list roles allowed', list('subadmin', 'roles'), true);
-
-  // subadmin moderation on the merged users doc
+  expect('subadmin', 'list roles allowed (to know who is admin/subadmin)', list('subadmin', 'roles'), true);
   expect('subadmin', 'approve pending plain user allowed (approvedBy == self)', update('subadmin', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedBy: 'uid-sub', approvedAt: NOW2 })), true);
   expect('subadmin', 'reject pending plain user allowed (approval fields cleared)', update('subadmin', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'rejected', approvedBy: '', approvedAt: 0 })), true);
+  expect('subadmin', 'approved plain user -> pending allowed (approval fields cleared)', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { status: 'pending', approvedBy: '', approvedAt: 0 })), true);
+  expect('subadmin', 'approved plain user -> rejected allowed (approval fields cleared)', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { status: 'rejected', approvedBy: '', approvedAt: 0 })), true);
+  expect('subadmin', 'rejected plain user -> pending allowed', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { status: 'pending', approvedBy: '', approvedAt: 0 }), edit(D, { 'users/uid-user': edit(D['users/uid-user'], { status: 'rejected', approvedBy: '', approvedAt: 0 }) })), true);
+  expect('subadmin', 'approved user -> pending keeping old approvedBy DENIED', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { status: 'pending', approvedBy: 'uid-admin', approvedAt: NOW2 })), false);
+  expect('subadmin', 'approved user -> pending with approvedBy self DENIED (must be cleared)', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { status: 'pending', approvedBy: 'uid-sub', approvedAt: NOW2 })), false);
+  expect('subadmin', 'approved user -> pending with non-zero approvedAt DENIED', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { status: 'pending', approvedBy: '', approvedAt: T0 })), false);
   expect('subadmin', 'approve plain user with admin-spoofed approvedBy denied', update('subadmin', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedBy: 'uid-admin', approvedAt: NOW2 })), false);
   expect('subadmin', 'approve plain user without approvedBy denied', update('subadmin', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedAt: NOW2 })), false);
   expect('subadmin', 'reject plain user keeping approvedBy denied', update('subadmin', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'rejected', approvedBy: 'uid-sub', approvedAt: NOW2 })), false);
-  expect('subadmin', 'ban plain user (restrictions only) allowed', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { restrictions: edit(D['users/uid-user'].restrictions, { banned: true }) })), true);
-  expect('subadmin', 'reject + restrict a plain user in one write allowed', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { status: 'rejected', restrictions: edit(D['users/uid-user'].restrictions, { banned: true }), approvedBy: '', approvedAt: 0 })), true);
+  expect('subadmin', 'status change + restriction change in one write DENIED', update('subadmin', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedBy: 'uid-sub', approvedAt: NOW2, restrictions: edit(D['users/uid-pending'].restrictions, { banned: true }) })), false);
+  // ── Permissions & Restrictions are OFF-LIMITS to subadmin ──
+  expect('subadmin', 'ban plain user (restrictions only) DENIED', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { restrictions: edit(D['users/uid-user'].restrictions, { banned: true }) })), false);
+  expect('subadmin', 'toggle canShare on plain user DENIED', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { restrictions: edit(D['users/uid-user'].restrictions, { canShare: false }) })), false);
+  expect('subadmin', 'toggle canCreate on plain user DENIED', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { restrictions: edit(D['users/uid-user'].restrictions, { canCreate: false }) })), false);
+  expect('subadmin', 'timeout plain user DENIED', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { restrictions: edit(D['users/uid-user'].restrictions, { timeoutUntil: FUTURE }) })), false);
+  expect('subadmin', 'reject + restrict a plain user in one write DENIED', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { status: 'rejected', restrictions: edit(D['users/uid-user'].restrictions, { banned: true }), approvedBy: '', approvedAt: 0 })), false);
   expect('subadmin', 'change email of user denied', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { email: 'x@evil.test' })), false);
   expect('subadmin', 'change displayName of user denied', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { displayName: 'Renamed' })), false);
   expect('subadmin', 'change lang of user denied', update('subadmin', 'users/uid-user', edit(D['users/uid-user'], { lang: 'ko' })), false);
   expect('subadmin', 'modify admin account denied', update('subadmin', 'users/uid-admin', edit(D['users/uid-admin'], { status: 'rejected', approvedBy: '', approvedAt: 0 })), false);
+  expect('subadmin', 'set admin account to pending denied', update('subadmin', 'users/uid-admin', edit(D['users/uid-admin'], { status: 'pending', approvedBy: '', approvedAt: 0 })), false);
   expect('subadmin', 'ban admin account denied', update('subadmin', 'users/uid-admin', edit(D['users/uid-admin'], { restrictions: edit(D['users/uid-admin'].restrictions, { banned: true }) })), false);
   expect('subadmin', 'modify another subadmin denied', update('subadmin', 'users/uid-sub2', edit(D['users/uid-sub2'], { status: 'rejected', approvedBy: '', approvedAt: 0 })), false);
+  expect('subadmin', 'set another subadmin to pending denied', update('subadmin', 'users/uid-sub2', edit(D['users/uid-sub2'], { status: 'pending', approvedBy: '', approvedAt: 0 })), false);
   expect('subadmin', 'subadmin self-approve from pending denied', update('subadmin', 'users/uid-sub', edit(D['users/uid-sub'], { status: 'approved', approvedBy: 'uid-sub', approvedAt: NOW2 }), edit(D, { 'users/uid-sub': edit(D['users/uid-sub'], { status: 'pending', approvedBy: '', approvedAt: 0 }) })), false);
+  expect('subadmin', 'subadmin self status -> pending denied', update('subadmin', 'users/uid-sub', edit(D['users/uid-sub'], { status: 'pending', approvedBy: '', approvedAt: 0 })), false);
   expect('subadmin', 'subadmin self-restrict own doc via staff branch denied', update('subadmin', 'users/uid-sub', edit(D['users/uid-sub'], { restrictions: edit(D['users/uid-sub'].restrictions, { banned: true }) })), false);
   expect('subadmin', 'subadmin own lang change allowed (self profile branch)', update('subadmin', 'users/uid-sub', edit(D['users/uid-sub'], { lang: 'ko' })), true);
   expect('subadmin', 'subadmin approve user with invalid status value denied', update('subadmin', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'root' })), false);
   expect('subadmin', 'subadmin delete users doc denied', del('subadmin', 'users/uid-pending'), false);
+  // ── blocked admin areas: roles, site control, taxonomy ──
   expect('subadmin', 'write own role denied', update('subadmin', 'roles/uid-sub', { role: 'admin' }, edit(D, { 'roles/uid-sub': { role: 'subadmin' } })), false);
   expect('subadmin', 'create roles doc denied', create('subadmin', 'roles/uid-new', { role: 'admin' }), false);
   expect('subadmin', 'write siteControl/state denied', update('subadmin', 'siteControl/state', mkControl({ dailyShareLimit: 99, updatedBy: 'uid-sub' })), false);
-  expect('subadmin', 'read siteControl/state allowed', get('subadmin', 'siteControl/state'), true);
-  expect('subadmin', 'read shareVisits allowed', get('subadmin', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), true);
-  expect('subadmin', 'delete shareVisit denied', del('subadmin', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), false);
-  expect('subadmin', 'create shareVisit allowed', create('subadmin', 'shareVisits/v-s-1', mkVisit('uid-sub')), true);
-
-  // subadmin share links
-  expect('subadmin', 'list shareLinks allowed (staff)', list('subadmin', 'shareLinks'), true);
-  expect('subadmin', 'soft delete any shareLink allowed', update('subadmin', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' })), true);
-  expect('subadmin', 'restore shareLink allowed', update('subadmin', 'shareLinks/sh_deleted_0002', edit(D['shareLinks/sh_deleted_0002'], { deleted: false, deletedAt: 0, deletedBy: '' })), true);
+  expect('subadmin', 'read siteControl/state allowed (public banner state)', get('subadmin', 'siteControl/state'), true);
+  expect('subadmin', 'write taxonomy category DENIED', update('subadmin', 'taxonomy/main/categories/bcd', taxEntry('uid-sub'), taxSeed()), false);
+  expect('subadmin', 'create taxonomy shell DENIED', create('subadmin', 'taxonomy/main/shells/zsh', taxEntry('uid-sub'), taxSeed()), false);
+  expect('subadmin', 'delete taxonomy entry DENIED', del('subadmin', 'taxonomy/main/categories/drivers', taxSeed()), false);
+  expect('subadmin', 'read taxonomy public allowed', list('subadmin', 'taxonomy/main/categories', taxSeed()), true);
+  // ── blocked admin areas: Activity & Audit Logs, Share Links & Quota, share visits ──
+  const logDocs = Object.assign({}, D, { 'logs/l1': mkLog('uid-user', EMAILS['uid-user'], 'user', 'post.view') });
+  expect('subadmin', 'read logs DENIED', get('subadmin', 'logs/l1', logDocs), false);
+  expect('subadmin', 'list logs DENIED', list('subadmin', 'logs', logDocs), false);
+  expect('subadmin', 'create own log as subadmin allowed (approval audit trail)', create('subadmin', 'logs/l-s-1', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'admin.user_pending')), true);
+  expect('subadmin', 'create log claiming admin role denied', create('subadmin', 'logs/l-s-2', mkLog('uid-sub', EMAILS['uid-sub'], 'admin', 'admin.lockdown')), false);
+  expect('subadmin', 'update log denied', update('subadmin', 'logs/l1', edit(mkLog('uid-user', EMAILS['uid-user'], 'user', 'post.view'), { meta: 'x' }), logDocs), false);
+  expect('subadmin', 'read another user activity_codes DENIED', get('subadmin', 'users/uid-user/activity_codes/c1', Object.assign({}, D, { 'users/uid-user/activity_codes/c1': mkCodeLog() })), false);
+  expect('subadmin', 'list another user activity_views DENIED', list('subadmin', 'users/uid-user/activity_views', Object.assign({}, D, { 'users/uid-user/activity_views/v1': mkViewLog() })), false);
+  expect('subadmin', 'read own activity_codes allowed (self)', get('subadmin', 'users/uid-sub/activity_codes/c1', Object.assign({}, D, { 'users/uid-sub/activity_codes/c1': mkCodeLog() })), true);
+  expect('subadmin', 'create activity for another user denied', create('subadmin', 'users/uid-user/activity_codes/c9', mkCodeLog()), false);
+  expect('subadmin', 'read another user quota DENIED', get('subadmin', 'shareQuota/uid-user/days/' + TODAY), false);
+  expect('subadmin', 'list quota days DENIED', list('subadmin', 'shareQuota/uid-user/days'), false);
+  expect('subadmin', 'read own quota allowed (self)', get('subadmin', 'shareQuota/uid-sub/days/' + TODAY, edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) })), true);
+  expect('subadmin', 'increment other user quota denied', update('subadmin', 'shareQuota/uid-user/days/' + TODAY, mkQuota(2)), false);
+  expect('subadmin', 'list all shareLinks DENIED', list('subadmin', 'shareLinks'), false);
+  expect('subadmin', 'list own shareLinks allowed (creatorUid == self)', list('subadmin', 'shareLinks', Object.assign(edit(D, {}), {
+    'shareLinks/sh_active_0001': mkLink('uid-sub', { clickCount: 3 }),
+    'shareLinks/sh_deleted_0002': mkLink('uid-sub', { deleted: true, deletedAt: T0, deletedBy: 'uid-admin', clickCount: 0 }),
+    'shareLinks/sh_other_0003': mkLink('uid-sub', { clickCount: 0 }),
+  })), true);
+  expect('subadmin', 'soft delete another user shareLink DENIED', update('subadmin', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' })), false);
+  expect('subadmin', 'restore another user shareLink DENIED', update('subadmin', 'shareLinks/sh_deleted_0002', edit(D['shareLinks/sh_deleted_0002'], { deleted: false, deletedAt: 0, deletedBy: '' })), false);
   expect('subadmin', 'soft delete shareLink with spoofed deletedBy denied', update('subadmin', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-admin' })), false);
   expect('subadmin', 'hard delete shareLink denied', del('subadmin', 'shareLinks/sh_active_0001'), false);
   expect('subadmin', 'edit shareLink creatorUid denied', update('subadmin', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { creatorUid: 'uid-sub' })), false);
+  expect('subadmin', 'soft delete own shareLink allowed (creator self)', update('subadmin', 'shareLinks/sh_sub_own1', edit(mkLink('uid-sub', { clickCount: 0 }), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' }), Object.assign(edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) }), { 'shareLinks/sh_sub_own1': mkLink('uid-sub', { clickCount: 0 }) })), true);
   expect('subadmin', 'create shareLink allowed (approved, canShare, quota read)', create('subadmin', 'shareLinks/sh_sub_0001', mkLink('uid-sub'), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) })), true);
   expect('subadmin', 'create shareLink without quota day doc denied', create('subadmin', 'shareLinks/sh_sub_0002', mkLink('uid-sub')), false);
-  expect('subadmin', 'read all quotas allowed (staff)', get('subadmin', 'shareQuota/uid-user/days/' + TODAY), true);
-  expect('subadmin', 'increment other user quota denied', update('subadmin', 'shareQuota/uid-user/days/' + TODAY, mkQuota(2)), false);
-  expect('subadmin', 'list quota days allowed (staff)', list('subadmin', 'shareQuota/uid-user/days'), true);
+  expect('subadmin', 'read shareVisits of others DENIED', get('subadmin', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), false);
+  expect('subadmin', 'list shareVisits DENIED', list('subadmin', 'shareVisits', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), false);
+  expect('subadmin', 'read own shareVisit (creatorUid == self) allowed', get('subadmin', 'shareVisits/v-s-own', Object.assign({}, D, { 'shareVisits/v-s-own': mkVisit('uid-sub', { creatorUid: 'uid-sub' }) })), true);
+  expect('subadmin', 'delete shareVisit denied', del('subadmin', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), false);
+  expect('subadmin', 'create shareVisit allowed', create('subadmin', 'shareVisits/v-s-1', mkVisit('uid-sub')), true);
 
   /* ── admin ─────────────────────────────────────────────────────────── */
   setGroup('fs:admin');
   expect('admin', 'get live post', get('admin', 'posts/p1'), true);
   expect('admin', 'get soft-deleted post', get('admin', 'posts/p2-del'), true);
   expect('admin', 'get post during lockdown', get('admin', 'posts/p1', edit(D, { 'siteControl/state': mkControl({ lockdown: true }) })), true);
-  expect('admin', 'create post with authorUid official-seed (seed)', create('admin', 'posts/p-seed', mkPost('official-seed', { authorName: 'Jeong Jae Yun' })), true);
+  expect('admin', 'create seeded post (isSeed true) with authorUid official-seed DENIED (seed author must be the admin themselves)', create('admin', 'posts/p-seed', mkPost('official-seed', { authorName: 'Jeong Jae Yun', isSeed: true })), false);
+  expect('admin', 'create seeded post (isSeed true) authored by self allowed', create('admin', 'posts/p-seed-self', mkPost('uid-admin', { authorName: 'Admin', isSeed: true, createdAt: NOW2, updatedAt: NOW2 })), true);
+  expect('admin', 'create seeded post isSeed true with authorUid another admin DENIED', create('admin', 'posts/p-seed-self2', mkPost('uid-admin2', { authorName: 'Admin Two', isSeed: true })), false);
+  expect('admin', 'create seeded post isSeed true with empty authorUid DENIED', create('admin', 'posts/p-seed-self3', mkPost('', { authorName: 'Admin', isSeed: true })), false);
+  expect('admin', 're-seed overwrite: legacy seeded post -> isSeed true authorUid == self allowed', update('admin', 'posts/p-seed-admin', edit(D['posts/p-seed-admin'], { isSeed: true, authorUid: 'uid-admin', authorName: 'Admin', title_en: 'Reseeded', updatedAt: NOW2 })), true);
+  expect('admin', 'update own seeded post allowed (seedUpdateAllowed unchanged authorUid)', update('admin', 'posts/p-seed-admin', edit(D['posts/p-seed-admin'], { title_en: 'Admin edit seeded', updatedAt: NOW2 })), true);
+  expect('admin', 'update seeded post changing authorUid to someone else DENIED', update('admin', 'posts/p-seed-admin', edit(D['posts/p-seed-admin'], { authorUid: 'uid-other', updatedAt: NOW2 })), false);
+  expect('admin', 'flip another user post to isSeed true with authorUid == self allowed (admin full power)', update('admin', 'posts/p3-other', edit(D['posts/p3-other'], { isSeed: true, authorUid: 'uid-admin', updatedAt: NOW2 })), true);
+  expect('admin', 'admin pending: sets another user back to pending (approval cleared) allowed', update('admin', 'users/uid-user', edit(D['users/uid-user'], { status: 'pending', approvedBy: '', approvedAt: 0 })), true);
+  expect('admin', 'admin pending: sets another user back to pending keeping old approver allowed (admin full power)', update('admin', 'users/uid-user', edit(D['users/uid-user'], { status: 'pending' })), true);
+  expect('admin', 'admin self status -> pending DENIED (self-approve to approved only)', update('admin', 'users/uid-admin', edit(D['users/uid-admin'], { status: 'pending', approvedBy: '', approvedAt: 0 })), false);
   expect('admin', 'create post during readOnly allowed (admin bypass)', create('admin', 'posts/p-new', mkPost('uid-admin'), edit(D, { 'siteControl/state': mkControl({ readOnly: true }) })), true);
   expect('admin', 'update any post (full)', update('admin', 'posts/p3-other', edit(D['posts/p3-other'], { title_en: 'Admin edit', updatedAt: NOW2 })), true);
   expect('admin', 'hard delete any post', del('admin', 'posts/p1'), true);
@@ -644,6 +776,33 @@ function runFsSimulation(fsEngine) {
   expect('admin', 'admin re-approve own doc with other approver denied',
     update('admin', 'users/uid-admin', edit(D['users/uid-admin'], { status: 'approved', approvedBy: 'uid-sub', approvedAt: NOW2 })), false);
   expect('admin', 'approve via subadmin for admin account denied', update('subadmin', 'users/uid-admin2', edit(D['users/uid-admin2'], { status: 'approved', approvedBy: 'uid-sub', approvedAt: NOW2 })), false);
+
+  // admin taxonomy (admin-managed categories & shells)
+  expect('admin', 'create taxonomy category valid allowed', create('admin', 'taxonomy/main/categories/drivers', taxEntry('uid-admin', { en: 'Drivers & Devices', ko: '드라이버 · 장치', order: 6 }), taxSeed()), true);
+  expect('admin', 'update taxonomy category valid allowed (rename)', update('admin', 'taxonomy/main/categories/bcd', taxEntry('uid-admin', { en: 'BCD & Boot', ko: 'BCD · 부팅', order: 0 }), taxSeed()), true);
+  expect('admin', 'soft-remove taxonomy category (deleted true) allowed', update('admin', 'taxonomy/main/categories/bcd', taxEntry('uid-admin', { en: 'BCD & Boot', ko: 'BCD · 부팅', order: 0, deleted: true }), taxSeed()), true);
+  expect('admin', 'restore soft-removed taxonomy category allowed', update('admin', 'taxonomy/main/categories/compare', taxEntry('uid-admin', { en: 'Comparisons', ko: '비교', order: 4, deleted: false }), taxSeed()), true);
+  expect('admin', 'soft-remove taxonomy shell allowed', update('admin', 'taxonomy/main/shells/bash', taxEntry('uid-admin', { en: 'Bash', ko: 'Bash', order: 4, deleted: true }), taxSeed()), true);
+  expect('admin', 'create taxonomy shell valid allowed', create('admin', 'taxonomy/main/shells/zsh', taxEntry('uid-admin', { en: 'Zsh', ko: 'Zsh', order: 5 }), taxSeed()), true);
+  expect('admin', 'taxonomy invalid id (uppercase) denied', create('admin', 'taxonomy/main/categories/Drivers', taxEntry('uid-admin'), taxSeed()), false);
+  expect('admin', 'taxonomy invalid id (symbols) denied', create('admin', 'taxonomy/main/categories/bad!id', taxEntry('uid-admin'), taxSeed()), false);
+  expect('admin', 'taxonomy id too long denied', create('admin', 'taxonomy/main/categories/' + 'a'.repeat(31), taxEntry('uid-admin'), taxSeed()), false);
+  expect('admin', 'taxonomy entry missing key denied', create('admin', 'taxonomy/main/categories/x1', (() => { const e = taxEntry('uid-admin'); delete e.ko; return e; })(), taxSeed()), false);
+  expect('admin', 'taxonomy entry extra key denied', create('admin', 'taxonomy/main/categories/x2', Object.assign(taxEntry('uid-admin'), { hacked: true }), taxSeed()), false);
+  expect('admin', 'taxonomy entry empty en denied', create('admin', 'taxonomy/main/categories/x3', taxEntry('uid-admin', { en: '' }), taxSeed()), false);
+  expect('admin', 'taxonomy entry en > 60 denied', create('admin', 'taxonomy/main/categories/x4', taxEntry('uid-admin', { en: 'e'.repeat(61) }), taxSeed()), false);
+  expect('admin', 'taxonomy entry ko > 60 denied', create('admin', 'taxonomy/main/categories/x5', taxEntry('uid-admin', { ko: 'k'.repeat(61) }), taxSeed()), false);
+  expect('admin', 'taxonomy entry order non-int denied', create('admin', 'taxonomy/main/categories/x6', taxEntry('uid-admin', { order: 1.5 }), taxSeed()), false);
+  expect('admin', 'taxonomy entry order out of range denied', create('admin', 'taxonomy/main/categories/x7', taxEntry('uid-admin', { order: 101 }), taxSeed()), false);
+  expect('admin', 'taxonomy entry deleted not bool denied', create('admin', 'taxonomy/main/categories/x8', taxEntry('uid-admin', { deleted: 'no' }), taxSeed()), false);
+  expect('admin', 'taxonomy entry updatedBy mismatch denied', create('admin', 'taxonomy/main/categories/x9', taxEntry('uid-other'), taxSeed()), false);
+  expect('admin', 'taxonomy entry updatedAt far future denied', create('admin', 'taxonomy/main/categories/x10', taxEntry('uid-admin', { updatedAt: NOW2 + 600000 }), taxSeed()), false);
+  expect('admin', 'taxonomy write to non-main doc denied', create('admin', 'taxonomy/other/categories/x11', taxEntry('uid-admin'), taxSeed()), false);
+  expect('admin', 'taxonomy read of non-main doc denied', get('admin', 'taxonomy/other/categories/x11', taxSeed()), false);
+  expect('admin', 'taxonomy delete allowed (admin)', del('admin', 'taxonomy/main/categories/drivers', taxSeed()), true);
+  expect('admin', 'read taxonomy category allowed', get('admin', 'taxonomy/main/categories/bcd', taxSeed()), true);
+  // admin seeding as self + pending transitions on other accounts (new)
+  expect('admin', 'admin creates seeded post authored by self allowed', create('admin', 'posts/p-seed-self4', mkPost('uid-admin', { authorName: 'Admin', isSeed: true, createdAt: NOW2, updatedAt: NOW2 })), true);
 
   // roles stay Console-only for admin
   expect('admin', 'roles still Console-only (admin write denied)', create('admin', 'roles/uid-user', { role: 'admin' }), false);
