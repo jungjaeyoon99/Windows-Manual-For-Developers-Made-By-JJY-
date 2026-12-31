@@ -1,0 +1,21 @@
+# Firebase security rules are NOT part of this public frontend repository.
+# They are stored privately (Private-Storage repo: Windows-Manual-For-Developers-Made-By-JJY-/rules/)
+# and pasted into the Firebase Console manually.
+database.rules.json
+firestore.rules
+*.rules
+rules/
+firebase.json
+.firebaserc
+
+# local / OS noise
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+
+# Python cache
+__pycache__/
+*.pyc

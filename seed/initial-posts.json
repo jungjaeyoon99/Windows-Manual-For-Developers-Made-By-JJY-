@@ -1,0 +1,1212 @@
+{
+  "version": 1,
+  "generatedAt": 1798686000000,
+  "posts": [
+    {
+      "id": "bcdedit-safeboot-minimal-network",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "bcd",
+      "shell": "cmd",
+      "tags": [
+        "bcdedit",
+        "safeboot",
+        "safe mode",
+        "boot",
+        "안전 모드",
+        "부팅"
+      ],
+      "title_en": "bcdedit safeboot minimal / network — Force Windows into Safe Mode",
+      "title_ko": "bcdedit safeboot minimal / network — Windows를 안전 모드로 강제 부팅",
+      "summary_en": "Force the next boots into Safe Mode (minimal) or Safe Mode with Networking until you remove the setting.",
+      "summary_ko": "설정을 지울 때까지 매 부팅을 안전 모드(최소) 또는 안전 모드(네트워크 포함)로 강제합니다.",
+      "body_en": "**What it does.** `bcdedit /set` writes an element into the Windows Boot Configuration Data (BCD) store. Setting `safeboot` to `minimal` makes Windows start in **Safe Mode** (no network, minimal drivers); `network` starts **Safe Mode with Networking** (adds network drivers so you can download drivers or tools). Run the command from an **Administrator Command Prompt** (`cmd.exe` → Run as administrator).\n\n**Why the recovery command matters.** The setting is *persistent*: every reboot returns to Safe Mode until you delete the BCD value again. If you reboot before fixing the driver or service, Windows keeps booting into Safe Mode — which is exactly why the `deletevalue` command is listed as the recovery step next to the code.\n\n**Typical use.** Roll back a broken display or storage driver, uninstall a misbehaving service or antivirus, scan for malware offline, or reset a password with a local administrator account.",
+      "body_ko": "**무엇을 하나요?** `bcdedit /set`은 Windows 부팅 구성 데이터(BCD) 저장소에 항목을 기록합니다. `safeboot`을 `minimal`로 설정하면 **안전 모드**(네트워크 없음, 최소 드라이버)로, `network`로 설정하면 **안전 모드(네트워크 포함)**로 부팅됩니다. **관리자 명령 프롬프트**(`cmd.exe` → 관리자 권한으로 실행)에서 실행하세요.\n\n**복구 명령이 중요한 이유.** 이 설정은 *지속적*입니다. BCD 값을 다시 지울 때까지 재부팅할 때마다 안전 모드로 들어갑니다. 드라이버나 서비스를 고치기 전에 재부팅하면 계속 안전 모드로만 부팅되므로, 코드 옆의 `deletevalue` 명령이 복구 단계로 함께 제공됩니다.\n\n**주요 사용 사례.** 고장 난 그래픽/저장소 드라이버 롤백, 비정상 서비스나 백신 제거, 오프라인 악성코드 검사, 로컬 관리자 계정으로 비밀번호 초기화 등.",
+      "codeBlocks": [
+        {
+          "id": "sb-min",
+          "label_en": "Safe Mode (minimal)",
+          "label_ko": "안전 모드 (최소)",
+          "shell": "cmd",
+          "code": "bcdedit /set {current} safeboot minimal",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /deletevalue {current} safeboot"
+        },
+        {
+          "id": "sb-net",
+          "label_en": "Safe Mode with Networking",
+          "label_ko": "안전 모드 (네트워크 포함)",
+          "shell": "cmd",
+          "code": "bcdedit /set {current} safeboot network",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /deletevalue {current} safeboot"
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "BCDEdit Command-Line Options Reference — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/bcdedit-command-line-options-reference",
+          "part_en": "Section \"/set\" → boot entry options, `safeboot`",
+          "part_ko": "`/set` → 부팅 항목 옵션, `safeboot` 부분"
+        },
+        {
+          "title": "bcdedit — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/bcdedit",
+          "part_en": "Usage examples and `{current}` identifier",
+          "part_ko": "사용 예제와 `{current}` 식별자"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Windows keeps booting into Safe Mode after a restart. How do I go back?",
+          "q_ko": "재부팅 후에도 계속 안전 모드로 부팅됩니다. 어떻게 돌아가나요?",
+          "a_en": "Run `bcdedit /deletevalue {current} safeboot` in an Administrator Command Prompt, then reboot normally.",
+          "a_ko": "관리자 명령 프롬프트에서 `bcdedit /deletevalue {current} safeboot`를 실행한 뒤 정상적으로 재부팅하세요."
+        },
+        {
+          "q_en": "What is the difference between `minimal` and `network`?",
+          "q_ko": "`minimal`과 `network`의 차이는 무엇인가요?",
+          "a_en": "`minimal` loads no network drivers; `network` loads network drivers so you can reach the internet in Safe Mode.",
+          "a_ko": "`minimal`은 네트워크 드라이버를 불러오지 않고, `network`는 네트워크 드라이버를 불러와 안전 모드에서도 인터넷을 사용할 수 있습니다."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "bcdedit-safebootalternateshell",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "bcd",
+      "shell": "cmd",
+      "tags": [
+        "bcdedit",
+        "safeboot",
+        "alternate shell",
+        "cmd.exe",
+        "안전 모드",
+        "셸"
+      ],
+      "title_en": "bcdedit safebootalternateshell yes — Boot Safe Mode into the command shell",
+      "title_ko": "bcdedit safebootalternateshell yes — 안전 모드를 명령 셸로 부팅",
+      "summary_en": "Use the Alternate Shell (cmd.exe) instead of Explorer when Safe Mode starts — for broken desktops or scripted repairs.",
+      "summary_ko": "안전 모드로 부팅할 때 Explorer 대신 대체 셸(cmd.exe)을 사용합니다 — 데스크톱이 깨졌거나 스크립트로 복구할 때 유용합니다.",
+      "body_en": "**What it does.** `safebootalternateshell yes` tells the Safe Mode environment to launch the **Alternate Shell** (`cmd.exe`) instead of `explorer.exe`. It is normally combined with `safeboot minimal` or `safeboot network`; on its own it changes nothing until Safe Mode is active.\n\n**When to use it.** Explorer crashes on startup, the Start menu is unusable, or you want a plain command prompt to repair files and services without the desktop loading.\n\n**Recovery.** Delete the value with `bcdedit /deletevalue {current} safebootalternateshell` once the repair is done (and also remove `safeboot` if you no longer need Safe Mode).",
+      "body_ko": "**무엇을 하나요?** `safebootalternateshell yes`는 안전 모드 환경에서 `explorer.exe` 대신 **대체 셸**(`cmd.exe`)을 실행하도록 지정합니다. 보통 `safeboot minimal` 또는 `safeboot network`와 함께 사용하며, 단독으로는 안전 모드가 될 때까지 아무 효과가 없습니다.\n\n**언제 쓰나요?** 시작할 때 Explorer가 죽거나 시작 메뉴를 쓸 수 없을 때, 데스크톱을 띄우지 않고 순수한 명령 프롬프트로 파일과 서비스를 복구하고 싶을 때 사용합니다.\n\n**복구.** 복구가 끝나면 `bcdedit /deletevalue {current} safebootalternateshell`로 값을 지우고, 안전 모드가 더 필요 없으면 `safeboot` 값도 지우세요.",
+      "codeBlocks": [
+        {
+          "id": "sbas-set",
+          "label_en": "Enable Alternate Shell for Safe Mode",
+          "label_ko": "안전 모드에서 대체 셸 사용",
+          "shell": "cmd",
+          "code": "bcdedit /set {current} safebootalternateshell yes",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /deletevalue {current} safebootalternateshell"
+        },
+        {
+          "id": "sbas-combo",
+          "label_en": "Full example: Safe Mode + Alternate Shell",
+          "label_ko": "전체 예: 안전 모드 + 대체 셸",
+          "shell": "cmd",
+          "code": "bcdedit /set {current} safeboot minimal\nbcdedit /set {current} safebootalternateshell yes",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /deletevalue {current} safebootalternateshell\nbcdedit /deletevalue {current} safeboot"
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "BCDEdit Command-Line Options Reference — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/bcdedit-command-line-options-reference",
+          "part_en": "`safebootalternateshell` boot entry option",
+          "part_ko": "`safebootalternateshell` 부팅 항목 옵션"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Do I need both safeboot and safebootalternateshell?",
+          "q_ko": "safeboot와 safebootalternateshell을 둘 다 설정해야 하나요?",
+          "a_en": "Yes. safebootalternateshell only takes effect inside Safe Mode, so set `safeboot minimal` (or `network`) as well.",
+          "a_ko": "네. safebootalternateshell은 안전 모드에서만 적용되므로 `safeboot minimal`(또는 `network`)도 함께 설정해야 합니다."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "bcdedit-bootlog",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "bcd",
+      "shell": "cmd",
+      "tags": [
+        "bcdedit",
+        "bootlog",
+        "ntbtlog.txt",
+        "드라이버",
+        "부팅 로그"
+      ],
+      "title_en": "bcdedit bootlog yes — Write a driver boot log (ntbtlog.txt)",
+      "title_ko": "bcdedit bootlog yes — 드라이버 부팅 로그(ntbtlog.txt) 기록",
+      "summary_en": "Record every driver loaded during boot to %SystemRoot%\\ntbtlog.txt to find the driver that breaks startup.",
+      "summary_ko": "부팅 중 로드되는 모든 드라이버를 %SystemRoot%\\ntbtlog.txt에 기록해 부팅을 망가뜨리는 드라이버를 찾습니다.",
+      "body_en": "**What it does.** `bcdedit /set {current} bootlog yes` turns on boot logging. Windows writes a list of loaded and failed drivers to `%SystemRoot%\\ntbtlog.txt` (usually `C:\\Windows\\ntbtlog.txt`).\n\n**When to use it.** The machine boot-loops or freezes with a driver-related stop code and you need to see the last driver that loaded before the crash.\n\n**Recovery.** `bcdedit /deletevalue {current} bootlog` turns logging off again; leaving it on only costs a little disk I/O, but turn it off when you are done to keep boot times clean.",
+      "body_ko": "**무엇을 하나요?** `bcdedit /set {current} bootlog yes`는 부팅 로그를 켭니다. Windows는 로드된 드라이버와 실패한 드라이버 목록을 `%SystemRoot%\\ntbtlog.txt`(보통 `C:\\Windows\\ntbtlog.txt`)에 기록합니다.\n\n**언제 쓰나요?** 드라이버 관련 중지 코드로 부팅이 반복되거나 멈출 때, 충돌 직전에 마지막으로 로드된 드라이버를 확인할 때 사용합니다.\n\n**복구.** `bcdedit /deletevalue {current} bootlog`로 로깅을 끕니다. 켜 둔 채로도 디스크 I/O만 조금 늘 뿐이지만, 확인이 끝나면 꺼 두는 것이 좋습니다.",
+      "codeBlocks": [
+        {
+          "id": "bootlog-on",
+          "label_en": "Enable boot logging",
+          "label_ko": "부팅 로그 켜기",
+          "shell": "cmd",
+          "code": "bcdedit /set {current} bootlog yes",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /deletevalue {current} bootlog"
+        },
+        {
+          "id": "bootlog-read",
+          "label_en": "Read the boot log after reboot",
+          "label_ko": "재부팅 후 부팅 로그 읽기",
+          "shell": "cmd",
+          "code": "type C:\\Windows\\ntbtlog.txt",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "BCDEdit Command-Line Options Reference — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/bcdedit-command-line-options-reference",
+          "part_en": "`bootlog` boot entry option",
+          "part_ko": "`bootlog` 부팅 항목 옵션"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Where is the boot log saved?",
+          "q_ko": "부팅 로그는 어디에 저장되나요?",
+          "a_en": "At `%SystemRoot%\\ntbtlog.txt` — normally `C:\\Windows\\ntbtlog.txt`.",
+          "a_ko": "`%SystemRoot%\\ntbtlog.txt`에 저장됩니다 — 보통 `C:\\Windows\\ntbtlog.txt`입니다."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "bcdedit-basevideo",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "bcd",
+      "shell": "cmd",
+      "tags": [
+        "bcdedit",
+        "basevideo",
+        "vga",
+        "그래픽 드라이버",
+        "블랙 스크린"
+      ],
+      "title_en": "bcdedit basevideo yes — Boot with the basic VGA driver",
+      "title_ko": "bcdedit basevideo yes — 기본 VGA 드라이버로 부팅",
+      "summary_en": "Forces Windows to use the standard VGA driver at boot — the classic fix for a black screen after a GPU driver update.",
+      "summary_ko": "부팅 시 표준 VGA 드라이버를 강제로 사용합니다 — GPU 드라이버 업데이트 후 블랙 스크린의 고전적인 해결책입니다.",
+      "body_en": "**What it does.** `bcdedit /set {current} basevideo yes` makes Windows boot with the standard VGA display driver (no GPU acceleration). If an NVIDIA/AMD/Intel driver update black-screens the machine, this gets you back to a usable desktop.\n\n**When to use it.** Black screen or flickering after a graphics driver update, or you suspect the GPU driver is stopping Explorer from starting.\n\n**Recovery.** `bcdedit /deletevalue {current} basevideo` removes the option after you roll back or reinstall the GPU driver.",
+      "body_ko": "**무엇을 하나요?** `bcdedit /set {current} basevideo yes`는 Windows가 표준 VGA 디스플레이 드라이버로 부팅하도록 합니다(GPU 가속 없음). NVIDIA/AMD/Intel 드라이버 업데이트로 블랙 스크린이 생기면 이 옵션으로 쓸 수 있는 데스크톱으로 돌아올 수 있습니다.\n\n**언제 쓰나요?** 그래픽 드라이버 업데이트 후 검은 화면·깜빡임이 생기거나, GPU 드라이버가 Explorer 시작을 막는다고 의심될 때 사용합니다.\n\n**복구.** GPU 드라이버를 롤백하거나 다시 설치한 뒤 `bcdedit /deletevalue {current} basevideo`로 옵션을 제거하세요.",
+      "codeBlocks": [
+        {
+          "id": "bv-on",
+          "label_en": "Force basic VGA video",
+          "label_ko": "기본 VGA 비디오 강제",
+          "shell": "cmd",
+          "code": "bcdedit /set {current} basevideo yes",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /deletevalue {current} basevideo"
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "BCDEdit Command-Line Options Reference — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/bcdedit-command-line-options-reference",
+          "part_en": "`basevideo` boot entry option",
+          "part_ko": "`basevideo` 부팅 항목 옵션"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Does basevideo disable the GPU permanently?",
+          "q_ko": "basevideo가 GPU를 영구적으로 비활성화하나요?",
+          "a_en": "No — it only applies to boot until you delete the BCD value with `bcdedit /deletevalue {current} basevideo`.",
+          "a_ko": "아니요 — `bcdedit /deletevalue {current} basevideo`로 값을 지울 때까지 부팅에만 적용됩니다."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "bcdedit-bootstatuspolicy-ignoreallfailures",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "bcd",
+      "shell": "cmd",
+      "tags": [
+        "bcdedit",
+        "bootstatuspolicy",
+        "ignoreallfailures",
+        "복구 모드",
+        "부팅 실패"
+      ],
+      "title_en": "bcdedit bootstatuspolicy ignoreallfailures — Skip the recovery prompt after failed boots",
+      "title_ko": "bcdedit bootstatuspolicy ignoreallfailures — 부팅 실패 후 복구 화면 건너뛰기",
+      "summary_en": "Tells Windows Boot Manager to ignore previous boot failures so it goes straight to Windows instead of the recovery menu.",
+      "summary_ko": "이전 부팅 실패를 무시하도록 Boot Manager에 알려 복구 메뉴 대신 바로 Windows로 진입하게 합니다.",
+      "body_en": "**What it does.** By default the boot manager shows the Recovery / Automatic Repair screen after a failed boot (`DisplayAllFailures`). Setting `bootstatuspolicy ignoreallfailures` makes it ignore those failures and continue booting.\n\n**When to use it.** A machine rebooted mid-update or by power loss and now hangs on \"Automatic Repair\" every time, even though Windows itself is fine.\n\n**Recovery.** `bcdedit /deletevalue {current} bootstatuspolicy` restores the default behavior. Remember that ignoring failures also hides real problems — remove the value after the storm has passed.",
+      "body_ko": "**무엇을 하나요?** 기본적으로 부팅 관리자는 부팅 실패 후 복구/자동 복구 화면을 표시합니다(`DisplayAllFailures`). `bootstatuspolicy ignoreallfailures`를 설정하면 이러한 실패를 무시하고 계속 부팅합니다.\n\n**언제 쓰나요?** 업데이트 중 재부팅되거나 정전이 발생한 뒤 Windows 자체는 멀쩡한데 매번 \"자동 복구\"에서 멈출 때 사용합니다.\n\n**복구.** `bcdedit /deletevalue {current} bootstatuspolicy`로 기본 동작을 되돌립니다. 실패 무시는 실제 문제도 함께 숨기므로 상황이 끝나면 값을 제거하세요.",
+      "codeBlocks": [
+        {
+          "id": "bsp-set",
+          "label_en": "Ignore all boot failures",
+          "label_ko": "모든 부팅 실패 무시",
+          "shell": "cmd",
+          "code": "bcdedit /set {current} bootstatuspolicy ignoreallfailures",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /deletevalue {current} bootstatuspolicy"
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "BCDEdit Command-Line Options Reference — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/bcdedit-command-line-options-reference",
+          "part_en": "`bootstatuspolicy` — `DisplayAllFailures` / `IgnoreAllFailures`",
+          "part_ko": "`bootstatuspolicy` — `DisplayAllFailures` / `IgnoreAllFailures`"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Which value is the Windows default?",
+          "q_ko": "Windows 기본값은 무엇인가요?",
+          "a_en": "`DisplayAllFailures` — the recovery screen appears after a failed boot.",
+          "a_ko": "`DisplayAllFailures` — 부팅 실패 후 복구 화면이 나타납니다."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "bcdedit-enum-readonly",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "bcd",
+      "shell": "cmd",
+      "tags": [
+        "bcdedit",
+        "enum",
+        "read-only",
+        "BCD",
+        "조회",
+        "부팅 항목"
+      ],
+      "title_en": "bcdedit /enum — Inspect the BCD store (read-only)",
+      "title_ko": "bcdedit /enum — BCD 저장소 조회 (읽기 전용)",
+      "summary_en": "Safe read-only commands to list boot entries, identifiers and all BCD values: bcdedit, /enum, /enum {current}, /enum OSLOADER, /enum all /v.",
+      "summary_ko": "부팅 항목·식별자·모든 BCD 값을 안전하게 조회하는 읽기 전용 명령: bcdedit, /enum, /enum {current}, /enum OSLOADER, /enum all /v.",
+      "body_en": "**What it does.** With no arguments `bcdedit` lists the boot manager and loader entries. `/enum` does the same explicitly, `/enum {current}` shows only the active Windows entry, `/enum OSLOADER` lists every OS loader entry, and `/enum all /v` prints every entry with verbose value names.\n\n**Why it matters.** Always inspect before you change or delete anything. The identifiers (`{default}`, `{current}`, `{c3a1...}`) you see here are what `/set`, `/deletevalue` and `/delete` take as arguments.\n\n**Safety.** These commands never modify the store — the recovery option is `none`.",
+      "body_ko": "**무엇을 하나요?** 인수 없이 `bcdedit`를 실행하면 부팅 관리자와 로더 항목이 나열됩니다. `/enum`은 같은 동작을 명시적으로 수행하고, `/enum {current}`는 현재 Windows 항목만, `/enum OSLOADER`는 모든 OS 로더 항목을, `/enum all /v`는 모든 항목과 상세 값 이름을 보여줍니다.\n\n**왜 중요한가요?** 무언가를 바꾸거나 지우기 전에 항상 먼저 확인하세요. 여기서 보이는 식별자(`{default}`, `{current}`, `{c3a1...}`)가 `/set`, `/deletevalue`, `/delete`의 인수가 됩니다.\n\n**안전성.** 이 명령들은 저장소를 수정하지 않습니다 — 복구 옵션은 `none`입니다.",
+      "codeBlocks": [
+        {
+          "id": "enum-plain",
+          "label_en": "Short list",
+          "label_ko": "간단 목록",
+          "shell": "cmd",
+          "code": "bcdedit",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "enum-current",
+          "label_en": "Active Windows entry only",
+          "label_ko": "현재 Windows 항목만",
+          "shell": "cmd",
+          "code": "bcdedit /enum {current}",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "enum-osloader",
+          "label_en": "All OS loader entries",
+          "label_ko": "모든 OS 로더 항목",
+          "shell": "cmd",
+          "code": "bcdedit /enum OSLOADER",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "enum-all-v",
+          "label_en": "Everything, verbose",
+          "label_ko": "전체, 상세 출력",
+          "shell": "cmd",
+          "code": "bcdedit /enum all /v",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "BCDEdit Command-Line Options Reference — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/bcdedit-command-line-options-reference",
+          "part_en": "`/enum` and `/v` switches",
+          "part_ko": "`/enum`, `/v` 스위치"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "What does `{current}` mean?",
+          "q_ko": "`{current}`는 무슨 뜻인가요?",
+          "a_en": "It is a shortcut for the boot entry of the Windows installation that is currently running.",
+          "a_ko": "현재 실행 중인 Windows 설치의 부팅 항목을 가리키는 단축 표기입니다."
+        },
+        {
+          "q_en": "Is `bcdedit` safe for a beginner?",
+          "q_ko": "초보자도 `bcdedit`를 안전하게 쓸 수 있나요?",
+          "a_en": "The read-only `/enum` forms are safe. Never run `/delete` or `/set` without a backup (`bcdedit /export`).",
+          "a_ko": "읽기 전용 `/enum` 형식은 안전합니다. 백업(`bcdedit /export`) 없이 `/delete`나 `/set`을 실행하지 마세요."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "bcdedit-export-import-backup",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "bcd",
+      "shell": "cmd",
+      "tags": [
+        "bcdedit",
+        "export",
+        "import",
+        "backup",
+        "BCD 백업"
+      ],
+      "title_en": "bcdedit /export & /import — Back up and restore the BCD store",
+      "title_ko": "bcdedit /export & /import — BCD 저장소 백업과 복원",
+      "summary_en": "Save a full BCD backup to a file before you touch boot settings, and restore it if things go wrong.",
+      "summary_ko": "부팅 설정을 건드리기 전에 BCD 전체를 파일로 백업하고, 문제가 생기면 복원합니다.",
+      "body_en": "**What it does.** `bcdedit /export C:\\bcd-backup.bak` writes the entire BCD store to a file; `bcdedit /import C:\\bcd-backup.bak` restores it.\n\n**Golden rule.** Export **before** any `/set`, `/deletevalue` or `/delete`. Keep the backup file on the system drive and on a USB stick if you can. Importing a backup made on another machine can break boot — only restore a file created on this same PC.\n\n**Recovery notes.** Exporting is reversible by importing an older backup file (`bcdedit /import C:\\bcd-backup.bak`). Before an import, export the current store first so you can go back.",
+      "body_ko": "**무엇을 하나요?** `bcdedit /export C:\\bcd-backup.bak`는 BCD 저장소 전체를 파일로 저장하고, `bcdedit /import C:\\bcd-backup.bak`는 이를 복원합니다.\n\n**철칙.** 어떤 `/set`, `/deletevalue`, `/delete`보다 **먼저** export하세요. 백업 파일은 시스템 드라이브와, 가능하면 USB에도 보관하세요. 다른 PC에서 만든 백업을 import하면 부팅이 깨질 수 있으니 반드시 이 PC에서 만든 파일만 복원하세요.\n\n**복구 참고.** export는 이전 백업 파일을 다시 import해서 되돌릴 수 있습니다(`bcdedit /import C:\\bcd-backup.bak`). import 전에는 현재 저장소를 먼저 export해 두세요.",
+      "codeBlocks": [
+        {
+          "id": "exp",
+          "label_en": "Export the current BCD store",
+          "label_ko": "현재 BCD 저장소 내보내기",
+          "shell": "cmd",
+          "code": "bcdedit /export C:\\bcd-backup.bak",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /import C:\\bcd-backup.bak"
+        },
+        {
+          "id": "imp",
+          "label_en": "Import (restore) a BCD backup",
+          "label_ko": "BCD 백업 가져오기(복원)",
+          "shell": "cmd",
+          "code": "bcdedit /import C:\\bcd-backup.bak",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /export C:\\bcd-backup-before-import.bak"
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "bcdedit — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/bcdedit",
+          "part_en": "`/export` and `/import` examples",
+          "part_ko": "`/export`, `/import` 예제"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Can I restore a backup from a different PC?",
+          "q_ko": "다른 PC의 백업을 복원해도 되나요?",
+          "a_en": "No. BCD entries contain machine-specific identifiers and device paths — only import backups from the same machine.",
+          "a_ko": "안 됩니다. BCD 항목에는 PC별 식별자와 장치 경로가 들어 있으므로 같은 PC에서 만든 백업만 가져오세요."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "bcdedit-delete-id",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "bcd",
+      "shell": "cmd",
+      "tags": [
+        "bcdedit",
+        "delete",
+        "irreversible",
+        "부팅 불가",
+        "BCD 삭제"
+      ],
+      "title_en": "bcdedit /delete {id} — Delete a boot entry (dangerous!)",
+      "title_ko": "bcdedit /delete {id} — 부팅 항목 삭제 (위험!)",
+      "summary_en": "Permanently removes a BCD entry. Deleting the wrong identifier (like {current}) can make Windows unbootable — back up first.",
+      "summary_ko": "BCD 항목을 영구히 삭제합니다. `{current}` 같은 잘못된 식별자를 지우면 Windows가 부팅되지 않을 수 있으니 먼저 백업하세요.",
+      "body_en": "**What it does.** `bcdedit /delete {id}` removes the boot entry with that identifier from the BCD store. There is **no undo** inside the command — once the entry is gone, Windows Boot Manager will not offer it anymore.\n\n**Before you run it.** Always run `bcdedit /enum all` to find the exact identifier, and run `bcdedit /export C:\\bcd-backup.bak` first. Never delete `{current}` or the `{bootmgr}` entry on a machine you still need to boot.\n\n**If it went wrong.** Restore the backup with `bcdedit /import C:\\bcd-backup.bak` — that only works if you actually made the backup. Without one, you will need Windows installation media and `bcdboot` / `bootrec` to rebuild the boot files.",
+      "body_ko": "**무엇을 하나요?** `bcdedit /delete {id}`는 해당 식별자의 부팅 항목을 BCD 저장소에서 제거합니다. 명령 자체에는 **실행 취소가 없습니다**. 항목이 사라지면 Windows Boot Manager는 더 이상 그 항목을 보여주지 않습니다.\n\n**실행 전에.** 항상 `bcdedit /enum all`로 정확한 식별자를 확인하고, 먼저 `bcdedit /export C:\\bcd-backup.bak`로 백업하세요. 아직 부팅해야 하는 PC에서는 `{current}`나 `{bootmgr}` 항목을 절대 지우지 마세요.\n\n**잘못 지웠다면.** `bcdedit /import C:\\bcd-backup.bak`로 백업을 복원하세요. 단, 백업을 실제로 만들어 두었을 때만 가능합니다. 백업이 없으면 Windows 설치 미디어와 `bcdboot` / `bootrec`으로 부팅 파일을 다시 만들어야 합니다.",
+      "codeBlocks": [
+        {
+          "id": "del-entry",
+          "label_en": "Delete a boot entry by identifier (irreversible without a backup)",
+          "label_ko": "식별자로 부팅 항목 삭제 (백업 없으면 복구 불가)",
+          "shell": "cmd",
+          "code": "bcdedit /delete {id}",
+          "recoveryOption": "irreversible",
+          "recoveryCode": ""
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "BCDEdit Command-Line Options Reference — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/bcdedit-command-line-options-reference",
+          "part_en": "`/delete` and `/cleanup` switches",
+          "part_ko": "`/delete`, `/cleanup` 스위치"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "I deleted the wrong entry — can I recover?",
+          "q_ko": "잘못된 항목을 지웠는데 복구할 수 있나요?",
+          "a_en": "Only from a BCD backup made with `bcdedit /export` (`bcdedit /import <file>`). Otherwise use Windows installation media → Repair → Command Prompt → `bcdboot`.",
+          "a_ko": "`bcdedit /export`로 만든 BCD 백업이 있을 때만 가능합니다(`bcdedit /import <파일>`). 없다면 Windows 설치 미디어 → 복구 → 명령 프롬프트 → `bcdboot`를 사용하세요."
+        },
+        {
+          "q_en": "Should I add `/cleanup` after deleting?",
+          "q_ko": "삭제 후 `/cleanup`을 추가해야 하나요?",
+          "a_en": "`/cleanup` also clears the boot manager display order of deleted entries — use it only after verifying the remaining entries.",
+          "a_ko": "`/cleanup`은 삭제된 항목의 표시 순서까지 정리합니다. 남은 항목을 확인한 뒤에만 사용하세요."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "reg-query-bcd-hive",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "bcd",
+      "shell": "cmd",
+      "tags": [
+        "reg query",
+        "registry",
+        "BCD00000000",
+        "레지스트리",
+        "hive"
+      ],
+      "title_en": "reg query HKLM\\BCD00000000\\Objects — Read the raw BCD registry hive",
+      "title_ko": "reg query HKLM\\BCD00000000\\Objects — 원본 BCD 레지스트리 하이브 읽기",
+      "summary_en": "Read-only look at the BCD store as it is mounted in the registry hive HKLM\\BCD00000000 — useful for low-level inspection.",
+      "summary_ko": "HKLM\\BCD00000000 하이브에 마운트된 BCD 저장소를 읽기 전용으로 확인합니다 — 저수준 점검에 유용합니다.",
+      "body_en": "**What it does.** Windows mounts the BCD store at `HKLM\\BCD00000000`. `reg query HKLM\\BCD00000000\\Objects` lists the GUID objects inside it; add `/s` to recurse and see every element value.\n\n**When to use it.** Cross-checking what `bcdedit` reports, or scripting a read-only inventory of boot entries.\n\n**Safety.** `reg query` only reads. Do not use `reg add` / `reg delete` on this hive — the mount is owned by the BCD service and changes should go through `bcdedit`.",
+      "body_ko": "**무엇을 하나요?** Windows는 BCD 저장소를 `HKLM\\BCD00000000`에 마운트합니다. `reg query HKLM\\BCD00000000\\Objects`는 그 안의 GUID 개체를 나열하고, `/s`를 붙이면 모든 요소 값을 재귀적으로 보여줍니다.\n\n**언제 쓰나요?** `bcdedit`가 보고하는 내용을 교차 확인하거나, 부팅 항목의 읽기 전용 목록을 스크립트로 뽑을 때 사용합니다.\n\n**안전성.** `reg query`는 읽기만 합니다. 이 하이브에 `reg add` / `reg delete`를 쓰지 마세요 — 마운트는 BCD 서비스가 관리하며 변경은 `bcdedit`을 통해야 합니다.",
+      "codeBlocks": [
+        {
+          "id": "regq",
+          "label_en": "List BCD objects",
+          "label_ko": "BCD 개체 나열",
+          "shell": "cmd",
+          "code": "reg query HKLM\\BCD00000000\\Objects",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "regq-s",
+          "label_en": "Recurse all BCD objects",
+          "label_ko": "BCD 개체 전체 재귀 조회",
+          "shell": "cmd",
+          "code": "reg query HKLM\\BCD00000000\\Objects /s",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "reg query — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-query",
+          "part_en": "`/s` recursive switch",
+          "part_ko": "`/s` 재귀 스위치"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Is it safe to edit values in HKLM\\BCD00000000?",
+          "q_ko": "HKLM\\BCD00000000의 값을 편집해도 안전한가요?",
+          "a_en": "No. The hive is managed by the BCD service — use bcdedit (and export a backup first).",
+          "a_ko": "아니요. 이 하이브는 BCD 서비스가 관리합니다 — 반드시 `bcdedit`을 사용하고 먼저 백업(export)하세요."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "sfc-scannow",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "recovery",
+      "shell": "cmd",
+      "tags": [
+        "sfc",
+        "scannow",
+        "System File Checker",
+        "시스템 파일 검사기",
+        "복구"
+      ],
+      "title_en": "sfc /scannow — System File Checker",
+      "title_ko": "sfc /scannow — 시스템 파일 검사기",
+      "summary_en": "Scans protected Windows system files and replaces corrupted copies with the cached good versions.",
+      "summary_ko": "보호된 Windows 시스템 파일을 검사하고 손상된 파일을 캐시된 정상 복사본으로 교체합니다.",
+      "body_en": "**What it does.** `sfc /scannow` (System File Checker) scans all protected system files and repairs corrupted ones from the component store. Run it in an **Administrator Command Prompt**; it usually takes 3–10 minutes.\n\n**Useful variants.** `sfc /verifyonly` only checks (no repair). `sfc /scanfile=C:\\Windows\\System32\\winload.efi` checks a single file.\n\n**If SFC cannot fix files.** Run `DISM /Online /Cleanup-Image /RestoreHealth` first (it repairs the component store SFC repairs from), then run `sfc /scannow` again. In WinRE, add `/offbootdir=C:\\ /offwindir=C:\\Windows` to scan an offline installation.",
+      "body_ko": "**무엇을 하나요?** `sfc /scannow`(시스템 파일 검사기)는 보호된 시스템 파일을 검사하고 손상된 파일을 구성 요소 저장소의 정상 사본으로 복구합니다. **관리자 명령 프롬프트**에서 실행하며 보통 3~10분 걸립니다.\n\n**유용한 옵션.** `sfc /verifyonly`는 복구 없이 검사만 합니다. `sfc /scanfile=C:\\Windows\\System32\\winload.efi`는 특정 파일 하나만 검사합니다.\n\n**SFC가 고치지 못하면.** 먼저 `DISM /Online /Cleanup-Image /RestoreHealth`로 SFC가 복구에 사용하는 구성 요소 저장소를 고친 뒤 `sfc /scannow`를 다시 실행하세요. WinRE에서는 `/offbootdir=C:\\ /offwindir=C:\\Windows`를 붙여 오프라인 설치를 검사할 수 있습니다.",
+      "codeBlocks": [
+        {
+          "id": "sfc-scan",
+          "label_en": "Scan and repair system files",
+          "label_ko": "시스템 파일 검사 및 복구",
+          "shell": "cmd",
+          "code": "sfc /scannow",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "sfc-verify",
+          "label_en": "Verify only (no changes)",
+          "label_ko": "검사만 (변경 없음)",
+          "shell": "cmd",
+          "code": "sfc /verifyonly",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "sfc-offline",
+          "label_en": "Offline scan from Windows Recovery",
+          "label_ko": "Windows 복구 환경에서 오프라인 검사",
+          "shell": "cmd",
+          "code": "sfc /scannow /offbootdir=C:\\ /offwindir=C:\\Windows",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "sfc — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/sfc",
+          "part_en": "Syntax and remarks",
+          "part_ko": "구문 및 설명"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "SFC says it found corrupt files but could not fix them. What now?",
+          "q_ko": "SFC가 손상된 파일을 찾았지만 고치지 못했다고 합니다. 어떻게 하나요?",
+          "a_en": "Run `DISM /Online /Cleanup-Image /RestoreHealth`, then run `sfc /scannow` again.",
+          "a_ko": "`DISM /Online /Cleanup-Image /RestoreHealth`를 실행한 뒤 `sfc /scannow`를 다시 실행하세요."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "dism-restorehealth-checkhealth",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "recovery",
+      "shell": "cmd",
+      "tags": [
+        "dism",
+        "restorehealth",
+        "checkhealth",
+        "구성 요소 저장소",
+        "복구"
+      ],
+      "title_en": "DISM /Online /Cleanup-Image /RestoreHealth & /CheckHealth",
+      "title_ko": "DISM /Online /Cleanup-Image /RestoreHealth & /CheckHealth",
+      "summary_en": "Checks and repairs the Windows component store (WinSxS) so SFC and feature installs can work.",
+      "summary_ko": "Windows 구성 요소 저장소(WinSxS)를 검사·복구해 SFC와 기능 설치가 정상 동작하게 합니다.",
+      "body_en": "**What it does.** `DISM /Online /Cleanup-Image` works on the component store. `/CheckHealth` does a quick status check, `/ScanHealth` performs a full scan, and `/RestoreHealth` scans and repairs the store from Windows Update.\n\n**When to use it.** SFC reports unrepaired files, Windows Update or optional features fail, or you get corruption errors (0x800f081f, 0x800f0906).\n\n**Offline / source option.** If Windows Update is unavailable, mount an ISO and add `/Source:D:\\sources\\install.wim /Index:1` (or use `install.esd`).",
+      "body_ko": "**무엇을 하나요?** `DISM /Online /Cleanup-Image`는 구성 요소 저장소를 다룹니다. `/CheckHealth`는 빠른 상태 확인, `/ScanHealth`는 전체 검사, `/RestoreHealth`는 Windows Update에서 받아 저장소를 검사·복구합니다.\n\n**언제 쓰나요?** SFC가 파일을 복구하지 못할 때, Windows Update나 선택적 기능 설치가 실패할 때, 손상 오류(0x800f081f, 0x800f0906)가 날 때 사용합니다.\n\n**오프라인/원본 옵션.** Windows Update를 쓸 수 없으면 ISO를 마운트하고 `/Source:D:\\sources\\install.wim /Index:1`을 추가하세요(`install.esd`도 가능).",
+      "codeBlocks": [
+        {
+          "id": "dism-check",
+          "label_en": "Quick health check",
+          "label_ko": "빠른 상태 확인",
+          "shell": "cmd",
+          "code": "DISM /Online /Cleanup-Image /CheckHealth",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "dism-scan",
+          "label_en": "Full scan (no repair)",
+          "label_ko": "전체 검사 (복구 없음)",
+          "shell": "cmd",
+          "code": "DISM /Online /Cleanup-Image /ScanHealth",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "dism-restore",
+          "label_en": "Scan and repair the component store",
+          "label_ko": "구성 요소 저장소 검사 및 복구",
+          "shell": "cmd",
+          "code": "DISM /Online /Cleanup-Image /RestoreHealth",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "dism-source",
+          "label_en": "RestoreHealth from mounted media",
+          "label_ko": "마운트한 미디어로 RestoreHealth 실행",
+          "shell": "cmd",
+          "code": "DISM /Online /Cleanup-Image /RestoreHealth /Source:D:\\sources\\install.wim /Index:1",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "DISM — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/dism",
+          "part_en": "`/Cleanup-Image`, `/RestoreHealth`, `/CheckHealth`",
+          "part_ko": "`/Cleanup-Image`, `/RestoreHealth`, `/CheckHealth`"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Which order should I run DISM and SFC?",
+          "q_ko": "DISM과 SFC는 어떤 순서로 실행해야 하나요?",
+          "a_en": "Run `DISM /Online /Cleanup-Image /RestoreHealth` first, then `sfc /scannow`.",
+          "a_ko": "`DISM /Online /Cleanup-Image /RestoreHealth`를 먼저, 그다음 `sfc /scannow`를 실행하세요."
+        },
+        {
+          "q_en": "Does the progress bar stay at 20% for a long time?",
+          "q_ko": "진행률이 20%에서 오래 멈춰 있나요?",
+          "a_en": "That is normal — DISM waits for Windows Update while it shows ~20%. Leave it running.",
+          "a_ko": "정상입니다 — Windows Update를 기다리는 동안 약 20%에 머뭅니다. 그대로 두세요."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "fix-0xc0000098-winload-efi",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "recovery",
+      "shell": "both",
+      "tags": [
+        "0xc0000098",
+        "winload.efi",
+        "bootrec",
+        "bcdboot",
+        "diskpart",
+        "UEFI",
+        "부팅 오류"
+      ],
+      "title_en": "Fix 0xc0000098 (\\windows\\system32\\winload.efi) — Rebuild the UEFI boot files",
+      "title_ko": "0xc0000098 (\\windows\\system32\\winload.efi) 해결 — UEFI 부팅 파일 다시 만들기",
+      "summary_en": "When Windows fails with 0xc0000098 and winload.efi is missing or corrupt, boot from Windows media, mount the volumes with diskpart, then rebuild the BCD with bcdboot / bootrec.",
+      "summary_ko": "0xc0000098와 winload.efi 누락·손상 오류가 날 때, Windows 설치 미디어로 부팅해 diskpart로 볼륨을 확인한 뒤 bcdboot / bootrec으로 BCD를 다시 만듭니다.",
+      "body_en": "**The error.** `0xc0000098` means the BCD does not contain a valid OS entry, or `\\windows\\system32\\winload.efi` is missing/corrupt. You usually see \"The Windows Boot Configuration Data file does not contain a valid OS entry\" or \"winload.efi is missing or contains errors\".\n\n**Step by step.**\n1. Insert a **Windows 11/10 installation USB** (use the official Media Creation Tool link below) and boot from it.\n2. Choose **Repair your computer → Troubleshoot → Advanced options → Command Prompt**.\n3. Run `diskpart` → `list vol` to find the **Windows partition** (your `C:`) and the **EFI System Partition** (FAT32, 100–300 MB, often `S:` or `T:` in WinRE).\n4. Rebuild the boot files with `bcdboot C:\\Windows /s S: /f UEFI` (use your actual drive letters).\n5. On legacy/BIOS systems or if UEFI repair fails, run `bootrec /fixmbr`, `bootrec /fixboot`, `bootrec /rebuildbcd`.\n6. Check the disk for errors with `chkdsk C: /f /r` and reboot.\n\n**Tip.** Drive letters in WinRE are not always the same as in Windows — confirm with `list vol` and `dir C:\\Windows` before running bcdboot.",
+      "body_ko": "**오류 의미.** `0xc0000098`은 BCD에 유효한 OS 항목이 없거나 `\\windows\\system32\\winload.efi`가 없거나 손상되었음을 뜻합니다. 보통 \"Windows 부팅 구성 데이터 파일에 유효한 OS 항목이 없습니다\" 또는 \"winload.efi가 없거나 오류가 있습니다\" 메시지가 나타납니다.\n\n**단계별 해결.**\n1. **Windows 11/10 설치 USB**(아래 공식 Media Creation Tool 링크 사용)를 넣고 USB로 부팅합니다.\n2. **컴퓨터 복구 → 문제 해결 → 고급 옵션 → 명령 프롬프트**를 선택합니다.\n3. `diskpart` → `list vol`로 **Windows 파티션**(`C:`)과 **EFI 시스템 파티션**(FAT32, 100~300MB, WinRE에서는 보통 `S:` 또는 `T:`)을 찾습니다.\n4. `bcdboot C:\\Windows /s S: /f UEFI`로 부팅 파일을 다시 만듭니다(드라이브 문자는 실제 값으로).\n5. 레거시/BIOS 시스템이거나 UEFI 복구가 실패하면 `bootrec /fixmbr`, `bootrec /fixboot`, `bootrec /rebuildbcd`를 실행합니다.\n6. `chkdsk C: /f /r`로 디스크 오류를 검사한 뒤 재부팅합니다.\n\n**팁.** WinRE의 드라이브 문자는 Windows와 다를 수 있으니 bcdboot 전에 `list vol`과 `dir C:\\Windows`로 확인하세요.",
+      "codeBlocks": [
+        {
+          "id": "diskpart-vol",
+          "label_en": "List volumes to find Windows (C:) and the EFI partition",
+          "label_ko": "Windows(C:)와 EFI 파티션을 찾기 위해 볼륨 나열",
+          "shell": "cmd",
+          "code": "diskpart\nlist vol\nexit",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "bcdboot-uefi",
+          "label_en": "Rebuild the UEFI boot files (S: = EFI System Partition)",
+          "label_ko": "UEFI 부팅 파일 다시 만들기 (S: = EFI 시스템 파티션)",
+          "shell": "cmd",
+          "code": "bcdboot C:\\Windows /s S: /f UEFI",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bootrec /rebuildbcd"
+        },
+        {
+          "id": "bootrec",
+          "label_en": "Legacy boot record repair",
+          "label_ko": "레거시 부팅 레코드 복구",
+          "shell": "cmd",
+          "code": "bootrec /fixmbr\nbootrec /fixboot\nbootrec /rebuildbcd",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdboot C:\\Windows /s S: /f UEFI"
+        },
+        {
+          "id": "chkdsk",
+          "label_en": "Check the Windows volume for errors",
+          "label_ko": "Windows 볼륨 오류 검사",
+          "shell": "cmd",
+          "code": "chkdsk C: /f /r",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        }
+      ],
+      "toolLinks": [
+        {
+          "name": "Windows 11 Download (Media Creation Tool / ISO)",
+          "url": "https://www.microsoft.com/software-download/windows11",
+          "desc_en": "Official Microsoft page to download Windows 11 and create installation USB media.",
+          "desc_ko": "Windows 11을 내려받고 설치 USB를 만드는 Microsoft 공식 페이지입니다."
+        },
+        {
+          "name": "Windows 10 Download (Media Creation Tool)",
+          "url": "https://www.microsoft.com/software-download/windows10",
+          "desc_en": "Official Microsoft page for the Windows 10 Media Creation Tool.",
+          "desc_ko": "Windows 10 Media Creation Tool 공식 Microsoft 페이지입니다."
+        }
+      ],
+      "confer": [
+        {
+          "title": "bcdboot — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/bcdboot",
+          "part_en": "`/s` and `/f UEFI` switches",
+          "part_ko": "`/s`, `/f UEFI` 스위치"
+        },
+        {
+          "title": "bootrec — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/bootrec",
+          "part_en": "`/fixmbr`, `/fixboot`, `/rebuildbcd`",
+          "part_ko": "`/fixmbr`, `/fixboot`, `/rebuildbcd`"
+        },
+        {
+          "title": "BCDEdit Command-Line Options Reference — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/bcdedit-command-line-options-reference",
+          "part_en": "Boot entry structure and `{bootmgr}`",
+          "part_ko": "부팅 항목 구조와 `{bootmgr}`"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "bcdboot says \"Failure when attempting to copy boot files\". Why?",
+          "q_ko": "bcdboot가 \"Failure when attempting to copy boot files\" 오류를 냅니다. 왜인가요?",
+          "a_en": "Usually the `/s` drive is not the EFI System Partition or is not FAT32. Run diskpart → list vol and pick the FAT32 EFI volume (100–300 MB), then try again.",
+          "a_ko": "보통 `/s` 드라이브가 EFI 시스템 파티션이 아니거나 FAT32가 아니기 때문입니다. diskpart → list vol로 FAT32 EFI 볼륨(100~300MB)을 확인한 뒤 다시 실행하세요."
+        },
+        {
+          "q_en": "I have no installation USB. Can I use Settings → Reset this PC?",
+          "q_ko": "설치 USB가 없습니다. 설정 → 이 PC 초기화를 써도 되나요?",
+          "a_en": "Only if Windows still boots. With 0xc0000098 it usually does not, so you need installation media (another PC can create the USB).",
+          "a_ko": "Windows가 아직 부팅될 때만 가능합니다. 0xc0000098이면 보통 부팅되지 않으므로 설치 미디어가 필요합니다(다른 PC에서 USB를 만들 수 있습니다)."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "safe-mode-msconfig-vs-shift-restart-vs-bcdedit",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "compare",
+      "shell": "both",
+      "tags": [
+        "msconfig",
+        "shift restart",
+        "bcdedit",
+        "safe mode",
+        "비교",
+        "안전 모드"
+      ],
+      "title_en": "msconfig vs Shift + Restart vs bcdedit — Which Safe Mode should I use?",
+      "title_ko": "msconfig vs Shift + Restart vs bcdedit — 어떤 안전 모드를 써야 할까?",
+      "summary_en": "Compare the three ways to reach Safe Mode: msconfig (easy, persistent), Shift + Restart (one-time, no persistence), bcdedit (scriptable, explicit recovery code).",
+      "summary_ko": "안전 모드에 들어가는 세 가지 방법 비교: msconfig(쉬움, 지속적), Shift + Restart(1회성, 지속 없음), bcdedit(스크립트 가능, 복구 코드 명시).",
+      "body_en": "**1. Shift + Restart (one-time).** Hold **Shift** while clicking **Restart** in the Start menu or sign-in screen → Troubleshoot → Advanced options → Startup Settings → Restart → press **4** (Safe Mode) or **5** (Safe Mode with Networking). Nothing is written to the boot store; the next boot is normal again. Also reachable with `shutdown /r /o /t 0`.\n\n**2. msconfig (easy, but persistent).** `msconfig` → **Boot** tab → check *Safe boot* → Minimal / Network. It writes the same `safeboot` BCD element, so Windows **keeps booting into Safe Mode** until you open msconfig and uncheck it. Handy for beginners, but easy to forget.\n\n**3. bcdedit (explicit and scriptable).** `bcdedit /set {current} safeboot minimal`. Same persistence as msconfig, but you see the exact value and have an exact recovery command: `bcdedit /deletevalue {current} safeboot`.\n\n**Rule of thumb.** One quick repair → Shift + Restart. Multiple reboots into Safe Mode over several days → bcdedit (and remember the deletevalue recovery). GUI lovers → msconfig, but uncheck it afterwards.",
+      "body_ko": "**1. Shift + Restart (1회성).** 시작 메뉴나 로그인 화면에서 **Shift**를 누른 채 **다시 시작**을 클릭 → 문제 해결 → 고급 옵션 → 시작 설정 → 다시 시작 → **4**(안전 모드) 또는 **5**(안전 모드, 네트워크 포함)를 누릅니다. 부팅 저장소에 아무것도 기록되지 않아 다음 부팅은 정상입니다. `shutdown /r /o /t 0`으로도 같은 화면에 갈 수 있습니다.\n\n**2. msconfig (쉽지만 지속적).** `msconfig` → **부팅** 탭 → *안전 부팅* 체크 → 최소/네트워크 선택. 같은 `safeboot` BCD 값을 쓰므로, msconfig에서 다시 해제할 때까지 **계속 안전 모드로 부팅**됩니다. 초보자에게 편하지만 잊기 쉽습니다.\n\n**3. bcdedit (명시적, 스크립트 가능).** `bcdedit /set {current} safeboot minimal`. 지속성은 msconfig와 같지만 정확한 값이 보이고, 정확한 복구 명령(`bcdedit /deletevalue {current} safeboot`)이 있습니다.\n\n**정리.** 한 번만 빠르게 고칠 때 → Shift + Restart. 며칠에 걸쳐 여러 번 재부팅해야 할 때 → bcdedit(복구용 deletevalue 기억). GUI가 편하면 → msconfig, 단 끝나면 체크 해제.",
+      "codeBlocks": [
+        {
+          "id": "cmp-msconfig",
+          "label_en": "msconfig GUI (writes the same safeboot value)",
+          "label_ko": "msconfig GUI (같은 safeboot 값 기록)",
+          "shell": "cmd",
+          "code": "msconfig",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /deletevalue {current} safeboot"
+        },
+        {
+          "id": "cmp-adv-start",
+          "label_en": "Open Advanced startup (Shift + Restart equivalent)",
+          "label_ko": "고급 시작 열기 (Shift + Restart와 동일)",
+          "shell": "cmd",
+          "code": "shutdown /r /o /t 0",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "cmp-bcdedit",
+          "label_en": "bcdedit Safe Mode (persistent until removed)",
+          "label_ko": "bcdedit 안전 모드 (지울 때까지 지속)",
+          "shell": "cmd",
+          "code": "bcdedit /set {current} safeboot minimal",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "bcdedit /deletevalue {current} safeboot"
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "Windows startup settings (Safe Mode) — Microsoft Support",
+          "url": "https://support.microsoft.com/windows/start-your-pc-in-safe-mode-in-windows-92c27cff-db89-8644-1ce4-b3e5e77776c3",
+          "part_en": "Startup Settings vs msconfig",
+          "part_ko": "시작 설정과 msconfig 비교"
+        },
+        {
+          "title": "BCDEdit Command-Line Options Reference — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/bcdedit-command-line-options-reference",
+          "part_en": "`safeboot` option",
+          "part_ko": "`safeboot` 옵션"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "I used msconfig and now it always boots into Safe Mode. How do I undo it?",
+          "q_ko": "msconfig를 썼더니 이제 항상 안전 모드로 부팅됩니다. 어떻게 되돌리나요?",
+          "a_en": "Run `msconfig` → Boot tab → uncheck *Safe boot*, or run `bcdedit /deletevalue {current} safeboot` in an Administrator Command Prompt.",
+          "a_ko": "`msconfig` → 부팅 탭에서 *안전 부팅* 체크를 해제하거나, 관리자 명령 프롬프트에서 `bcdedit /deletevalue {current} safeboot`를 실행하세요."
+        },
+        {
+          "q_en": "Which method does not touch the boot configuration?",
+          "q_ko": "부팅 구성을 건드리지 않는 방법은 무엇인가요?",
+          "a_en": "Shift + Restart (Startup Settings) — it applies only to the next boot.",
+          "a_ko": "Shift + Restart(시작 설정)입니다 — 다음 부팅에만 적용됩니다."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "shutdown-s-f-t-0",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "system",
+      "shell": "cmd",
+      "tags": [
+        "shutdown",
+        "irreversible",
+        "복구 불가",
+        "전원",
+        "강제 종료"
+      ],
+      "title_en": "shutdown -s -f -t 0 — Force an immediate shutdown (no undo)",
+      "title_ko": "shutdown -s -f -t 0 — 즉시 강제 종료 (복구 불가)",
+      "summary_en": "Shuts down immediately, force-closing every app without saving. There is no cancel — unsaved work is lost.",
+      "summary_ko": "저장하지 않은 모든 앱을 강제로 닫고 즉시 종료합니다. 취소할 수 없으며 저장하지 않은 작업은 사라집니다.",
+      "body_en": "**What it does.** `shutdown -s -f -t 0`:\n- `-s` shutdown (use `-r` to restart),\n- `-f` force-close running applications **without saving**,\n- `-t 0` zero-second delay.\n\nBecause the delay is zero, `shutdown /a` (abort) has nothing left to cancel — the shutdown is **irreversible**. Unsaved documents are gone.\n\n**Safer alternative.** Give yourself time: `shutdown /s /t 60` waits 60 seconds and shows a warning, and you can cancel it with `shutdown /a`.\n\n**When it is useful.** A script that must power off a lab PC, or a machine whose Explorer has frozen. Never on a PC where someone is still working.",
+      "body_ko": "**무엇을 하나요?** `shutdown -s -f -t 0`:\n- `-s` 종료(`-r`은 재시작),\n- `-f` 실행 중인 앱을 **저장하지 않고** 강제 종료,\n- `-t 0` 대기 시간 0초.\n\n대기 시간이 0초라 `shutdown /a`(중단)로 취소할 것이 남아 있지 않습니다 — 즉 **복구 불가**입니다. 저장하지 않은 문서는 사라집니다.\n\n**더 안전한 대안.** 시간을 두려면 `shutdown /s /t 60`을 쓰세요. 60초를 기다리며 경고를 보여 주고, `shutdown /a`로 취소할 수 있습니다.\n\n**언제 유용한가요?** 실습실 PC를 반드시 꺼야 하는 스크립트, Explorer가 멈춘 PC. 누군가 아직 작업 중인 PC에서는 절대 쓰지 마세요.",
+      "codeBlocks": [
+        {
+          "id": "sd-off",
+          "label_en": "Immediate forced shutdown (irreversible)",
+          "label_ko": "즉시 강제 종료 (복구 불가)",
+          "shell": "cmd",
+          "code": "shutdown -s -f -t 0",
+          "recoveryOption": "irreversible",
+          "recoveryCode": ""
+        },
+        {
+          "id": "sd-restart",
+          "label_en": "Immediate forced restart (irreversible)",
+          "label_ko": "즉시 강제 재시작 (복구 불가)",
+          "shell": "cmd",
+          "code": "shutdown -r -f -t 0",
+          "recoveryOption": "irreversible",
+          "recoveryCode": ""
+        },
+        {
+          "id": "sd-safe",
+          "label_en": "Delayed shutdown with a 60-second cancel window",
+          "label_ko": "60초 취소 시간이 있는 지연 종료",
+          "shell": "cmd",
+          "code": "shutdown /s /t 60",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "shutdown /a"
+        }
+      ],
+      "toolLinks": [],
+      "confer": [
+        {
+          "title": "shutdown — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/shutdown",
+          "part_en": "`/s`, `/r`, `/f`, `/t`, `/a` switches",
+          "part_ko": "`/s`, `/r`, `/f`, `/t`, `/a` 스위치"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Can I cancel `shutdown -s -f -t 0` with `shutdown -a`?",
+          "q_ko": "`shutdown -s -f -t 0`을 `shutdown -a`로 취소할 수 있나요?",
+          "a_en": "No. With `-t 0` the shutdown starts immediately, so `/a` has nothing to abort. Use `/t 60` to leave a cancel window.",
+          "a_ko": "아니요. `-t 0`이면 종료가 즉시 시작되어 `/a`가 취소할 대상이 없습니다. 취소 시간을 두려면 `/t 60`을 쓰세요."
+        },
+        {
+          "q_en": "Does `-f` lose data?",
+          "q_ko": "`-f`는 데이터를 잃게 하나요?",
+          "a_en": "Yes. It force-closes apps without saving, so any unsaved document or editor buffer is lost.",
+          "a_ko": "네. 앱을 저장 없이 강제로 닫으므로 저장하지 않은 문서나 편집 내용은 사라집니다."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "sysinternals-pstools",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "tools",
+      "shell": "tool",
+      "tags": [
+        "Sysinternals",
+        "PsTools",
+        "PsExec",
+        "pslist",
+        "원격 관리",
+        "Microsoft Learn"
+      ],
+      "title_en": "Sysinternals PsTools — Remote process & command tools",
+      "title_ko": "Sysinternals PsTools — 원격 프로세스·명령 도구",
+      "summary_en": "Microsoft Sysinternals PsTools: list processes remotely with pslist and run commands with psexec. Links open through the trust warning first.",
+      "summary_ko": "Microsoft Sysinternals PsTools: pslist로 원격 프로세스를 보고 psexec로 명령을 실행합니다. 링크는 신뢰 경고를 거쳐 열립니다.",
+      "body_en": "**What it is.** PsTools is Microsoft Sysinternals' bundle of command-line utilities for local and remote Windows administration: `pslist`, `pskill`, `psinfo`, `psexec`, `psservice` and more. Download it only from the official Microsoft Learn Sysinternals page.\n\n**pslist — read-only.** `pslist \\\\COMPUTER -u DOMAIN\\user` lists processes on a remote machine.\n\n**psexec — powerful.** `psexec \\\\COMPUTER -u Administrator -p cmd.exe` runs commands on a remote PC by installing the `PSEXESVC` service temporarily. Because it installs a service and runs as SYSTEM, only use it on machines you own or administer.\n\n**Recovery.** If a PsExec run fails halfway, remove the leftover service with `sc delete PSEXESVC` on the target machine.",
+      "body_ko": "**무엇인가요?** PsTools는 Microsoft Sysinternals의 명령줄 도구 모음으로, 로컬과 원격 Windows 관리를 위해 `pslist`, `pskill`, `psinfo`, `psexec`, `psservice` 등을 제공합니다. 반드시 Microsoft Learn Sysinternals 공식 페이지에서만 내려받으세요.\n\n**pslist — 읽기 전용.** `pslist \\\\COMPUTER -u DOMAIN\\user`는 원격 컴퓨터의 프로세스 목록을 보여줍니다.\n\n**psexec — 강력함.** `psexec \\\\COMPUTER -u Administrator -p cmd.exe`는 `PSEXESVC` 서비스를 잠시 설치해 원격 PC에서 명령을 실행합니다. 서비스를 설치하고 SYSTEM 권한으로 실행하므로 소유하거나 관리하는 PC에서만 사용하세요.\n\n**복구.** PsExec 실행이 중간에 실패하면 대상 PC에서 `sc delete PSEXESVC`로 남은 서비스를 제거하세요.",
+      "codeBlocks": [
+        {
+          "id": "psl",
+          "label_en": "List processes on a remote PC (read-only)",
+          "label_ko": "원격 PC의 프로세스 나열 (읽기 전용)",
+          "shell": "cmd",
+          "code": "pslist \\\\TARGET-PC -u DOMAIN\\user",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "psex",
+          "label_en": "Run cmd.exe remotely with PsExec",
+          "label_ko": "PsExec으로 원격에서 cmd.exe 실행",
+          "shell": "cmd",
+          "code": "psexec \\\\TARGET-PC -u Administrator -p cmd.exe",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "sc delete PSEXESVC"
+        }
+      ],
+      "toolLinks": [
+        {
+          "name": "PsTools — Microsoft Learn (Sysinternals)",
+          "url": "https://learn.microsoft.com/en-us/sysinternals/downloads/pstools",
+          "desc_en": "Official download page for the complete PsTools suite.",
+          "desc_ko": "PsTools 전체 모음의 공식 다운로드 페이지입니다."
+        }
+      ],
+      "confer": [
+        {
+          "title": "PsExec — Microsoft Learn (Sysinternals)",
+          "url": "https://learn.microsoft.com/en-us/sysinternals/downloads/psexec",
+          "part_en": "How PsExec launches processes and PSEXESVC",
+          "part_ko": "PsExec의 프로세스 실행 방식과 PSEXESVC"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Is PsExec safe to use?",
+          "q_ko": "PsExec은 안전하게 쓸 수 있나요?",
+          "a_en": "Only on machines you own or administer — it can run commands as SYSTEM. Download it only from Microsoft Learn.",
+          "a_ko": "소유·관리하는 PC에서만 사용하세요 — SYSTEM 권한으로 명령을 실행할 수 있습니다. Microsoft Learn에서만 내려받으세요."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    },
+    {
+      "id": "windows-sandbox-and-virtualbox",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "tools",
+      "shell": "both",
+      "tags": [
+        "Windows Sandbox",
+        "wsb",
+        "VGpu",
+        "System.Exception",
+        "VirtualBox",
+        "가상 머신"
+      ],
+      "title_en": "Windows Sandbox setup, System.Exception & <VGpu>Disable</VGpu> (.wsb), and VirtualBox",
+      "title_ko": "Windows Sandbox 설정, System.Exception과 <VGpu>Disable</VGpu>(.wsb), 그리고 VirtualBox",
+      "summary_en": "Enable Windows Sandbox, fix the System.Exception launch error by disabling vGPU in a .wsb config file, and get VirtualBox from its official download page.",
+      "summary_ko": "Windows Sandbox를 켜고, .wsb 설정에서 vGPU를 꺼 System.Exception 실행 오류를 해결하며, VirtualBox는 공식 다운로드 페이지에서 받습니다.",
+      "body_en": "**What it is.** **Windows Sandbox** is a disposable, isolated desktop (Windows 11 Pro/Enterprise/Education) for testing untrusted software. **VirtualBox** is a full virtual machine hypervisor for any Windows edition.\n\n**Enable Windows Sandbox.** In an Administrator **PowerShell**: `Enable-WindowsOptionalFeature -Online -FeatureName \"Containers-DisposableClientVM\" -All` and restart. (Virtualization must be enabled in BIOS/UEFI.)\n\n**The System.Exception error.** Sandbox can fail to launch with a generic `System.Exception` (or a GPU/vGPU related dialog). Create a `.wsb` configuration file that disables virtualized GPU and double-click it to launch the sandbox with that config:\n\n```xml\n<Configuration>\n  <VGpu>Disable</VGpu>\n  <Networking>Default</Networking>\n  <ClipboardRedirection>Enabled</ClipboardRedirection>\n</Configuration>\n```\n\nSave it as `sandbox-nowgpu.wsb` — the sandbox is launched with the settings in the file. If the error persists, update your GPU driver and Windows.\n\n**Recovery.** Disabling the Sandbox feature again: `Disable-WindowsOptionalFeature -Online -FeatureName \"Containers-DisposableClientVM\"`.",
+      "body_ko": "**무엇인가요?** **Windows Sandbox**는 신뢰할 수 없는 프로그램을 시험하는 일회용 격리 데스크톱(Windows 11 Pro/Enterprise/Education)입니다. **VirtualBox**는 모든 Windows 에디션에서 쓰는 본격적인 가상 머신 하이퍼바이저입니다.\n\n**Windows Sandbox 켜기.** 관리자 **PowerShell**에서 `Enable-WindowsOptionalFeature -Online -FeatureName \"Containers-DisposableClientVM\" -All`을 실행하고 재시작합니다. (BIOS/UEFI에서 가상화가 켜져 있어야 합니다.)\n\n**System.Exception 오류.** Sandbox가 일반적인 `System.Exception`(또는 GPU/vGPU 관련 대화상자)로 시작에 실패할 수 있습니다. 가상 GPU를 끄는 `.wsb` 구성 파일을 만들어 두 번 클릭하면 그 설정으로 샌드박스가 실행됩니다:\n\n```xml\n<Configuration>\n  <VGpu>Disable</VGpu>\n  <Networking>Default</Networking>\n  <ClipboardRedirection>Enabled</ClipboardRedirection>\n</Configuration>\n```\n\n`sandbox-nowgpu.wsb`로 저장하세요 — 파일의 설정으로 샌드박스가 시작됩니다. 오류가 계속되면 GPU 드라이버와 Windows를 업데이트하세요.\n\n**복구.** Sandbox 기능을 다시 끄려면: `Disable-WindowsOptionalFeature -Online -FeatureName \"Containers-DisposableClientVM\"`.",
+      "codeBlocks": [
+        {
+          "id": "sb-enable",
+          "label_en": "Enable Windows Sandbox (Administrator PowerShell)",
+          "label_ko": "Windows Sandbox 켜기 (관리자 PowerShell)",
+          "shell": "powershell",
+          "code": "Enable-WindowsOptionalFeature -Online -FeatureName \"Containers-DisposableClientVM\" -All",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "Disable-WindowsOptionalFeature -Online -FeatureName \"Containers-DisposableClientVM\""
+        },
+        {
+          "id": "sb-wsb",
+          "label_en": "sandbox-nowgpu.wsb — disable virtualized GPU",
+          "label_ko": "sandbox-nowgpu.wsb — 가상 GPU 끄기",
+          "shell": "tool",
+          "code": "<Configuration>\n  <VGpu>Disable</VGpu>\n  <Networking>Default</Networking>\n  <ClipboardRedirection>Enabled</ClipboardRedirection>\n</Configuration>",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "sb-check",
+          "label_en": "Check virtualization support",
+          "label_ko": "가상화 지원 여부 확인",
+          "shell": "powershell",
+          "code": "systeminfo | findstr /C:\"Hyper-V Requirements\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        }
+      ],
+      "toolLinks": [
+        {
+          "name": "Windows Sandbox — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-overview",
+          "desc_en": "Official overview and requirements for Windows Sandbox.",
+          "desc_ko": "Windows Sandbox 공식 개요와 요구 사항입니다."
+        },
+        {
+          "name": "Windows Sandbox configuration (.wsb) — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file",
+          "desc_en": "All .wsb configuration elements including VGpu.",
+          "desc_ko": "VGpu를 포함한 .wsb 구성 요소 전체 설명입니다."
+        },
+        {
+          "name": "VirtualBox — Official Downloads",
+          "url": "https://www.virtualbox.org/wiki/Downloads",
+          "desc_en": "Official Oracle VirtualBox download page.",
+          "desc_ko": "Oracle VirtualBox 공식 다운로드 페이지입니다."
+        }
+      ],
+      "confer": [
+        {
+          "title": "Windows Sandbox — Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-overview",
+          "part_en": "Enable Windows Sandbox section",
+          "part_ko": "Windows Sandbox 사용 설정 부분"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "Windows Sandbox shows System.Exception when I open it. What helps?",
+          "q_ko": "Windows Sandbox를 열면 System.Exception이 표시됩니다. 어떻게 해야 하나요?",
+          "a_en": "Create a .wsb file with `<VGpu>Disable</VGpu>` and launch the sandbox from it; also update the GPU driver and make sure virtualization is on in BIOS.",
+          "a_ko": "`<VGpu>Disable</VGpu>`가 들어간 .wsb 파일을 만들고 그것으로 샌드박스를 실행하세요. GPU 드라이버를 업데이트하고 BIOS의 가상화도 확인하세요."
+        },
+        {
+          "q_en": "Which Windows editions include Windows Sandbox?",
+          "q_ko": "어떤 Windows 에디션에 Windows Sandbox가 포함되나요?",
+          "a_en": "Windows 11/10 Pro, Enterprise and Education (build 18362+). Windows Home does not include it — use VirtualBox instead.",
+          "a_ko": "Windows 11/10 Pro, Enterprise, Education(빌드 18362 이상)입니다. Home에는 없으므로 VirtualBox를 사용하세요."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
+    }
+  ]
+}

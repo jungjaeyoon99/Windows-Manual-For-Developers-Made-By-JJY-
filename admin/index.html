@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Console — Windows Manual For Developers</title>
+<link rel="icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="admin-body">
+
+<!-- ── Sign-in gate ── -->
+<section id="adminAuth" class="admin-gate" hidden>
+  <div class="gate-box">
+    <img src="../assets/logo.png" alt="logo" class="gate-logo" width="64" height="64">
+    <h1 data-i18n="adm.title">Admin Console</h1>
+    <p class="gate-sub" data-i18n="adm.signinSub">Sign in with an admin or sub-admin account.</p>
+    <form id="admSigninForm" novalidate>
+      <div class="field"><label data-i18n="adm.email">Email</label><input type="email" id="admEmail" maxlength="254" autocomplete="email"></div>
+      <div class="field"><label data-i18n="adm.password">Password</label><input type="password" id="admPassword" maxlength="128" autocomplete="current-password"></div>
+      <div id="admSigninError" class="form-error" hidden></div>
+      <button type="submit" class="btn primary block" data-i18n="adm.signIn">Sign In</button>
+    </form>
+    <div class="gate-links">
+      <a href="../index.html" data-i18n="adm.backToManual">← Back to Manual</a>
+      <button type="button" class="link-btn" id="admLangBtnGate">EN / 한국어</button>
+    </div>
+  </div>
+</section>
+
+<!-- ── Access denied ── -->
+<section id="adminDenied" class="admin-gate" hidden>
+  <div class="gate-box">
+    <div class="gate-icon">⛔</div>
+    <h1 data-i18n="adm.deniedTitle">Access denied</h1>
+    <p class="gate-sub" data-i18n="adm.deniedText">This console is only available to administrators and sub-admins.</p>
+    <p class="gate-who" id="admDeniedWho"></p>
+    <div class="gate-links">
+      <a href="../index.html" data-i18n="adm.backToManual">← Back to Manual</a>
+      <button type="button" class="btn ghost small" id="admDeniedSignOut" data-i18n="adm.signOut">Sign Out</button>
+    </div>
+  </div>
+</section>
+
+<!-- ── Console ── -->
+<div id="adminApp" class="admin-layout" hidden>
+  <aside class="sidebar">
+    <div class="side-brand">
+      <img src="../assets/logo.png" alt="logo" width="34" height="34">
+      <div><b data-i18n="adm.title">Admin Console</b><small>Windows Manual</small></div>
+    </div>
+    <nav class="side-nav" id="sideNav">
+      <button class="side-item active" data-sec="overview"><span class="si-ico">📊</span><span data-i18n="adm.nav.overview">Overview</span></button>
+      <button class="side-item" data-sec="users"><span class="si-ico">👥</span><span data-i18n="adm.nav.users">Users &amp; Approvals</span></button>
+      <button class="side-item" data-sec="permissions"><span class="si-ico">🔐</span><span data-i18n="adm.nav.permissions">Permissions &amp; Restrictions</span></button>
+      <button class="side-item" data-sec="posts"><span class="si-ico">📝</span><span data-i18n="adm.nav.posts">Posts Moderation</span></button>
+      <button class="side-item" data-sec="shares"><span class="si-ico">🔗</span><span data-i18n="adm.nav.shares">Share Links &amp; Quota</span></button>
+      <button class="side-item" data-sec="sitecontrol"><span class="si-ico">🎛</span><span data-i18n="adm.nav.sitecontrol">Site Control</span></button>
+      <button class="side-item" data-sec="logs"><span class="si-ico">📜</span><span data-i18n="adm.nav.logs">Activity &amp; Audit Logs</span></button>
+      <button class="side-item" data-sec="trash"><span class="si-ico">🗑</span><span data-i18n="adm.nav.trash">Trash &amp; Hard Delete</span></button>
+      <button class="side-item" data-sec="seed"><span class="si-ico">🌱</span><span data-i18n="adm.nav.seed">Seed &amp; Export</span></button>
+    </nav>
+    <div class="side-foot">
+      <a href="../index.html" class="side-link" data-i18n="adm.backToManual">← Back to Manual</a>
+      <button type="button" class="side-link" id="admLangBtn">🌐 <span id="admLangLabel">한국어</span></button>
+      <div class="side-me">
+        <span id="admMeEmail"></span>
+        <span class="role-badge" id="admMeRole"></span>
+      </div>
+      <button type="button" class="btn ghost small block" id="admSignOut" data-i18n="adm.signOut">Sign Out</button>
+    </div>
+  </aside>
+  <main class="admin-main">
+    <header class="admin-topbar">
+      <h1 id="admSectionTitle">Overview</h1>
+      <div class="admin-top-actions">
+        <span id="admWhoTop" class="who-pill"></span>
+        <button type="button" class="btn small" id="admRefreshBtn" data-i18n="adm.refresh">⟳ Refresh</button>
+      </div>
+    </header>
+    <div id="adminContent" class="admin-content"></div>
+  </main>
+</div>
+
+<footer class="site-footer"><span>© 2026 Jeong Jae Yun. All rights reserved.</span></footer>
+
+<div id="modalRoot"></div>
+<div id="toastRoot" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="../js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,1856 @@
+/* ==========================================================================
+   Windows Manual For Developers — js/app.js
+   Shared core for desktop.html and mobile.html.
+   · firebaseConfig is embedded inline here (no separate firebase-config.js).
+   · Realtime Database: siteControl, roles, users, shareQuota, shareLinks
+   · Cloud Firestore: posts, users -> activity subcollections, shareVisits, logs
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  /* ── Firebase config (embedded inline, as requested) ── */
+  const firebaseConfig = {
+    apiKey: "AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU",
+    authDomain: "windows-manual-for-developers.firebaseapp.com",
+    databaseURL: "https://windows-manual-for-developers-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "windows-manual-for-developers",
+    storageBucket: "windows-manual-for-developers.firebasestorage.app",
+    messagingSenderId: "654126643210",
+    appId: "1:654126643210:web:2a10df98a1ab86eeaa87f3",
+    measurementId: "G-8Y0FWE6YRE"
+  };
+
+  if (typeof firebase === 'undefined') {
+    console.error('[WM] Firebase SDK failed to load');
+    return;
+  }
+  if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const rtdb = firebase.database();
+  const fdb = firebase.firestore();
+
+  /* ── tiny helpers ── */
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function escAttr(s) { return esc(s); }
+  function getCookie(name) {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function setCookie(name, value, maxAge) {
+    document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; SameSite=Lax' + (maxAge ? '; max-age=' + maxAge : '');
+  }
+  function randomId(len) {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let out = '';
+    if (window.crypto && window.crypto.getRandomValues) {
+      const arr = new Uint8Array(len);
+      window.crypto.getRandomValues(arr);
+      for (let i = 0; i < len; i++) out += chars[arr[i] % chars.length];
+    } else {
+      for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+  }
+  function localDateStr(d) {
+    const dt = d || new Date();
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const day = String(dt.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+  function fmtDate(ms) {
+    if (!ms) return '—';
+    try {
+      const d = new Date(Number(ms));
+      return d.toLocaleString(state.lang === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return String(ms); }
+  }
+  function fmtDateShort(ms) {
+    if (!ms) return '—';
+    try { return new Date(Number(ms)).toLocaleDateString(state.lang === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return String(ms); }
+  }
+  const ua400 = () => String(navigator.userAgent || '').slice(0, 400);
+
+  /* ── i18n dictionary ── */
+  const I18N = {
+    en: {
+      'doc.title': 'Windows Manual For Developers — Made by JJY',
+      'nav.manual': 'Manual', 'nav.create': 'Create', 'nav.activity': 'My Activity', 'nav.shares': 'Shares', 'nav.admin': 'Admin',
+      'profile.guest': 'Guest', 'profile.changePassword': 'Change Password', 'profile.language': 'Language', 'profile.viewMode': 'View Mode',
+      'profile.viewAuto': 'Auto', 'profile.viewDesktop': 'Desktop', 'profile.viewMobile': 'Mobile', 'profile.signOut': 'Sign Out',
+      'profile.role.admin': 'Admin', 'profile.role.subadmin': 'Sub-admin', 'profile.role.user': 'Member',
+      'banner.readOnly': 'Read-Only Mode — creating, editing, and sharing are temporarily disabled.',
+      'banner.lockdownStaff': 'Full Lockdown is active — admins and sub-admins keep access.',
+      'lockdown.title': 'Under maintenance', 'lockdown.defaultMessage': 'The manual is temporarily closed for maintenance. Please check back soon.',
+      'auth.hero': 'Every Windows command I learned — with recovery codes, references, and Q&A.',
+      'auth.signIn': 'Sign In', 'auth.signUp': 'Sign Up', 'auth.displayName': 'Display name', 'auth.email': 'Email', 'auth.password': 'Password',
+      'auth.preferredLanguage': 'Preferred language', 'auth.forgotPassword': 'Forgot password?',
+      'auth.errMissing': 'Please enter your email and password.', 'auth.errInvalid': 'Wrong email or password. Please try again.',
+      'auth.errEmailInUse': 'That email is already registered.', 'auth.errWeakPassword': 'Password must be at least 6 characters.',
+      'auth.errDisplayName': 'Please enter a display name.', 'auth.errGeneric': 'Something went wrong. Please try again.',
+      'auth.resetSent': 'Password reset email sent. Check your inbox.', 'auth.signupPending': 'Account created. Please wait for admin approval.',
+      'auth.signupApproved': 'Account created — you can start using the manual.',
+      'gate.pendingTitle': 'Waiting for approval', 'gate.pendingText': 'Your account is pending administrator approval.\nYou will get access as soon as an admin approves it.',
+      'gate.rejectedTitle': 'Account rejected', 'gate.rejectedText': 'Your signup request was rejected by an administrator.',
+      'gate.bannedTitle': 'Account suspended', 'gate.bannedText': 'Your account has been suspended by an administrator.',
+      'gate.timeoutTitle': 'Temporarily restricted', 'gate.timeoutText': 'You are temporarily restricted until {time}.',
+      'manual.heroTitle': 'Windows Manual For Developers', 'manual.heroSubtitle': 'Every Windows command I learned — with recovery codes, references, and Q&A.',
+      'manual.searchPlaceholder': 'Search titles, tags, commands, error codes (0xc0000098, winload.efi…)',
+      'manual.catAll': 'All categories', 'manual.shellAll': 'All shells', 'manual.shell.cmd': 'CMD', 'manual.shell.powershell': 'PowerShell', 'manual.shell.both': 'CMD + PS', 'manual.shell.tool': 'Tool',
+      'manual.empty': 'No posts match your search.', 'manual.count': '{n} posts',
+      'cat.bcd': 'BCD & Boot', 'cat.recovery': 'Recovery & Repair', 'cat.system': 'Windows Tools', 'cat.tools': 'External Tools', 'cat.compare': 'Comparisons', 'cat.general': 'General',
+      'post.back': 'Back', 'post.edit': 'Edit', 'post.delete': 'Delete', 'post.deleteConfirm': 'Soft delete this post? An admin can restore it from Trash.',
+      'post.share': 'Share', 'post.views': '{n} views', 'post.copies': '{n} copies', 'post.by': 'By {name}', 'post.updated': 'Updated {date}',
+      'post.toolsTitle': 'External tools', 'post.qaTitle': 'Q&A', 'post.codeTitle': 'Commands',
+      'post.cfButton': 'cf. / References (Confer)', 'post.recoveryLabel': 'Recovery', 'post.recoveryIrreversible': 'Irreversible', 'post.recoveryNone': 'No recovery needed',
+      'post.copiedToast': 'Copied!', 'post.deletedToast': 'Post moved to Trash (soft deleted).', 'post.shareBlocked': 'Sharing is not available for your account right now.',
+      'post.notFoundTitle': 'Post not found', 'post.notFoundText': 'This post does not exist or was removed.',
+      'trust.title': 'External site warning', 'trust.cancel': 'Cancel', 'trust.continue': 'Continue anyway',
+      'cf.title': 'References (Confer)', 'cf.open': 'Open', 'cf.part': 'Referenced part',
+      'share.title': 'Share this post', 'share.linkLabel': 'Share link', 'share.copy': 'Copy link', 'share.close': 'Close',
+      'share.quotaInfo': 'Today: {used} / {limit} shares used', 'share.quotaReached': 'Daily share limit reached. Try again tomorrow.',
+      'share.banner': 'Opened via share link', 'share.createdBy': 'shared by {name}',
+      'share.notFoundTitle': 'Share link not found', 'share.notFoundText': 'This share link does not exist or the post is unavailable.',
+      'share.deletedTitle': 'Share link deleted', 'share.deletedText': 'The creator or an admin deleted this share link.',
+      'activity.title': 'My Activity', 'activity.tabCodes': 'Copied Codes', 'activity.tabViews': 'Viewed Posts',
+      'activity.emptyCodes': 'No copied codes yet. Copy a command from any post and it will appear here.', 'activity.emptyViews': 'No viewed posts yet.',
+      'activity.recoveryLabel': 'Recovery code', 'activity.irreversible': 'Irreversible', 'activity.none': 'No recovery needed',
+      'activity.viaShare': 'via share link', 'activity.direct': 'direct', 'activity.copiedCode': 'Copied code',
+      'shares.title': 'My Share Links', 'shares.quota': 'Today: {used} / {limit} shares used', 'shares.copy': 'Copy', 'shares.open': 'Open',
+      'shares.delete': 'Delete', 'shares.restore': 'Restore', 'shares.deletedBadge': 'Deleted', 'shares.empty': 'You have not created any share links yet.',
+      'shares.clicks': '{n} clicks', 'shares.created': 'Created {date}', 'shares.unknownPost': 'Unknown post', 'shares.copied': 'Link copied!',
+      'create.newTitle': 'Create Post', 'create.editTitle': 'Edit Post', 'create.basicSection': 'Basic info', 'create.contentSection': 'Content (English / 한국어)',
+      'create.codeSection': 'Code blocks', 'create.toolsSection': 'External tool links', 'create.conferSection': 'cf. References (Confer)', 'create.qaSection': 'Q&A',
+      'create.titleEn': 'Title (English)', 'create.titleKo': 'Title (한국어)', 'create.summaryEn': 'Summary (English)', 'create.summaryKo': 'Summary (한국어)',
+      'create.category': 'Category', 'create.categoryHint': 'e.g. bcd, recovery, system, tools, compare', 'create.shell': 'Shell', 'create.tags': 'Tags',
+      'create.tagsHint': 'Comma separated (max 20)', 'create.bodyEn': 'Body (English)', 'create.bodyKo': 'Body (한국어)',
+      'create.addCode': '+ Add code block', 'create.addTool': '+ Add tool link', 'create.addConfer': '+ Add reference', 'create.addQa': '+ Add Q&A',
+      'create.blockTitle': 'Code block {n}', 'create.labelEn': 'Label (English)', 'create.labelKo': 'Label (한국어)', 'create.codeLabel': 'Code',
+      'create.recoveryOption': 'Recovery option (required)', 'create.recoveryPlaceholder': '— Select recovery option —', 'create.recovery.recoverable': 'Recoverable (has a recovery command)',
+      'create.recovery.irreversible': 'Irreversible (no recovery)', 'create.recovery.none': 'No recovery needed (read-only / safe)',
+      'create.recoveryCode': 'Recovery code', 'create.recoveryCodeHint': 'How to undo this command',
+      'create.toolName': 'Name', 'create.toolUrl': 'URL (https://…)', 'create.toolDescEn': 'Description (English)', 'create.toolDescKo': 'Description (한국어)',
+      'create.conferTitle': 'Title', 'create.conferUrl': 'URL (https://…)', 'create.conferPartEn': 'Referenced part (English)', 'create.conferPartKo': 'Referenced part (한국어)',
+      'create.qEn': 'Question (English)', 'create.qKo': 'Question (한국어)', 'create.aEn': 'Answer (English)', 'create.aKo': 'Answer (한국어)',
+      'create.preview': 'Live preview', 'create.publish': 'Publish', 'create.save': 'Save changes', 'create.cancel': 'Cancel',
+      'create.up': 'Move up', 'create.down': 'Move down', 'create.remove': 'Remove',
+      'create.errTitle': 'English title is required.', 'create.errTitleKo': 'Korean title is required.',
+      'create.errCode': 'Code block {n}: code cannot be empty.', 'create.errRecovery': 'Code block {n}: select a recovery option.',
+      'create.errRecoveryCode': 'Code block {n}: recovery code is required when the option is Recoverable.',
+      'create.errToolUrl': 'Tool link {n}: URL must start with http:// or https://.', 'create.errConferUrl': 'Reference {n}: URL must start with http:// or https://.',
+      'create.errQa': 'Q&A {n}: question and answer (English & 한국어) are required.',
+      'create.published': 'Post published!', 'create.saved': 'Post saved.', 'create.blocked': 'You cannot create or edit posts right now.',
+      'pw.title': 'Change Password', 'pw.current': 'Current password', 'pw.new': 'New password', 'pw.submit': 'Update password', 'pw.done': 'Password updated.',
+      'pw.wrong': 'Current password is incorrect.', 'pw.tooShort': 'New password must be at least 6 characters.',
+      'notfound.home': 'Go to Manual', 'common.close': 'Close', 'common.cancel': 'Cancel', 'common.copy': 'Copy',
+      'toast.copied': 'Copied!', 'toast.blockedReadOnly': 'Read-only mode is active.', 'toast.blockedLockdown': 'The site is in lockdown.',
+      'toast.signinRequired': 'Please sign in first.', 'toast.loading': 'Loading…'
+    },
+    ko: {
+      'doc.title': '개발자를 위한 Windows 매뉴얼 — Made by JJY',
+      'nav.manual': '매뉴얼', 'nav.create': '작성', 'nav.activity': '내 활동', 'nav.shares': '공유 링크', 'nav.admin': '관리자',
+      'profile.guest': '게스트', 'profile.changePassword': '비밀번호 변경', 'profile.language': '언어', 'profile.viewMode': '화면 모드',
+      'profile.viewAuto': '자동', 'profile.viewDesktop': '데스크톱', 'profile.viewMobile': '모바일', 'profile.signOut': '로그아웃',
+      'profile.role.admin': '관리자', 'profile.role.subadmin': '부관리자', 'profile.role.user': '회원',
+      'banner.readOnly': '읽기 전용 모드 — 작성·편집·공유가 일시적으로 비활성화되었습니다.',
+      'banner.lockdownStaff': '전체 잠금 모드가 켜져 있습니다 — 관리자와 부관리자는 계속 접근할 수 있습니다.',
+      'lockdown.title': '점검 중입니다', 'lockdown.defaultMessage': '매뉴얼이 점검을 위해 일시적으로 닫혀 있습니다. 잠시 후 다시 확인해 주세요.',
+      'auth.hero': '제가 배운 Windows 명령을 복구 코드, 참고 자료, Q&A와 함께 정리했습니다.',
+      'auth.signIn': '로그인', 'auth.signUp': '회원가입', 'auth.displayName': '표시 이름', 'auth.email': '이메일', 'auth.password': '비밀번호',
+      'auth.preferredLanguage': '사용할 언어', 'auth.forgotPassword': '비밀번호를 잊으셨나요?',
+      'auth.errMissing': '이메일과 비밀번호를 입력해 주세요.', 'auth.errInvalid': '이메일 또는 비밀번호가 올바르지 않습니다.',
+      'auth.errEmailInUse': '이미 가입된 이메일입니다.', 'auth.errWeakPassword': '비밀번호는 6자 이상이어야 합니다.',
+      'auth.errDisplayName': '표시 이름을 입력해 주세요.', 'auth.errGeneric': '문제가 발생했습니다. 다시 시도해 주세요.',
+      'auth.resetSent': '비밀번호 재설정 이메일을 보냈습니다. 받은편지함을 확인하세요.', 'auth.signupPending': '가입이 완료되었습니다. 관리자 승인을 기다려 주세요.',
+      'auth.signupApproved': '가입이 완료되었습니다 — 바로 사용할 수 있습니다.',
+      'gate.pendingTitle': '승인 대기 중', 'gate.pendingText': '계정이 관리자 승인을 기다리고 있습니다.\n승인되는 즉시 사용할 수 있습니다.',
+      'gate.rejectedTitle': '가입이 거절되었습니다', 'gate.rejectedText': '회원가입 요청이 관리자에 의해 거절되었습니다.',
+      'gate.bannedTitle': '계정이 정지되었습니다', 'gate.bannedText': '계정이 관리자에 의해 정지되었습니다.',
+      'gate.timeoutTitle': '일시적으로 제한되었습니다', 'gate.timeoutText': '{time}까지 일시적으로 제한됩니다.',
+      'manual.heroTitle': '개발자를 위한 Windows 매뉴얼', 'manual.heroSubtitle': '배운 Windows 명령을 복구 코드, 참고 자료, Q&A와 함께 정리했습니다.',
+      'manual.searchPlaceholder': '제목, 태그, 명령어, 오류 코드 검색 (0xc0000098, winload.efi…)',
+      'manual.catAll': '전체 카테고리', 'manual.shellAll': '전체 셸', 'manual.shell.cmd': 'CMD', 'manual.shell.powershell': 'PowerShell', 'manual.shell.both': 'CMD + PS', 'manual.shell.tool': '도구',
+      'manual.empty': '검색과 일치하는 게시물이 없습니다.', 'manual.count': '게시물 {n}개',
+      'cat.bcd': 'BCD · 부팅', 'cat.recovery': '복구 · 수리', 'cat.system': 'Windows 도구', 'cat.tools': '외부 도구', 'cat.compare': '비교', 'cat.general': '일반',
+      'post.back': '뒤로', 'post.edit': '편집', 'post.delete': '삭제', 'post.deleteConfirm': '이 게시물을 소프트 삭제할까요? 관리자가 휴지통에서 복구할 수 있습니다.',
+      'post.share': '공유', 'post.views': '조회 {n}', 'post.copies': '복사 {n}', 'post.by': '작성자 {name}', 'post.updated': '수정 {date}',
+      'post.toolsTitle': '외부 도구', 'post.qaTitle': 'Q&A', 'post.codeTitle': '명령어',
+      'post.cfButton': 'cf. / 참고 자료 (Confer)', 'post.recoveryLabel': '복구', 'post.recoveryIrreversible': '복구 불가', 'post.recoveryNone': '복구 필요 없음',
+      'post.copiedToast': '복사됨!', 'post.deletedToast': '게시물을 휴지통으로 이동했습니다 (소프트 삭제).', 'post.shareBlocked': '현재 계정으로는 공유할 수 없습니다.',
+      'post.notFoundTitle': '게시물을 찾을 수 없습니다', 'post.notFoundText': '게시물이 없거나 삭제되었습니다.',
+      'trust.title': '외부 사이트 경고', 'trust.cancel': '취소', 'trust.continue': '그래도 이동',
+      'cf.title': '참고 자료 (Confer)', 'cf.open': '열기', 'cf.part': '참고한 부분',
+      'share.title': '게시물 공유', 'share.linkLabel': '공유 링크', 'share.copy': '링크 복사', 'share.close': '닫기',
+      'share.quotaInfo': '오늘 사용: {used} / {limit}회', 'share.quotaReached': '오늘의 공유 한도를 모두 사용했습니다. 내일 다시 시도하세요.',
+      'share.banner': '공유 링크로 열림', 'share.createdBy': '{name} 님이 공유',
+      'share.notFoundTitle': '공유 링크를 찾을 수 없습니다', 'share.notFoundText': '공유 링크가 없거나 게시물을 사용할 수 없습니다.',
+      'share.deletedTitle': '공유 링크가 삭제되었습니다', 'share.deletedText': '작성자 또는 관리자가 이 공유 링크를 삭제했습니다.',
+      'activity.title': '내 활동', 'activity.tabCodes': '코드 복사 기록', 'activity.tabViews': '열람한 게시물',
+      'activity.emptyCodes': '아직 복사한 코드가 없습니다. 게시물에서 명령을 복사하면 여기에 표시됩니다.', 'activity.emptyViews': '아직 열람한 게시물이 없습니다.',
+      'activity.recoveryLabel': '복구 코드', 'activity.irreversible': '복구 불가', 'activity.none': '복구 필요 없음',
+      'activity.viaShare': '공유 링크로 열람', 'activity.direct': '직접 열람', 'activity.copiedCode': '복사한 코드',
+      'shares.title': '내 공유 링크', 'shares.quota': '오늘 사용: {used} / {limit}회', 'shares.copy': '복사', 'shares.open': '열기',
+      'shares.delete': '삭제', 'shares.restore': '복구', 'shares.deletedBadge': '삭제됨', 'shares.empty': '아직 만든 공유 링크가 없습니다.',
+      'shares.clicks': '클릭 {n}회', 'shares.created': '생성 {date}', 'shares.unknownPost': '알 수 없는 게시물', 'shares.copied': '링크가 복사되었습니다!',
+      'create.newTitle': '게시물 작성', 'create.editTitle': '게시물 편집', 'create.basicSection': '기본 정보', 'create.contentSection': '본문 (English / 한국어)',
+      'create.codeSection': '코드 블록', 'create.toolsSection': '외부 도구 링크', 'create.conferSection': 'cf. 참고 자료 (Confer)', 'create.qaSection': 'Q&A',
+      'create.titleEn': '제목 (English)', 'create.titleKo': '제목 (한국어)', 'create.summaryEn': '요약 (English)', 'create.summaryKo': '요약 (한국어)',
+      'create.category': '카테고리', 'create.categoryHint': '예: bcd, recovery, system, tools, compare', 'create.shell': '셸', 'create.tags': '태그',
+      'create.tagsHint': '쉼표로 구분 (최대 20개)', 'create.bodyEn': '본문 (English)', 'create.bodyKo': '본문 (한국어)',
+      'create.addCode': '+ 코드 블록 추가', 'create.addTool': '+ 도구 링크 추가', 'create.addConfer': '+ 참고 자료 추가', 'create.addQa': '+ Q&A 추가',
+      'create.blockTitle': '코드 블록 {n}', 'create.labelEn': '라벨 (English)', 'create.labelKo': '라벨 (한국어)', 'create.codeLabel': '코드',
+      'create.recoveryOption': '복구 옵션 (필수)', 'create.recoveryPlaceholder': '— 복구 옵션 선택 —', 'create.recovery.recoverable': '복구 가능 (복구 명령 있음)',
+      'create.recovery.irreversible': '복구 불가 (되돌릴 수 없음)', 'create.recovery.none': '복구 필요 없음 (읽기 전용 / 안전)',
+      'create.recoveryCode': '복구 코드', 'create.recoveryCodeHint': '이 명령을 되돌리는 방법',
+      'create.toolName': '이름', 'create.toolUrl': 'URL (https://…)', 'create.toolDescEn': '설명 (English)', 'create.toolDescKo': '설명 (한국어)',
+      'create.conferTitle': '제목', 'create.conferUrl': 'URL (https://…)', 'create.conferPartEn': '참고한 부분 (English)', 'create.conferPartKo': '참고한 부분 (한국어)',
+      'create.qEn': '질문 (English)', 'create.qKo': '질문 (한국어)', 'create.aEn': '답변 (English)', 'create.aKo': '답변 (한국어)',
+      'create.preview': '실시간 미리보기', 'create.publish': '게시하기', 'create.save': '변경 저장', 'create.cancel': '취소',
+      'create.up': '위로 이동', 'create.down': '아래로 이동', 'create.remove': '삭제',
+      'create.errTitle': '영어 제목은 필수입니다.', 'create.errTitleKo': '한국어 제목은 필수입니다.',
+      'create.errCode': '코드 블록 {n}: 코드가 비어 있습니다.', 'create.errRecovery': '코드 블록 {n}: 복구 옵션을 선택하세요.',
+      'create.errRecoveryCode': '코드 블록 {n}: 복구 가능을 선택하면 복구 코드가 필수입니다.',
+      'create.errToolUrl': '도구 링크 {n}: URL은 http:// 또는 https://로 시작해야 합니다.', 'create.errConferUrl': '참고 자료 {n}: URL은 http:// 또는 https://로 시작해야 합니다.',
+      'create.errQa': 'Q&A {n}: 질문과 답변(English & 한국어)은 필수입니다.',
+      'create.published': '게시했습니다!', 'create.saved': '저장했습니다.', 'create.blocked': '지금은 게시물을 작성하거나 편집할 수 없습니다.',
+      'pw.title': '비밀번호 변경', 'pw.current': '현재 비밀번호', 'pw.new': '새 비밀번호', 'pw.submit': '비밀번호 변경', 'pw.done': '비밀번호를 변경했습니다.',
+      'pw.wrong': '현재 비밀번호가 올바르지 않습니다.', 'pw.tooShort': '새 비밀번호는 6자 이상이어야 합니다.',
+      'notfound.home': '매뉴얼로 이동', 'common.close': '닫기', 'common.cancel': '취소', 'common.copy': '복사',
+      'toast.copied': '복사됨!', 'toast.blockedReadOnly': '읽기 전용 모드입니다.', 'toast.blockedLockdown': '사이트가 잠금 상태입니다.',
+      'toast.signinRequired': '먼저 로그인해 주세요.'
+    }
+  };
+  function t(key, vars) {
+    const table = I18N[state.lang] || I18N.en;
+    let s = (table[key] !== undefined ? table[key] : (I18N.en[key] !== undefined ? I18N.en[key] : key));
+    if (vars) Object.keys(vars).forEach((k) => { s = s.split('{' + k + '}').join(String(vars[k])); });
+    return s;
+  }
+  function catLabel(cat) {
+    const key = 'cat.' + cat;
+    const table = I18N[state.lang] || I18N.en;
+    if (table[key] !== undefined) return table[key];
+    if (I18N.en[key] !== undefined) return I18N.en[key];
+    return cat;
+  }
+
+  /* ── state ── */
+  const state = {
+    mode: 'desktop',
+    lang: 'en',
+    cookieId: '',
+    user: null,
+    role: 'none',
+    profile: null,
+    siteControl: { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' },
+    view: 'manual',
+    activeTab: 'manual',
+    posts: [],
+    postsLoaded: false,
+    postsError: '',
+    selectedPost: null,
+    shareBanner: null,
+    filters: { q: '', category: 'all', shell: 'all' },
+    activityTab: 'codes',
+    activity: { codes: [], views: [], loaded: false },
+    shareLinks: {},
+    myQuota: {},
+    authMode: 'signin',
+    authBusy: false,
+    draft: null,
+    draftErrors: [],
+    editingPost: null,
+    listenerProfileUser: null,
+    shareRoute: null,
+    shareTracked: null,
+    access: 'loading',
+    profileLangApplied: false,
+  };
+  const DEFAULT_SC = { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' };
+
+  /* ── expose bootstrap for desktop.js / mobile.js ── */
+  window.WM = { state, boot: boot, t: t };
+
+  /* ── toast & modal ── */
+  function toast(msg, kind) {
+    const root = $('#toastRoot');
+    if (!root) return;
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+    el.textContent = msg;
+    root.appendChild(el);
+    setTimeout(() => { try { el.remove(); } catch (e) {} }, 2400);
+  }
+  function openModal(inner, opts) {
+    const root = $('#modalRoot');
+    root.innerHTML = '<div class="modal-backdrop" data-backdrop><div class="modal' + ((opts && opts.wide) ? ' wide' : '') + '" role="dialog" aria-modal="true">' + inner + '</div></div>';
+    const backdrop = $('.modal-backdrop', root);
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
+  }
+  function closeModal() { const root = $('#modalRoot'); if (root) root.innerHTML = ''; }
+
+  /* ── copy ── */
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) { /* fall through */ }
+    return fallbackCopy(text);
+  }
+  async function copyWithButton(text, btn, labelEl) {
+    const ok = await copyText(text);
+    if (btn) {
+      btn.classList.add('copied');
+      const lbl = labelEl || btn.querySelector('.copy-label');
+      const orig = lbl ? lbl.textContent : '';
+      if (lbl) lbl.textContent = t('post.copiedToast');
+      setTimeout(() => { btn.classList.remove('copied'); if (lbl) lbl.textContent = orig; }, 1600);
+    }
+    toast(t('post.copiedToast'), 'green');
+    return ok;
+  }
+
+  /* ── logging ── */
+  function currentRoleName() {
+    if (!state.user) return 'anon';
+    if (state.role === 'admin') return 'admin';
+    if (state.role === 'subadmin') return 'subadmin';
+    return 'user';
+  }
+  function logAction(action, targetType, targetId, metaObj) {
+    try {
+      const data = {
+        actorUid: state.user ? state.user.uid : '',
+        actorEmail: state.user ? (state.user.email || '') : '',
+        actorRole: currentRoleName(),
+        action: String(action || '').slice(0, 60),
+        targetType: String(targetType || '').slice(0, 40),
+        targetId: String(targetId === undefined || targetId === null ? '' : targetId).slice(0, 128),
+        meta: JSON.stringify(metaObj || {}).slice(0, 4000),
+        userAgent: ua400(),
+        cookieId: state.cookieId,
+        createdAt: Date.now(),
+      };
+      fdb.collection('logs').add(data).catch(() => {});
+    } catch (e) { /* logging must never break the UI */ }
+  }
+
+  /* ── i18n apply ── */
+  function applyStaticI18n() {
+    document.title = t('doc.title');
+    $$('[data-i18n]').forEach((el) => { el.textContent = t(el.getAttribute('data-i18n')); });
+    $$('[data-i18n-attr]').forEach((el) => {
+      const spec = el.getAttribute('data-i18n-attr') || '';
+      spec.split(',').forEach((pair) => {
+        const bits = pair.split(':');
+        if (bits.length === 2) el.setAttribute(bits[0].trim(), t(bits[1].trim()));
+      });
+    });
+    const heroText = $('#authHeroText'); if (heroText) heroText.textContent = t('auth.hero');
+    renderBanners();
+    renderProfileUI();
+  }
+  function setLang(lang, persist) {
+    state.lang = (lang === 'ko') ? 'ko' : 'en';
+    setCookie('wm_lang', state.lang, 31536000);
+    try { localStorage.setItem('wm_lang', state.lang); } catch (e) {}
+    if (persist !== false && state.user && state.profile && state.profile.lang !== state.lang) {
+      rtdb.ref('users/' + state.user.uid).update({ lang: state.lang, lastSeenAt: Date.now(), lastUserAgent: ua400() }).catch(() => {});
+    }
+    applyStaticI18n();
+    rerenderCurrentView();
+  }
+  function setViewMode(mode) {
+    const m = (mode === 'desktop' || mode === 'mobile') ? mode : 'auto';
+    setCookie('wm_view_mode', m, 31536000);
+    try { localStorage.setItem('wm_view_mode', m); } catch (e) {}
+    const params = new URLSearchParams(location.search).toString();
+    const target = (m === 'desktop') ? 'desktop.html' : (m === 'mobile') ? 'mobile.html' : 'index.html';
+    location.href = target + (params ? '?' + params : '') + (location.hash || '');
+  }
+
+  /* ── banners & profile UI ── */
+  function renderBanners() {
+    const sc = state.siteControl;
+    const ro = $('#bannerReadOnly');
+    if (ro) { ro.hidden = !sc.readOnly; ro.textContent = t('banner.readOnly'); }
+    const lk = $('#bannerLockdown');
+    if (lk) {
+      const isStaff = state.role === 'admin' || state.role === 'subadmin';
+      lk.hidden = !(sc.lockdown && isStaff);
+      lk.textContent = t('banner.lockdownStaff');
+    }
+  }
+  function renderProfileUI() {
+    const name = state.profile ? (state.profile.displayName || (state.user && state.user.email) || t('profile.guest')) : (state.user ? state.user.email : t('profile.guest'));
+    const pn = $('#profileName'); if (pn) pn.textContent = name;
+    const pi = $('#profileInitial'); if (pi) pi.textContent = String(name || 'G').trim().charAt(0).toUpperCase() || 'G';
+    const pmName = $('#pmName'); if (pmName) pmName.textContent = name || '—';
+    const pmEmail = $('#pmEmail'); if (pmEmail) pmEmail.textContent = state.user ? (state.user.email || '') : '—';
+    const pmRole = $('#pmRole');
+    if (pmRole) {
+      if (state.user) {
+        const r = state.role === 'admin' ? 'admin' : state.role === 'subadmin' ? 'subadmin' : 'user';
+        pmRole.innerHTML = '<span class="role-badge ' + r + '">' + esc(t('profile.role.' + r)) + '</span>';
+      } else pmRole.innerHTML = '';
+    }
+    const pw = $('#pmChangePw'); if (pw) pw.hidden = !state.user;
+    const so = $('#pmSignOut'); if (so) so.hidden = !state.user;
+    const adminTab = $('#adminTab'); if (adminTab) adminTab.hidden = !(state.role === 'admin' || state.role === 'subadmin');
+    $$('#pmLangToggle .pm-opt').forEach((b) => b.classList.toggle('active', b.getAttribute('data-lang') === state.lang));
+    let curMode = 'auto';
+    try { curMode = localStorage.getItem('wm_view_mode') || getCookie('wm_view_mode') || 'auto'; } catch (e) {}
+    $$('#pmViewToggle .pm-opt').forEach((b) => b.classList.toggle('active', b.getAttribute('data-viewmode') === curMode));
+  }
+
+  /* ── views ── */
+  const ALL_VIEWS = ['view-lockdown', 'view-auth', 'view-gate', 'view-manual', 'view-post', 'view-create', 'view-activity', 'view-shares', 'view-notfound'];
+  function showView(id) {
+    ALL_VIEWS.forEach((v) => { const el = document.getElementById(v); if (el) el.hidden = (v !== id); });
+  }
+  function setActiveTab(tab) {
+    state.activeTab = tab;
+    $$('#mainTabs .tab').forEach((el) => el.classList.toggle('active', el.getAttribute('data-tab') === tab));
+  }
+  function setHash(h) {
+    try { history.replaceState(null, '', location.pathname + location.search + (h || '')); } catch (e) {}
+  }
+  function rerenderCurrentView() {
+    if (state.access !== 'ok') { renderAccessScreen(); return; }
+    if (state.view === 'manual') { renderManual(); }
+    else if (state.view === 'post' && state.selectedPost) { renderPostDetail(state.selectedPost, state.shareBanner ? { share: state.shareBanner } : {}); }
+    else if (state.view === 'create') { renderEditor(); }
+    else if (state.view === 'activity') { renderActivity(); }
+    else if (state.view === 'shares') { renderShares(); }
+  }
+
+  /* ── access screening ── */
+  function computeAccess() {
+    const sc = state.siteControl;
+    const role = state.role;
+    const isStaff = role === 'admin' || role === 'subadmin';
+    if (sc.lockdown && !isStaff) return 'lockdown';
+    if (!state.user) return 'auth';
+    if (role === 'admin') return 'ok';
+    const p = state.profile;
+    if (!p) return 'loading';
+    if (p.status === 'pending') return 'pending';
+    if (p.status === 'rejected') return 'rejected';
+    const r = p.restrictions || {};
+    if (r.banned) return 'banned';
+    if ((r.timeoutUntil || 0) > Date.now()) return 'timeout';
+    if (p.status !== 'approved') return 'pending';
+    return 'ok';
+  }
+  function renderAccessScreen() {
+    const access = state.access;
+    if (access === 'lockdown') {
+      showView('view-lockdown');
+      const msgEl = $('#lockdownMessage');
+      if (msgEl) msgEl.textContent = state.siteControl.maintenanceMessage || t('lockdown.defaultMessage');
+      setActiveTab('');
+      return;
+    }
+    if (access === 'auth') {
+      if (state.shareRoute) { handleShareRoute(state.shareRoute); return; }
+      showView('view-auth');
+      setActiveTab('');
+      return;
+    }
+    if (access === 'loading') { return; }
+    if (access === 'pending' || access === 'rejected' || access === 'banned' || access === 'timeout') {
+      showView('view-gate');
+      setActiveTab('');
+      const icon = $('#gateIcon'), title = $('#gateTitle'), text = $('#gateText');
+      if (access === 'pending') { icon.textContent = '⏳'; title.textContent = t('gate.pendingTitle'); text.textContent = t('gate.pendingText'); }
+      if (access === 'rejected') { icon.textContent = '⛔'; title.textContent = t('gate.rejectedTitle'); text.textContent = t('gate.rejectedText'); }
+      if (access === 'banned') { icon.textContent = '🚫'; title.textContent = t('gate.bannedTitle'); text.textContent = t('gate.bannedText'); }
+      if (access === 'timeout') {
+        icon.textContent = '⏱'; title.textContent = t('gate.timeoutTitle');
+        text.textContent = t('gate.timeoutText', { time: fmtDate((state.profile.restrictions || {}).timeoutUntil || 0) });
+      }
+      return;
+    }
+    // ok → restore current view
+    if (state.view === 'post' && state.selectedPost) { showView('view-post'); }
+    else if (state.view === 'create') { showView('view-create'); }
+    else if (state.view === 'activity') { showView('view-activity'); renderActivity(); }
+    else if (state.view === 'shares') { showView('view-shares'); ensureShareData(); renderShares(); }
+    else { state.view = 'manual'; showView('view-manual'); setActiveTab('manual'); if (!state.postsLoaded) loadPosts(); else renderManual(); }
+  }
+  function evaluateAccess() {
+    const next = computeAccess();
+    const prev = state.access;
+    state.access = next;
+    if (next === 'ok' && prev !== 'ok') {
+      renderProfileUI();
+      renderBanners();
+      ensureShareData();
+      if (!state.postsLoaded) loadPosts();
+      else rerenderCurrentView();
+      // if user opened an explicit deep link while loading, honor it
+      applyDeepLinkOnce();
+      return;
+    }
+    if (next === 'ok') { renderProfileUI(); renderBanners(); return; }
+    renderProfileUI();
+    renderBanners();
+    renderAccessScreen();
+  }
+
+  /* ── deep links ── */
+  let deepLinkApplied = false;
+  function applyDeepLinkOnce() {
+    if (deepLinkApplied) return;
+    deepLinkApplied = true;
+    const postParam = state.pendingPostId;
+    if (postParam) { state.pendingPostId = null; openPost(postParam); }
+  }
+
+  /* ── data: posts ── */
+  async function loadPosts() {
+    state.postsError = '';
+    try {
+      const snap = await fdb.collection('posts').where('deleted', '==', false).get();
+      state.posts = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      state.postsLoaded = true;
+    } catch (e) {
+      console.error('[WM] loadPosts failed', e);
+      state.postsError = String(e && e.message ? e.message : e);
+      state.postsLoaded = true;
+      toast(t('auth.errGeneric'), 'red');
+    }
+    if (state.view === 'manual' && state.access === 'ok') renderManual();
+  }
+  async function getPost(id) {
+    const cached = state.posts.find((p) => p.id === id);
+    if (cached) return cached;
+    try {
+      const snap = await fdb.collection('posts').doc(id).get();
+      if (snap.exists) return Object.assign({ id: snap.id }, snap.data());
+    } catch (e) { /* denied or missing */ }
+    return null;
+  }
+  function postTitle(p) { return state.lang === 'ko' ? (p.title_ko || p.title_en || '') : (p.title_en || p.title_ko || ''); }
+  function postSummary(p) { return state.lang === 'ko' ? (p.summary_ko || p.summary_en || '') : (p.summary_en || p.summary_ko || ''); }
+  function postBody(p) { return state.lang === 'ko' ? (p.body_ko || p.body_en || '') : (p.body_en || p.body_ko || ''); }
+  function blockLabel(b) { return state.lang === 'ko' ? (b.label_ko || b.label_en || '') : (b.label_en || b.label_ko || ''); }
+  function postMatches(p, q) {
+    if (!q) return true;
+    const needle = q.toLowerCase();
+    const parts = [p.title_en, p.title_ko, p.summary_en, p.summary_ko, p.category, p.authorName].concat(p.tags || []);
+    (p.codeBlocks || []).forEach((b) => { parts.push(b.label_en, b.label_ko, b.code, b.recoveryCode); });
+    (p.toolLinks || []).forEach((tl) => { parts.push(tl.name, tl.desc_en, tl.desc_ko, tl.url); });
+    (p.qa || []).forEach((qa) => { parts.push(qa.q_en, qa.q_ko, qa.a_en, qa.a_ko); });
+    return parts.some((x) => String(x || '').toLowerCase().indexOf(needle) >= 0);
+  }
+
+  /* ── render manual ── */
+  function renderManual() {
+    showView('view-manual');
+    setActiveTab('manual');
+    const catWrap = $('#filterCategory'), shellWrap = $('#filterShell'), grid = $('#postGrid'), empty = $('#manualEmpty'), countEl = $('#searchCount');
+    if (!grid) return;
+    const cats = ['all'];
+    state.posts.forEach((p) => { if (p.category && cats.indexOf(p.category) < 0) cats.push(p.category); });
+    if (catWrap) {
+      catWrap.innerHTML = cats.map((c) => '<button class="pill' + (state.filters.category === c ? ' active' : '') + '" data-cat="' + escAttr(c) + '">' + esc(c === 'all' ? t('manual.catAll') : catLabel(c)) + '</button>').join('');
+    }
+    const shells = ['all', 'cmd', 'powershell', 'both', 'tool'];
+    if (shellWrap) {
+      shellWrap.innerHTML = shells.map((s) => '<button class="pill shell-' + escAttr(s) + (state.filters.shell === s ? ' active' : '') + '" data-shell="' + escAttr(s) + '">' + esc(s === 'all' ? t('manual.shellAll') : t('manual.shell.' + s)) + '</button>').join('');
+    }
+    const q = (state.filters.q || '').trim();
+    const filtered = state.posts.filter((p) => {
+      if (state.filters.category !== 'all' && p.category !== state.filters.category) return false;
+      if (state.filters.shell !== 'all' && p.shell !== state.filters.shell) return false;
+      return postMatches(p, q);
+    });
+    if (countEl) countEl.textContent = t('manual.count', { n: filtered.length });
+    const si = $('#searchInput');
+    if (si && si.value !== state.filters.q) si.value = state.filters.q;
+    const sc = $('#searchClear'); if (sc) sc.hidden = !state.filters.q;
+    if (!filtered.length) {
+      grid.innerHTML = '';
+      if (empty) empty.hidden = false;
+      return;
+    }
+    if (empty) empty.hidden = true;
+    grid.innerHTML = filtered.map((p) => {
+      const tags = (p.tags || []).slice(0, 4).map((tg) => '<span class="tag-chip">#' + esc(tg) + '</span>').join('');
+      return '<article class="post-card" data-id="' + escAttr(p.id) + '" tabindex="0">' +
+        '<div class="post-card-top"><span class="badge cat">' + esc(catLabel(p.category || 'general')) + '</span>' +
+        '<span class="badge ' + escAttr(p.shell || 'cmd') + '">' + esc(p.shell || 'cmd') + '</span></div>' +
+        '<h3 class="post-card-title">' + esc(postTitle(p)) + '</h3>' +
+        '<p class="post-card-summary">' + esc(postSummary(p)) + '</p>' +
+        '<div class="post-card-foot"><span>' + esc(t('post.views', { n: p.viewCount || 0 })) + ' · ' + esc(t('post.copies', { n: p.copyCount || 0 })) + '</span><span>' + tags + '</span></div>' +
+        '</article>';
+    }).join('');
+  }
+
+  /* ── post detail rendering ── */
+  function highlightCode(code) {
+    const lines = String(code === undefined || code === null ? '' : code).split('\n');
+    return lines.map((line) => {
+      const trimmed = line.trim();
+      const lead = line.slice(0, line.length - line.trimStart().length);
+      if (!trimmed) return '';
+      if (/^rem(\s|$)/i.test(trimmed) || trimmed.charAt(0) === '#' || trimmed.indexOf('::') === 0 || trimmed.indexOf('<!--') === 0) {
+        return esc(line).replace(/^(\s*)/, '$1');
+      }
+      const tokens = trimmed.split(/(\s+)/);
+      let firstWord = true;
+      const out = tokens.map((tok) => {
+        if (/^\s+$/.test(tok) || tok === '') return tok;
+        let cls = '';
+        if (firstWord) { firstWord = false; cls = 'tk-cmd'; }
+        else if (/^[{][A-Za-z0-9-]+[}]$/.test(tok) || /^%[A-Za-z0-9_]+%$/.test(tok)) cls = 'tk-var';
+        else if (/^["']/.test(tok)) cls = 'tk-str';
+        else if (/^--?[A-Za-z]/.test(tok) || /^\/[A-Za-z]/.test(tok)) cls = 'tk-flag';
+        else if (/^[A-Za-z]:\\/.test(tok) || tok.indexOf('\\') >= 0) cls = 'tk-path';
+        else if (/^<[/!?]?[A-Za-z]/.test(tok)) cls = 'tk-str';
+        else if (/^[0-9]+([.,][0-9]+)*$/.test(tok)) cls = 'tk-num';
+        else if (/^['"][^'"]*['"]$/.test(tok)) cls = 'tk-str';
+        return cls ? '<span class="' + cls + '">' + esc(tok) + '</span>' : esc(tok);
+      }).join('');
+      return lead + out;
+    }).join('\n');
+  }
+  function inlineMd(escaped) {
+    return escaped
+      .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  }
+  function renderBody(text) {
+    const raw = String(text || '').replace(/\r\n/g, '\n');
+    const lines = raw.split('\n');
+    let html = '';
+    let listType = null; // 'ul' | 'ol'
+    let inFence = false;
+    let fenceBuf = [];
+    let paraBuf = [];
+    const flushPara = () => {
+      if (paraBuf.length) { html += '<p>' + inlineMd(esc(paraBuf.join(' '))) + '</p>'; paraBuf = []; }
+    };
+    const closeList = () => { if (listType) { html += '</' + listType + '>'; listType = null; } };
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^```/.test(line.trim())) {
+        flushPara(); closeList();
+        if (!inFence) { inFence = true; fenceBuf = []; }
+        else { inFence = false; html += '<pre class="code-pre" style="border:1px solid var(--border);border-radius:10px;margin:0 0 12px">' + esc(fenceBuf.join('\n')) + '</pre>'; fenceBuf = []; }
+        continue;
+      }
+      if (inFence) { fenceBuf.push(line); continue; }
+      const trimmed = line.trim();
+      if (!trimmed) { flushPara(); closeList(); continue; }
+      if (/^#{3,4}\s+/.test(trimmed)) {
+        flushPara(); closeList();
+        const isH3 = /^###\s/.test(trimmed) && !/^####\s/.test(trimmed);
+        html += (isH3 ? '<h3>' : '<h4>') + inlineMd(esc(trimmed.replace(/^#{3,4}\s+/, ''))) + (isH3 ? '</h3>' : '</h4>');
+        continue;
+      }
+      if (/^[-*]\s+/.test(trimmed)) {
+        flushPara();
+        if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
+        html += '<li>' + inlineMd(esc(trimmed.replace(/^[-*]\s+/, ''))) + '</li>';
+        continue;
+      }
+      const om = trimmed.match(/^(\d+)\.\s+(.*)$/);
+      if (om) {
+        flushPara();
+        if (listType !== 'ol') { closeList(); html += '<ol>'; listType = 'ol'; }
+        html += '<li>' + inlineMd(esc(om[2])) + '</li>';
+        continue;
+      }
+      closeList();
+      paraBuf.push(trimmed);
+    }
+    if (inFence && fenceBuf.length) html += '<pre class="code-pre">' + esc(fenceBuf.join('\n')) + '</pre>';
+    flushPara(); closeList();
+    return html;
+  }
+
+  function recoveryBadgeHtml(opt, code, copyAttr) {
+    if (opt === 'recoverable') {
+      return '<div class="rec-row"><span class="rec-label">' + esc(t('post.recoveryLabel')) + '</span>' +
+        '<span class="rec-code">💡 ' + esc(code) + '</span>' +
+        '<button class="copy-btn" data-copy-rec="' + escAttr(code) + '" type="button"><span class="copy-label">' + esc(t('common.copy')) + '</span></button></div>';
+    }
+    if (opt === 'irreversible') {
+      return '<div class="rec-row"><span class="rec-label">' + esc(t('post.recoveryLabel')) + '</span><span class="rec-code irreversible">⛔ ' + esc(t('post.recoveryIrreversible')) + '</span></div>';
+    }
+    return '<div class="rec-row"><span class="rec-label">' + esc(t('post.recoveryLabel')) + '</span><span class="rec-code none">' + esc(t('post.recoveryNone')) + '</span></div>';
+  }
+
+  function canEditPost(p) {
+    if (!state.user || !state.profile) return false;
+    if (state.siteControl.readOnly || state.siteControl.lockdown) return false;
+    if (state.role === 'admin') return true;
+    const r = state.profile.restrictions || {};
+    if (state.profile.status !== 'approved' || r.banned || r.canEditOwn === false || (r.timeoutUntil || 0) > Date.now()) return false;
+    return p.authorUid === state.user.uid;
+  }
+  function canDeleteOwnPost(p) {
+    return canEditPost(p) && state.siteControl && !state.siteControl.readOnly && !state.siteControl.lockdown;
+  }
+
+  function renderPostDetail(post, opts) {
+    opts = opts || {};
+    const root = $('#postDetail');
+    if (!root) return;
+    showView('view-post');
+    setActiveTab(state.activeTab === 'activity' || state.activeTab === 'shares' ? state.activeTab : 'manual');
+    const share = opts.share || null;
+    const blocks = post.codeBlocks || [];
+    const tools = post.toolLinks || [];
+    const confer = post.confer || [];
+    const qa = post.qa || [];
+    let html = '<div class="post-wrap" data-post-id="' + escAttr(post.id) + '">';
+    html += '<div class="post-topbar"><button class="btn ghost small" id="postBackBtn" type="button">← ' + esc(t('post.back')) + '</button><div class="post-actions">';
+    if (canEditPost(post)) html += '<button class="btn small" id="postEditBtn" type="button">✎ ' + esc(t('post.edit')) + '</button>';
+    if (canDeleteOwnPost(post)) html += '<button class="btn small danger" id="postDeleteBtn" type="button">🗑 ' + esc(t('post.delete')) + '</button>';
+    html += '<button class="btn small primary" id="postShareBtn" type="button">🔗 ' + esc(t('post.share')) + '</button>';
+    html += '</div></div>';
+    if (share) {
+      html += '<div class="share-banner">🔗 <span>' + esc(t('share.banner')) + ' · ' + esc(t('share.createdBy', { name: share.link && share.link.creatorName ? share.link.creatorName : (share.link ? String(share.link.creatorUid || '').slice(0, 12) : '') })) + '</span></div>';
+    }
+    html += '<header class="post-header">';
+    html += '<div class="post-card-top"><span class="badge cat">' + esc(catLabel(post.category || 'general')) + '</span><span class="badge ' + escAttr(post.shell || 'cmd') + '">' + esc(post.shell || 'cmd') + '</span></div>';
+    html += '<h1 class="post-title">' + esc(postTitle(post)) + '</h1>';
+    html += '<p class="post-summary">' + esc(postSummary(post)) + '</p>';
+    html += '<div class="post-meta"><span>' + esc(t('post.by', { name: post.authorName || 'JJY' })) + '</span><span>' + esc(t('post.updated', { date: fmtDateShort(post.updatedAt || post.createdAt) })) + '</span><span id="postViewCount">' + esc(t('post.views', { n: post.viewCount || 0 })) + '</span><span id="postCopyCount">' + esc(t('post.copies', { n: post.copyCount || 0 })) + '</span></div>';
+    if ((post.tags || []).length) html += '<div class="post-tags">' + post.tags.map((tg) => '<span class="tag-chip">#' + esc(tg) + '</span>').join('') + '</div>';
+    html += '</header>';
+    html += '<div class="post-body">' + renderBody(postBody(post)) + '</div>';
+    if (confer.length) {
+      html += '<div style="margin:16px 0 4px"><button class="cf-btn" id="cfBtn" type="button">📎 ' + esc(t('post.cfButton')) + ' <span class="cf-count">' + confer.length + '</span></button></div>';
+    }
+    if (blocks.length) {
+      html += '<h3 class="post-section-title">' + esc(t('post.codeTitle')) + '</h3>';
+      blocks.forEach((b, i) => {
+        html += '<div class="code-card" data-block="' + i + '">';
+        html += '<div class="code-head"><span class="code-dots"><i></i><i></i><i></i></span><span class="code-label">' + esc(blockLabel(b) || ('#' + (i + 1))) + '</span>' +
+          '<span class="code-shell-badge ' + escAttr(b.shell || 'cmd') + '">' + esc(b.shell || 'cmd') + '</span>' +
+          '<button class="copy-btn" type="button" data-copy-code="' + i + '"><span class="copy-label">' + esc(t('common.copy')) + '</span></button></div>';
+        html += '<pre class="code-pre">' + highlightCode(b.code || '') + '</pre>';
+        html += '<div class="code-recovery">' + recoveryBadgeHtml(b.recoveryOption || 'none', b.recoveryCode || '') + '</div>';
+        html += '</div>';
+      });
+    }
+    if (tools.length) {
+      html += '<h3 class="post-section-title">' + esc(t('post.toolsTitle')) + '</h3><div class="tool-links">';
+      tools.forEach((tl, i) => {
+        const desc = state.lang === 'ko' ? (tl.desc_ko || tl.desc_en || '') : (tl.desc_en || tl.desc_ko || '');
+        html += '<button class="tool-link-btn" type="button" data-tool-idx="' + i + '"><span class="tool-link-ico">🔗</span><span class="tool-link-body"><span class="tool-link-name">' + esc(tl.name || tl.url) + '</span><span class="tool-link-desc">' + esc(desc) + '</span></span><span class="tool-link-arrow">↗</span></button>';
+      });
+      html += '</div>';
+    }
+    if (qa.length) {
+      html += '<h3 class="post-section-title">' + esc(t('post.qaTitle')) + '</h3><div class="qa-list">';
+      qa.forEach((item, i) => {
+        const q = state.lang === 'ko' ? (item.q_ko || item.q_en || '') : (item.q_en || item.q_ko || '');
+        const a = state.lang === 'ko' ? (item.a_ko || item.a_en || '') : (item.a_en || item.a_ko || '');
+        html += '<div class="qa-item" data-qa="' + i + '"><button class="qa-q" type="button" data-qa-toggle="' + i + '" aria-expanded="false"><span>' + esc(q) + '</span><span class="qa-arrow">▾</span></button><div class="qa-a">' + esc(a) + '</div></div>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+    root.innerHTML = html;
+
+    /* bindings */
+    const back = $('#postBackBtn', root);
+    if (back) back.addEventListener('click', () => { state.shareBanner = null; state.selectedPost = null; navigateTab('manual'); });
+    const editBtn = $('#postEditBtn', root);
+    if (editBtn) editBtn.addEventListener('click', () => startEditPost(post));
+    const delBtn = $('#postDeleteBtn', root);
+    if (delBtn) delBtn.addEventListener('click', () => softDeleteOwnPost(post));
+    const shareBtn = $('#postShareBtn', root);
+    if (shareBtn) shareBtn.addEventListener('click', () => createShare(post));
+    const cfBtn = $('#cfBtn', root);
+    if (cfBtn) cfBtn.addEventListener('click', () => openConferModal(post));
+    $$('[data-copy-code]', root).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const idx = Number(btn.getAttribute('data-copy-code'));
+        const b = blocks[idx];
+        if (!b) return;
+        await copyWithButton(b.code || '', btn, btn.querySelector('.copy-label'));
+        logCodeCopy(post, b);
+      });
+    });
+    $$('[data-copy-rec]', root).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const txt = btn.getAttribute('data-copy-rec') || '';
+        await copyWithButton(txt, btn, btn.querySelector('.copy-label'));
+      });
+    });
+    $$('[data-tool-idx]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tl = tools[Number(btn.getAttribute('data-tool-idx'))];
+        if (tl) openTrustModal(tl.url, tl.name || tl.url);
+      });
+    });
+    $$('[data-qa-toggle]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = btn.closest('.qa-item');
+        const open = item.classList.toggle('open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    });
+  }
+
+  function logCodeCopy(post, block) {
+    if (!state.user) return;
+    const uid = state.user.uid;
+    const entry = {
+      postId: post.id, postTitle: postTitle(post).slice(0, 300), code: block.code || '',
+      shell: block.shell || 'cmd', recoveryOption: block.recoveryOption || 'none',
+      recoveryCode: block.recoveryCode || '', copiedAt: Date.now(), userAgent: ua400(), cookieId: state.cookieId,
+    };
+    fdb.collection('users').doc(uid).collection('activity_codes').add(entry).catch((e) => console.warn('[WM] activity_codes write failed', e));
+    post.copyCount = (post.copyCount || 0) + 1;
+    fdb.collection('posts').doc(post.id).update({ copyCount: post.copyCount }).catch(() => {});
+    const cc = $('#postCopyCount'); if (cc) cc.textContent = t('post.copies', { n: post.copyCount });
+    logAction('code.copy', 'code', post.id, { shell: entry.shell, recoveryOption: entry.recoveryOption });
+  }
+  function recordView(post, shareId) {
+    if (!state.user) return;
+    const uid = state.user.uid;
+    const entry = { postId: post.id, postTitle: postTitle(post).slice(0, 300), shareId: shareId || '', viewedAt: Date.now(), userAgent: ua400(), cookieId: state.cookieId };
+    fdb.collection('users').doc(uid).collection('activity_views').add(entry).catch((e) => console.warn('[WM] activity_views write failed', e));
+    const nextCount = (post.viewCount || 0) + 1;
+    post.viewCount = nextCount;
+    fdb.collection('posts').doc(post.id).update({ viewCount: nextCount }).catch(() => {});
+    const vc = $('#postViewCount'); if (vc) vc.textContent = t('post.views', { n: nextCount });
+    logAction('post.view', 'post', post.id, shareId ? { shareId } : {});
+  }
+
+  async function openPost(postId, opts) {
+    opts = opts || {};
+    const post = await getPost(postId);
+    if (!post || post.deleted) {
+      showNotFound(t('post.notFoundTitle'), t('post.notFoundText'));
+      return;
+    }
+    state.selectedPost = post;
+    state.shareBanner = null;
+    state.view = 'post';
+    state.activeTab = (state.activeTab === 'activity' || state.activeTab === 'shares') ? state.activeTab : 'manual';
+    showView('view-post');
+    setActiveTab(state.activeTab || 'manual');
+    renderPostDetail(post, {});
+    setHash('#post=' + post.id);
+    if (!opts.skipLog) recordView(post, '');
+  }
+
+  async function softDeleteOwnPost(post) {
+    if (!state.user) return;
+    const now = Date.now();
+    try {
+      await fdb.collection('posts').doc(post.id).update({ deleted: true, deletedAt: now, deletedBy: state.user.uid, updatedAt: now });
+      post.deleted = true;
+      logAction('post.delete', 'post', post.id, { soft: true });
+      toast(t('post.deletedToast'), 'green');
+      state.posts = state.posts.filter((p) => p.id !== post.id);
+      state.selectedPost = null;
+      state.view = 'manual';
+      renderManual();
+      setHash('');
+    } catch (e) {
+      toast(t('auth.errGeneric'), 'red');
+    }
+  }
+
+  /* ── trust warning modal ── */
+  function openTrustModal(url, name) {
+    const continueLabel = state.lang === 'ko' ? '그래도 이동' : 'Continue anyway';
+    openModal(
+      '<div class="modal-head"><h3>' + esc(t('trust.title')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div>' +
+      '<div class="modal-body" style="text-align:center">' +
+      '<div class="trust-icon">⚠️</div>' +
+      '<div class="trust-text-ko">이 사이트는 정재윤 (Jeong Jae Yun) 이 신뢰하지 않았습니다.</div>' +
+      '<p class="trust-text-en">This site is not trusted by Jeong Jae Yun.</p>' +
+      '<div class="trust-url">' + esc(url) + '</div>' +
+      '</div>' +
+      '<div class="modal-foot"><button class="btn ghost" type="button" data-close>' + esc(t('trust.cancel')) + '</button>' +
+      '<button class="btn primary" type="button" id="trustContinueBtn" data-url="' + escAttr(url) + '" data-name="' + escAttr(name || '') + '">' + esc(continueLabel) + '</button></div>'
+    );
+    const cont = $('#trustContinueBtn');
+    if (cont) cont.addEventListener('click', () => {
+      const u = cont.getAttribute('data-url') || '';
+      const nm = cont.getAttribute('data-name') || '';
+      logAction('security.external_link_opened', 'toolLink', u.slice(0, 128), { name: nm });
+      try {
+        const w = window.open(u, '_blank', 'noopener,noreferrer');
+        if (w) { try { w.opener = null; } catch (e) {} }
+      } catch (e) { /* popup blocked */ }
+      closeModal();
+    });
+  }
+
+  /* ── confer modal ── */
+  function openConferModal(post) {
+    const confer = post.confer || [];
+    let body = '';
+    confer.forEach((c, i) => {
+      const part = state.lang === 'ko' ? (c.part_ko || c.part_en || '') : (c.part_en || c.part_ko || '');
+      body += '<div class="cf-item"><div class="cf-item-title">' + esc(c.title || '') + '</div>' +
+        (part ? '<div class="cf-item-part"><b>' + esc(t('cf.part')) + ':</b> ' + esc(part) + '</div>' : '') +
+        '<div class="cf-item-url">' + esc(c.url || '') + '</div>' +
+        '<button class="btn small" type="button" data-cf-open="' + i + '" data-url="' + escAttr(c.url || '') + '" data-name="' + escAttr(c.title || '') + '">' + esc(t('cf.open')) + ' ↗</button></div>';
+    });
+    if (!body) body = '<p class="gate-text">—</p>';
+    openModal('<div class="modal-head"><h3>📎 ' + esc(t('cf.title')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div><div class="modal-body">' + body + '</div>');
+    $$('[data-cf-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const url = btn.getAttribute('data-url');
+        const nm = btn.getAttribute('data-name');
+        closeModal();
+        if (url) openTrustModal(url, nm);
+      });
+    });
+  }
+
+  /* ── share creation / share modal ── */
+  function shareUrl(id) {
+    const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+    return base + 'share?id=' + encodeURIComponent(id);
+  }
+  async function createShare(post) {
+    if (!state.user || !state.profile) { toast(t('post.shareBlocked'), 'red'); return; }
+    if (state.siteControl.readOnly || state.siteControl.lockdown) {
+      toast(t('toast.blockedReadOnly'), 'red');
+      logAction('security.share_blocked', 'post', post.id, { reason: state.siteControl.readOnly ? 'readOnly' : 'lockdown' });
+      return;
+    }
+    if (state.role !== 'admin') {
+      const r = state.profile.restrictions || {};
+      if (state.profile.status !== 'approved' || r.banned || r.canShare === false || (r.timeoutUntil || 0) > Date.now()) {
+        toast(t('post.shareBlocked'), 'red');
+        return;
+      }
+    }
+    const uid = state.user.uid;
+    const today = localDateStr();
+    let used = 0;
+    try {
+      const qs = await rtdb.ref('shareQuota/' + uid + '/' + today).once('value');
+      used = Number(qs.val() || 0);
+    } catch (e) { used = 0; }
+    const limit = Number(state.siteControl.dailyShareLimit === undefined || state.siteControl.dailyShareLimit === null ? 5 : state.siteControl.dailyShareLimit);
+    if (used >= limit) {
+      toast(t('share.quotaReached'), 'red');
+      logAction('security.share_quota_exceeded', 'post', post.id, { used: used, limit: limit });
+      return;
+    }
+    const shareId = 'sh_' + randomId(12);
+    const now = Date.now();
+    const link = { creatorUid: uid, postId: post.id, createdAt: now, deleted: false, deletedAt: 0, deletedBy: '', clickCount: 0, quotaDate: today };
+    const updates = {};
+    updates['shareLinks/' + shareId] = link;
+    updates['shareQuota/' + uid + '/' + today] = used + 1;
+    try {
+      await rtdb.ref().update(updates);
+    } catch (e) {
+      toast(t('auth.errGeneric'), 'red');
+      logAction('security.share_create_denied', 'post', post.id, { code: String(e && e.code ? e.code : e) });
+      return;
+    }
+    logAction('share.create', 'shareLink', shareId, { postId: post.id });
+    openShareModal(shareUrl(shareId), used + 1, limit);
+  }
+  function openShareModal(url, used, limit) {
+    openModal(
+      '<div class="modal-head"><h3>🔗 ' + esc(t('share.title')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="field"><label>' + esc(t('share.linkLabel')) + '</label><div class="share-link-box"><input type="text" id="shareUrlInput" readonly value="' + escAttr(url) + '"><button class="btn primary" type="button" id="shareCopyBtn">📋 ' + esc(t('share.copy')) + '</button></div></div>' +
+      (used !== undefined ? '<p class="gate-text" style="margin:10px 0 0;font-size:12.5px">' + esc(t('share.quotaInfo', { used: used, limit: limit })) + '</p>' : '') +
+      '</div>'
+    );
+    const cp = $('#shareCopyBtn');
+    if (cp) cp.addEventListener('click', async () => { await copyWithButton(url, cp, null); });
+  }
+
+  /* ── share link route ── */
+  async function handleShareRoute(shareId) {
+    state.shareRoute = shareId;
+    state.access = state.access || 'auth';
+    if (state.access === 'lockdown') { renderAccessScreen(); return; }
+    let link = null;
+    try { const snap = await rtdb.ref('shareLinks/' + shareId).once('value'); link = snap.val(); } catch (e) { link = null; }
+    if (!link) { showNotFound(t('share.notFoundTitle'), t('share.notFoundText')); return; }
+    if (link.deleted) { showNotFound(t('share.deletedTitle'), t('share.deletedText')); return; }
+    let post = null;
+    try {
+      const ps = await fdb.collection('posts').doc(link.postId).get();
+      if (ps.exists) post = Object.assign({ id: ps.id }, ps.data());
+    } catch (e) { post = null; }
+    if (!post || post.deleted) { showNotFound(t('share.notFoundTitle'), t('share.notFoundText')); return; }
+    // tracking (once per share id per page load)
+    if (state.shareTracked !== shareId) {
+      state.shareTracked = shareId;
+      try { await rtdb.ref('shareLinks/' + shareId).update({ clickCount: (Number(link.clickCount) || 0) + 1 }); } catch (e) {}
+      try {
+        await fdb.collection('shareVisits').add({
+          shareId: shareId, postId: link.postId, creatorUid: link.creatorUid,
+          visitorUid: state.user ? state.user.uid : '', cookieId: state.cookieId,
+          visitedAt: Date.now(), userAgent: ua400(), referrer: String(document.referrer || '').slice(0, 500),
+        });
+      } catch (e) { console.warn('[WM] shareVisits write failed', e); }
+      if (state.user) {
+        logAction('share.visit', 'shareLink', shareId, { postId: link.postId });
+        recordView(post, shareId);
+      }
+    }
+    state.selectedPost = post;
+    state.shareBanner = { shareId: shareId, link: link };
+    state.view = 'post';
+    showView('view-post');
+    renderPostDetail(post, { share: state.shareBanner });
+    setHash('#post=' + post.id);
+  }
+
+  /* ── not found view ── */
+  function showNotFound(title, text) {
+    showView('view-notfound');
+    const tt = $('#notFoundTitle'), tx = $('#notFoundText');
+    if (tt) tt.textContent = title;
+    if (tx) tx.textContent = text;
+  }
+
+  /* ── activity view ── */
+  async function loadActivity() {
+    if (!state.user) return;
+    const uid = state.user.uid;
+    state.activity = { codes: [], views: [], loaded: true };
+    try {
+      const cs = await fdb.collection('users').doc(uid).collection('activity_codes').get();
+      state.activity.codes = cs.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.copiedAt || 0) - (a.copiedAt || 0));
+    } catch (e) { state.activity.codes = []; }
+    try {
+      const vs = await fdb.collection('users').doc(uid).collection('activity_views').get();
+      state.activity.views = vs.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.viewedAt || 0) - (a.viewedAt || 0));
+    } catch (e) { state.activity.views = []; }
+    if (state.view === 'activity') renderActivity();
+  }
+  function renderActivity() {
+    showView('view-activity');
+    setActiveTab('activity');
+    $$('#activitySubtabs .subtab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-acttab') === state.activityTab));
+    const root = $('#activityRoot');
+    if (!root) return;
+    if (state.activityTab === 'codes') {
+      const list = state.activity.codes || [];
+      if (!list.length) { root.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>' + esc(t('activity.emptyCodes')) + '</p></div>'; return; }
+      root.innerHTML = list.map((c) => {
+        let recHtml = '';
+        if (c.recoveryOption === 'recoverable') {
+          recHtml = '<div class="act-box rec"><div class="act-box-label">' + esc(t('activity.recoveryLabel')) + '</div><div class="act-rec-code">💡 ' + esc(c.recoveryCode || '') + '</div></div>';
+        } else if (c.recoveryOption === 'irreversible') {
+          recHtml = '<div class="act-box rec bad"><div class="act-box-label">' + esc(t('activity.recoveryLabel')) + '</div><div class="act-rec-code">⛔ ' + esc(t('activity.irreversible')) + '</div></div>';
+        } else {
+          recHtml = '<div class="act-box"><div class="act-box-label">' + esc(t('activity.recoveryLabel')) + '</div><div class="act-rec-code" style="color:var(--muted);font-family:var(--sans)">' + esc(t('activity.none')) + '</div></div>';
+        }
+        return '<div class="activity-card" data-code-id="' + escAttr(c.id) + '">' +
+          '<div class="activity-head"><button class="activity-post-link" type="button" data-open-post="' + escAttr(c.postId) + '">' + esc(c.postTitle || c.postId) + '</button><span>' + esc(fmtDate(c.copiedAt)) + '</span></div>' +
+          '<div class="activity-cols">' +
+          '<div class="act-box"><div class="act-box-label">' + esc(t('activity.copiedCode')) + ' · ' + esc(c.shell || 'cmd') + '</div><pre class="act-code">' + esc(c.code || '') + '</pre></div>' +
+          recHtml + '</div></div>';
+      }).join('');
+    } else {
+      const list = state.activity.views || [];
+      if (!list.length) { root.innerHTML = '<div class="empty-state"><div class="empty-icon">👁</div><p>' + esc(t('activity.emptyViews')) + '</p></div>'; return; }
+      root.innerHTML = list.map((v) => {
+        const via = v.shareId ? '<span class="badge both">' + esc(t('activity.viaShare')) + '</span>' : '<span class="badge">' + esc(t('activity.direct')) + '</span>';
+        return '<div class="activity-card" data-view-id="' + escAttr(v.id) + '">' +
+          '<div class="activity-head"><button class="activity-post-link" type="button" data-open-post="' + escAttr(v.postId) + '">' + esc(v.postTitle || v.postId) + '</button><span>' + esc(fmtDate(v.viewedAt)) + '</span></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' + via + (v.shareId ? '<span class="tag-chip">' + esc(String(v.shareId).slice(0, 20)) + '</span>' : '') + '</div>' +
+          '</div>';
+      }).join('');
+    }
+  }
+
+  /* ── shares view ── */
+  function ensureShareData() {
+    if (state.shareListenersAttached) return;
+    state.shareListenersAttached = true;
+    rtdb.ref('shareLinks').on('value', (snap) => {
+      state.shareLinks = snap.val() || {};
+      if (state.view === 'shares' && state.access === 'ok') renderShares();
+    }, () => {});
+    if (state.user) {
+      rtdb.ref('shareQuota/' + state.user.uid).on('value', (snap) => {
+        state.myQuota = snap.val() || {};
+        if (state.view === 'shares' && state.access === 'ok') renderShares();
+      }, () => {});
+    }
+  }
+  function renderShares() {
+    showView('view-shares');
+    setActiveTab('shares');
+    const uid = state.user ? state.user.uid : '';
+    const today = localDateStr();
+    const used = Number(state.myQuota[today] || 0);
+    const limit = Number(state.siteControl.dailyShareLimit === undefined || state.siteControl.dailyShareLimit === null ? 5 : state.siteControl.dailyShareLimit);
+    const qb = $('#quotaBar');
+    if (qb) qb.innerHTML = esc(t('shares.quota', { used: used, limit: limit })).replace(String(used), '<b>' + used + '</b>');
+    const root = $('#sharesRoot');
+    if (!root) return;
+    const mine = Object.keys(state.shareLinks).map((id) => Object.assign({ id: id }, state.shareLinks[id] || {}))
+      .filter((l) => l.creatorUid === uid).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (!mine.length) { root.innerHTML = '<div class="empty-state"><div class="empty-icon">🔗</div><p>' + esc(t('shares.empty')) + '</p></div>'; return; }
+    root.innerHTML = mine.map((l) => {
+      const post = state.posts.find((p) => p.id === l.postId);
+      const title = post ? postTitle(post) : t('shares.unknownPost');
+      const url = shareUrl(l.id);
+      return '<div class="share-card' + (l.deleted ? ' deleted' : '') + '" data-share-id="' + escAttr(l.id) + '">' +
+        '<div class="share-card-top"><button class="share-post-title" type="button" data-open-post="' + escAttr(l.postId) + '">' + esc(title) + '</button>' +
+        (l.deleted ? '<span class="badge deleted">' + esc(t('shares.deletedBadge')) + '</span>' : '<span class="badge recoverable">' + esc(t('shares.clicks', { n: l.clickCount || 0 })) + '</span>') + '</div>' +
+        '<div class="share-meta"><span>' + esc(t('shares.created', { date: fmtDate(l.createdAt) })) + '</span><span>' + esc(t('shares.clicks', { n: l.clickCount || 0 })) + '</span><span>' + esc(l.id) + '</span></div>' +
+        '<div class="share-actions"><span class="share-url">' + esc(url) + '</span></div>' +
+        '<div class="share-actions">' +
+        '<button class="btn small" type="button" data-share-copy="' + escAttr(l.id) + '">📋 ' + esc(t('shares.copy')) + '</button>' +
+        '<button class="btn small" type="button" data-share-open="' + escAttr(l.id) + '">↗ ' + esc(t('shares.open')) + '</button>' +
+        (l.deleted
+          ? '<button class="btn small green" type="button" data-share-restore="' + escAttr(l.id) + '">♻ ' + esc(t('shares.restore')) + '</button>'
+          : '<button class="btn small danger" type="button" data-share-delete="' + escAttr(l.id) + '">🗑 ' + esc(t('shares.delete')) + '</button>') +
+        '</div></div>';
+    }).join('');
+  }
+  async function shareLinkAction(action, id) {
+    if (!state.user) return;
+    const now = Date.now();
+    try {
+      if (action === 'delete') {
+        await rtdb.ref('shareLinks/' + id).update({ deleted: true, deletedAt: now, deletedBy: state.user.uid });
+        logAction('share.delete', 'shareLink', id, { soft: true });
+      } else if (action === 'restore') {
+        await rtdb.ref('shareLinks/' + id).update({ deleted: false, deletedAt: 0, deletedBy: '' });
+        logAction('share.restore', 'shareLink', id, {});
+      }
+    } catch (e) {
+      toast(t('auth.errGeneric'), 'red');
+    }
+  }
+
+  /* ── create/edit editor ── */
+  function emptyDraft() {
+    return {
+      id: null, title_en: '', title_ko: '', summary_en: '', summary_ko: '', category: 'bcd', shell: 'cmd', tags: '',
+      body_en: '', body_ko: '',
+      codeBlocks: [{ id: '', label_en: '', label_ko: '', shell: 'cmd', code: '', recoveryOption: '', recoveryCode: '' }],
+      toolLinks: [], confer: [], qa: []
+    };
+  }
+  function draftFromPost(p) {
+    return {
+      id: p.id, title_en: p.title_en || '', title_ko: p.title_ko || '', summary_en: p.summary_en || '', summary_ko: p.summary_ko || '',
+      category: p.category || 'bcd', shell: p.shell || 'cmd', tags: (p.tags || []).join(', '),
+      body_en: p.body_en || '', body_ko: p.body_ko || '',
+      codeBlocks: (p.codeBlocks || []).map((b) => ({ id: b.id || '', label_en: b.label_en || '', label_ko: b.label_ko || '', shell: b.shell || 'cmd', code: b.code || '', recoveryOption: b.recoveryOption || '', recoveryCode: b.recoveryCode || '' })),
+      toolLinks: (p.toolLinks || []).map((x) => ({ name: x.name || '', url: x.url || '', desc_en: x.desc_en || '', desc_ko: x.desc_ko || '' })),
+      confer: (p.confer || []).map((x) => ({ title: x.title || '', url: x.url || '', part_en: x.part_en || '', part_ko: x.part_ko || '' })),
+      qa: (p.qa || []).map((x) => ({ q_en: x.q_en || '', q_ko: x.q_ko || '', a_en: x.a_en || '', a_ko: x.a_ko || '' }))
+    };
+  }
+  function canUseEditor() {
+    if (!state.user || !state.profile) return false;
+    if (state.siteControl.readOnly) return false;
+    if (state.role === 'admin') return true;
+    const r = state.profile.restrictions || {};
+    if (state.profile.status !== 'approved' || r.banned || r.canCreate === false || (r.timeoutUntil || 0) > Date.now()) return false;
+    if (state.siteControl.lockdown) return false;
+    return true;
+  }
+  function startNewPost() {
+    state.editingPost = null;
+    state.draft = emptyDraft();
+    state.draftErrors = [];
+    state.view = 'create';
+    renderEditor();
+    setHash('#view=create');
+  }
+  function startEditPost(post) {
+    // editing an existing post: admin may edit anything; author needs canEditOwn
+    state.editingPost = post;
+    state.draft = draftFromPost(post);
+    state.draftErrors = [];
+    state.view = 'create';
+    renderEditor();
+    setHash('#view=create');
+  }
+  function editorInput(pathName, value, extra) {
+    const attrs = 'data-path="' + escAttr(pathName) + '"';
+    const ex = extra ? ' ' + extra : '';
+    return value;
+  }
+  function renderEditor() {
+    showView('view-create');
+    setActiveTab('create');
+    const root = $('#editorRoot');
+    if (!root) return;
+    if (!state.draft) state.draft = emptyDraft();
+    const d = state.draft;
+    const editing = !!state.editingPost;
+    const isAdmin = state.role === 'admin';
+    const blocked = editing ? !(isAdmin || canEditPost(state.editingPost)) : !canUseEditor();
+    const errPaths = new Set((state.draftErrors || []).map((e) => e.path));
+    const errCls = (p) => errPaths.has(p) ? ' input-error' : '';
+    let html = '<div class="editor-layout"><div class="editor-form">';
+    html += '<div class="page-head"><h1>' + esc(editing ? t('create.editTitle') : t('create.newTitle')) + '</h1></div>';
+    if (blocked) {
+      html += '<div class="validation-box">' + esc(editing ? t('create.blocked') : (state.siteControl.readOnly ? t('toast.blockedReadOnly') : (state.siteControl.lockdown ? t('toast.blockedLockdown') : t('create.blocked')))) + '</div>';
+    }
+    if ((state.draftErrors || []).length) {
+      html += '<div class="validation-box" id="editorErrors"><b>⚠</b><ul>' + state.draftErrors.map((e) => '<li>' + esc(e.msg) + '</li>').join('') + '</ul></div>';
+    }
+    html += '<div class="editor-section"><h3>' + esc(t('create.basicSection')) + '</h3>';
+    html += '<div class="two-col"><div class="field"><label>' + esc(t('create.titleEn')) + '</label><input type="text" maxlength="200" data-path="title_en" class="' + errCls('title_en').trim() + '" value="' + escAttr(d.title_en) + '"></div>';
+    html += '<div class="field"><label>' + esc(t('create.titleKo')) + '</label><input type="text" maxlength="200" data-path="title_ko" class="' + errCls('title_ko').trim() + '" value="' + escAttr(d.title_ko) + '"></div></div>';
+    html += '<div class="two-col"><div class="field"><label>' + esc(t('create.summaryEn')) + '</label><input type="text" maxlength="600" data-path="summary_en" value="' + escAttr(d.summary_en) + '"></div>';
+    html += '<div class="field"><label>' + esc(t('create.summaryKo')) + '</label><input type="text" maxlength="600" data-path="summary_ko" value="' + escAttr(d.summary_ko) + '"></div></div>';
+    html += '<div class="two-col"><div class="field"><label>' + esc(t('create.category')) + '</label><input type="text" maxlength="60" list="catList" data-path="category" value="' + escAttr(d.category) + '"><datalist id="catList"><option value="bcd"><option value="recovery"><option value="system"><option value="tools"><option value="compare"><option value="general"></datalist></div>';
+    html += '<div class="field"><label>' + esc(t('create.shell')) + '</label><select data-path="shell">' + ['cmd', 'powershell', 'both', 'tool'].map((s) => '<option value="' + s + '"' + (d.shell === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div></div>';
+    html += '<div class="field"><label>' + esc(t('create.tags')) + ' <span style="font-weight:400;opacity:.7">— ' + esc(t('create.tagsHint')) + '</span></label><input type="text" maxlength="400" data-path="tags" value="' + escAttr(d.tags) + '"></div>';
+    html += '</div>';
+
+    html += '<div class="editor-section"><h3>' + esc(t('create.contentSection')) + '</h3>';
+    html += '<div class="field"><label>' + esc(t('create.bodyEn')) + '</label><textarea rows="7" maxlength="20000" data-path="body_en">' + esc(d.body_en) + '</textarea></div>';
+    html += '<div class="field"><label>' + esc(t('create.bodyKo')) + '</label><textarea rows="7" maxlength="20000" data-path="body_ko">' + esc(d.body_ko) + '</textarea></div></div>';
+
+    // code blocks
+    html += '<div class="editor-section"><h3>' + esc(t('create.codeSection')) + ' <span class="tag-chip">' + d.codeBlocks.length + '</span></h3><div id="codeBlocksWrap">';
+    d.codeBlocks.forEach((b, i) => {
+      html += '<div class="block-card" data-block-index="' + i + '"><div class="block-card-head"><span class="block-card-title">' + esc(t('create.blockTitle', { n: i + 1 })) + '</span><div class="block-tools">' +
+        '<button class="icon-btn" type="button" data-act="code-up" data-idx="' + i + '" title="' + esc(t('create.up')) + '">↑</button>' +
+        '<button class="icon-btn" type="button" data-act="code-down" data-idx="' + i + '" title="' + esc(t('create.down')) + '">↓</button>' +
+        '<button class="icon-btn danger" type="button" data-act="code-remove" data-idx="' + i + '" title="' + esc(t('create.remove')) + '">✕</button></div></div>';
+      html += '<div class="two-col"><div class="field"><label>' + esc(t('create.labelEn')) + '</label><input type="text" maxlength="200" data-path="codeBlocks.' + i + '.label_en" value="' + escAttr(b.label_en) + '"></div>';
+      html += '<div class="field"><label>' + esc(t('create.labelKo')) + '</label><input type="text" maxlength="200" data-path="codeBlocks.' + i + '.label_ko" value="' + escAttr(b.label_ko) + '"></div></div>';
+      html += '<div class="field"><label>' + esc(t('create.codeLabel')) + '</label><textarea rows="3" class="code-input' + errCls('codeBlocks.' + i + '.code') + '" data-path="codeBlocks.' + i + '.code">' + esc(b.code) + '</textarea></div>';
+      html += '<div class="two-col"><div class="field"><label>' + esc(t('create.shell')) + '</label><select data-path="codeBlocks.' + i + '.shell">' + ['cmd', 'powershell', 'both', 'tool'].map((s) => '<option value="' + s + '"' + (b.shell === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div>';
+      html += '<div class="field"><label>' + esc(t('create.recoveryOption')) + '</label><select data-path="codeBlocks.' + i + '.recoveryOption" class="' + errCls('codeBlocks.' + i + '.recoveryOption').trim() + '">' +
+        '<option value=""' + (!b.recoveryOption ? ' selected' : '') + '>' + esc(t('create.recoveryPlaceholder')) + '</option>' +
+        ['recoverable', 'irreversible', 'none'].map((o) => '<option value="' + o + '"' + (b.recoveryOption === o ? ' selected' : '') + '>' + esc(t('create.recovery.' + o)) + '</option>').join('') +
+        '</select></div></div>';
+      html += '<div class="field"><label>' + esc(t('create.recoveryCode')) + ' <span style="font-weight:400;opacity:.7">— ' + esc(t('create.recoveryCodeHint')) + '</span></label><input type="text" class="code-input' + errCls('codeBlocks.' + i + '.recoveryCode') + '" data-path="codeBlocks.' + i + '.recoveryCode" value="' + escAttr(b.recoveryCode) + '"></div>';
+      html += '</div>';
+    });
+    html += '</div><button class="btn add-btn" type="button" data-act="code-add">' + esc(t('create.addCode')) + '</button></div>';
+
+    // tool links
+    html += '<div class="editor-section"><h3>' + esc(t('create.toolsSection')) + '</h3><div id="toolsWrap">';
+    d.toolLinks.forEach((x, i) => {
+      html += '<div class="block-card" data-tool-index="' + i + '"><div class="block-card-head"><span class="block-card-title">#' + (i + 1) + '</span><div class="block-tools">' +
+        '<button class="icon-btn" type="button" data-act="tool-up" data-idx="' + i + '">↑</button><button class="icon-btn" type="button" data-act="tool-down" data-idx="' + i + '">↓</button>' +
+        '<button class="icon-btn danger" type="button" data-act="tool-remove" data-idx="' + i + '">✕</button></div></div>';
+      html += '<div class="field"><label>' + esc(t('create.toolName')) + '</label><input type="text" maxlength="120" data-path="toolLinks.' + i + '.name" value="' + escAttr(x.name) + '"></div>';
+      html += '<div class="field"><label>' + esc(t('create.toolUrl')) + '</label><input type="url" maxlength="500" data-path="toolLinks.' + i + '.url" class="' + errCls('toolLinks.' + i + '.url').trim() + '" value="' + escAttr(x.url) + '"></div>';
+      html += '<div class="two-col"><div class="field"><label>' + esc(t('create.toolDescEn')) + '</label><input type="text" maxlength="300" data-path="toolLinks.' + i + '.desc_en" value="' + escAttr(x.desc_en) + '"></div>';
+      html += '<div class="field"><label>' + esc(t('create.toolDescKo')) + '</label><input type="text" maxlength="300" data-path="toolLinks.' + i + '.desc_ko" value="' + escAttr(x.desc_ko) + '"></div></div></div>';
+    });
+    html += '</div><button class="btn add-btn" type="button" data-act="tool-add">' + esc(t('create.addTool')) + '</button></div>';
+
+    // confer
+    html += '<div class="editor-section"><h3>' + esc(t('create.conferSection')) + '</h3><div id="conferWrap">';
+    d.confer.forEach((x, i) => {
+      html += '<div class="block-card" data-confer-index="' + i + '"><div class="block-card-head"><span class="block-card-title">#' + (i + 1) + '</span><div class="block-tools">' +
+        '<button class="icon-btn" type="button" data-act="confer-up" data-idx="' + i + '">↑</button><button class="icon-btn" type="button" data-act="confer-down" data-idx="' + i + '">↓</button>' +
+        '<button class="icon-btn danger" type="button" data-act="confer-remove" data-idx="' + i + '">✕</button></div></div>';
+      html += '<div class="field"><label>' + esc(t('create.conferTitle')) + '</label><input type="text" maxlength="200" data-path="confer.' + i + '.title" value="' + escAttr(x.title) + '"></div>';
+      html += '<div class="field"><label>' + esc(t('create.conferUrl')) + '</label><input type="url" maxlength="500" data-path="confer.' + i + '.url" class="' + errCls('confer.' + i + '.url').trim() + '" value="' + escAttr(x.url) + '"></div>';
+      html += '<div class="two-col"><div class="field"><label>' + esc(t('create.conferPartEn')) + '</label><input type="text" maxlength="300" data-path="confer.' + i + '.part_en" value="' + escAttr(x.part_en) + '"></div>';
+      html += '<div class="field"><label>' + esc(t('create.conferPartKo')) + '</label><input type="text" maxlength="300" data-path="confer.' + i + '.part_ko" value="' + escAttr(x.part_ko) + '"></div></div></div>';
+    });
+    html += '</div><button class="btn add-btn" type="button" data-act="confer-add">' + esc(t('create.addConfer')) + '</button></div>';
+
+    // qa
+    html += '<div class="editor-section"><h3>' + esc(t('create.qaSection')) + '</h3><div id="qaWrap">';
+    d.qa.forEach((x, i) => {
+      html += '<div class="block-card" data-qa-index="' + i + '"><div class="block-card-head"><span class="block-card-title">#' + (i + 1) + '</span><div class="block-tools">' +
+        '<button class="icon-btn" type="button" data-act="qa-up" data-idx="' + i + '">↑</button><button class="icon-btn" type="button" data-act="qa-down" data-idx="' + i + '">↓</button>' +
+        '<button class="icon-btn danger" type="button" data-act="qa-remove" data-idx="' + i + '">✕</button></div></div>';
+      html += '<div class="two-col"><div class="field"><label>' + esc(t('create.qEn')) + '</label><input type="text" maxlength="300" data-path="qa.' + i + '.q_en" value="' + escAttr(x.q_en) + '"></div>';
+      html += '<div class="field"><label>' + esc(t('create.qKo')) + '</label><input type="text" maxlength="300" data-path="qa.' + i + '.q_ko" value="' + escAttr(x.q_ko) + '"></div></div>';
+      html += '<div class="two-col"><div class="field"><label>' + esc(t('create.aEn')) + '</label><textarea rows="2" maxlength="2000" data-path="qa.' + i + '.a_en">' + esc(x.a_en) + '</textarea></div>';
+      html += '<div class="field"><label>' + esc(t('create.aKo')) + '</label><textarea rows="2" maxlength="2000" data-path="qa.' + i + '.a_ko">' + esc(x.a_ko) + '</textarea></div></div></div>';
+    });
+    html += '</div><button class="btn add-btn" type="button" data-act="qa-add">' + esc(t('create.addQa')) + '</button></div>';
+
+    html += '<div class="editor-actions"><button class="btn primary" type="button" id="publishBtn"' + (blocked ? ' disabled' : '') + '>✓ ' + esc(editing ? t('create.save') : t('create.publish')) + '</button>' +
+      '<button class="btn ghost" type="button" id="cancelEditBtn">' + esc(t('create.cancel')) + '</button></div>';
+    html += '</div>'; // editor-form
+
+    html += '<aside class="preview-pane"><div class="preview-label">' + esc(t('create.preview')) + '</div><div id="editorPreview"></div></aside>';
+    html += '</div>';
+    root.innerHTML = html;
+
+    // bindings
+    const form = $('.editor-form', root);
+    const onEdit = () => { collectDraftFromDom(); updateEditorPreview(); };
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
+    root.onclick = onEditorClick;
+    const pub = $('#publishBtn', root);
+    if (pub) pub.addEventListener('click', publishDraft);
+    const cancel = $('#cancelEditBtn', root);
+    if (cancel) cancel.addEventListener('click', () => { state.draft = null; state.editingPost = null; state.draftErrors = []; if (state.selectedPost) { state.view = 'post'; renderPostDetail(state.selectedPost, state.shareBanner ? { share: state.shareBanner } : {}); } else { navigateTab('manual'); } });
+    updateEditorPreview();
+  }
+  function onEditorClick(e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.getAttribute('data-act');
+    const idx = Number(btn.getAttribute('data-idx'));
+    const d = state.draft;
+    if (!d) return;
+    collectDraftFromDom();
+    const move = (arr, i, delta) => { const j = i + delta; if (j < 0 || j >= arr.length) return; const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp; };
+    if (act === 'code-add') d.codeBlocks.push({ id: '', label_en: '', label_ko: '', shell: 'cmd', code: '', recoveryOption: '', recoveryCode: '' });
+    else if (act === 'code-remove') { if (d.codeBlocks.length > 1) d.codeBlocks.splice(idx, 1); else d.codeBlocks = [{ id: '', label_en: '', label_ko: '', shell: 'cmd', code: '', recoveryOption: '', recoveryCode: '' }]; }
+    else if (act === 'code-up') move(d.codeBlocks, idx, -1);
+    else if (act === 'code-down') move(d.codeBlocks, idx, 1);
+    else if (act === 'tool-add') d.toolLinks.push({ name: '', url: '', desc_en: '', desc_ko: '' });
+    else if (act === 'tool-remove') d.toolLinks.splice(idx, 1);
+    else if (act === 'tool-up') move(d.toolLinks, idx, -1);
+    else if (act === 'tool-down') move(d.toolLinks, idx, 1);
+    else if (act === 'confer-add') d.confer.push({ title: '', url: '', part_en: '', part_ko: '' });
+    else if (act === 'confer-remove') d.confer.splice(idx, 1);
+    else if (act === 'confer-up') move(d.confer, idx, -1);
+    else if (act === 'confer-down') move(d.confer, idx, 1);
+    else if (act === 'qa-add') d.qa.push({ q_en: '', q_ko: '', a_en: '', a_ko: '' });
+    else if (act === 'qa-remove') d.qa.splice(idx, 1);
+    else if (act === 'qa-up') move(d.qa, idx, -1);
+    else if (act === 'qa-down') move(d.qa, idx, 1);
+    state.draftErrors = [];
+    renderEditor();
+  }
+  function setByPath(obj, pathName, value) {
+    const parts = pathName.split('.');
+    let cur = obj;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const k = /^\d+$/.test(parts[i]) ? Number(parts[i]) : parts[i];
+      if (cur[k] === undefined || cur[k] === null) cur[k] = /^\d+$/.test(parts[i + 1]) ? [] : {};
+      cur = cur[k];
+    }
+    const last = /^\d+$/.test(parts[parts.length - 1]) ? Number(parts[parts.length - 1]) : parts[parts.length - 1];
+    cur[last] = value;
+  }
+  function collectDraftFromDom() {
+    const root = $('#editorRoot');
+    if (!root || !state.draft) return state.draft;
+    $$('[data-path]', root).forEach((el) => {
+      setByPath(state.draft, el.getAttribute('data-path'), el.value);
+    });
+    return state.draft;
+  }
+  function cleanDraftForSave(d) {
+    const tags = String(d.tags || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 20);
+    const clean = {
+      id: d.id, title_en: String(d.title_en || '').trim(), title_ko: String(d.title_ko || '').trim(),
+      summary_en: String(d.summary_en || '').trim(), summary_ko: String(d.summary_ko || '').trim(),
+      category: String(d.category || '').trim() || 'general', shell: ['cmd', 'powershell', 'both', 'tool'].indexOf(d.shell) >= 0 ? d.shell : 'cmd', tags: tags,
+      body_en: String(d.body_en || ''), body_ko: String(d.body_ko || ''),
+      codeBlocks: (d.codeBlocks || []).map((b, i) => ({
+        id: String(b.id || '').trim() || ('cb' + (i + 1)),
+        label_en: String(b.label_en || '').trim() || ('Block ' + (i + 1)),
+        label_ko: String(b.label_ko || '').trim() || ('블록 ' + (i + 1)),
+        shell: ['cmd', 'powershell', 'both', 'tool'].indexOf(b.shell) >= 0 ? b.shell : 'cmd',
+        code: String(b.code || ''),
+        recoveryOption: b.recoveryOption,
+        recoveryCode: b.recoveryOption === 'recoverable' ? String(b.recoveryCode || '').trim() : String(b.recoveryCode || '').trim(),
+      })),
+      toolLinks: (d.toolLinks || []).filter((x) => String(x.name || '').trim() || String(x.url || '').trim()).map((x) => ({ name: String(x.name || '').trim(), url: String(x.url || '').trim(), desc_en: String(x.desc_en || '').trim(), desc_ko: String(x.desc_ko || '').trim() })),
+      confer: (d.confer || []).filter((x) => String(x.title || '').trim() || String(x.url || '').trim()).map((x) => ({ title: String(x.title || '').trim(), url: String(x.url || '').trim(), part_en: String(x.part_en || '').trim(), part_ko: String(x.part_ko || '').trim() })),
+      qa: (d.qa || []).filter((x) => String(x.q_en || '').trim() || String(x.q_ko || '').trim() || String(x.a_en || '').trim() || String(x.a_ko || '').trim()).map((x) => ({ q_en: String(x.q_en || '').trim(), q_ko: String(x.q_ko || '').trim(), a_en: String(x.a_en || '').trim(), a_ko: String(x.a_ko || '').trim() })),
+    };
+    return clean;
+  }
+  function validateDraft(d) {
+    const errs = [];
+    if (!String(d.title_en || '').trim()) errs.push({ msg: t('create.errTitle'), path: 'title_en' });
+    if (!String(d.title_ko || '').trim()) errs.push({ msg: t('create.errTitleKo'), path: 'title_ko' });
+    (d.codeBlocks || []).forEach((b, i) => {
+      if (!String(b.code || '').trim()) errs.push({ msg: t('create.errCode', { n: i + 1 }), path: 'codeBlocks.' + i + '.code' });
+      if (!b.recoveryOption) errs.push({ msg: t('create.errRecovery', { n: i + 1 }), path: 'codeBlocks.' + i + '.recoveryOption' });
+      else if (b.recoveryOption === 'recoverable' && !String(b.recoveryCode || '').trim()) errs.push({ msg: t('create.errRecoveryCode', { n: i + 1 }), path: 'codeBlocks.' + i + '.recoveryCode' });
+    });
+    (d.toolLinks || []).forEach((x, i) => {
+      if (String(x.url || '').trim() && !/^https?:\/\//i.test(String(x.url).trim())) errs.push({ msg: t('create.errToolUrl', { n: i + 1 }), path: 'toolLinks.' + i + '.url' });
+    });
+    (d.confer || []).forEach((x, i) => {
+      if (String(x.url || '').trim() && !/^https?:\/\//i.test(String(x.url).trim())) errs.push({ msg: t('create.errConferUrl', { n: i + 1 }), path: 'confer.' + i + '.url' });
+    });
+    (d.qa || []).forEach((x, i) => {
+      const used = String(x.q_en || '').trim() || String(x.q_ko || '').trim() || String(x.a_en || '').trim() || String(x.a_ko || '').trim();
+      if (used && !(String(x.q_en || '').trim() && String(x.q_ko || '').trim() && String(x.a_en || '').trim() && String(x.a_ko || '').trim())) errs.push({ msg: t('create.errQa', { n: i + 1 }), path: 'qa.' + i + '.q_en' });
+    });
+    return errs;
+  }
+  function previewHtmlFromDraft(d) {
+    const preview = {
+      title_en: d.title_en || '—', title_ko: d.title_ko || '—', summary_en: d.summary_en, summary_ko: d.summary_ko,
+      body_en: d.body_en, body_ko: d.body_ko, category: d.category || 'general', shell: d.shell || 'cmd', tags: String(d.tags || '').split(',').map((s) => s.trim()).filter(Boolean),
+      codeBlocks: (d.codeBlocks || []).map((b) => ({ label_en: b.label_en || 'Block', label_ko: b.label_ko || '블록', shell: b.shell || 'cmd', code: b.code || '', recoveryOption: b.recoveryOption || 'none', recoveryCode: b.recoveryCode || '' })),
+      toolLinks: d.toolLinks || [], confer: d.confer || [], qa: d.qa || []
+    };
+    let h = '<span class="badge cat">' + esc(catLabel(preview.category)) + '</span> <span class="badge ' + escAttr(preview.shell) + '">' + esc(preview.shell) + '</span>';
+    h += '<h2 class="post-title">' + esc(postTitle(preview)) + '</h2>';
+    if (postSummary(preview)) h += '<p class="post-summary">' + esc(postSummary(preview)) + '</p>';
+    h += '<div class="post-body">' + renderBody(postBody(preview)) + '</div>';
+    preview.codeBlocks.forEach((b) => {
+      h += '<div class="code-card"><div class="code-head"><span class="code-dots"><i></i><i></i><i></i></span><span class="code-label">' + esc(blockLabel(b)) + '</span><span class="code-shell-badge ' + escAttr(b.shell) + '">' + esc(b.shell) + '</span></div><pre class="code-pre">' + highlightCode(b.code || '') + '</pre>' +
+        '<div class="code-recovery">' + recoveryBadgeHtml(b.recoveryOption, b.recoveryCode) + '</div></div>';
+    });
+    (preview.toolLinks || []).forEach((tl) => { if (String(tl.name || tl.url || '').trim()) h += '<div class="tool-link-btn" style="margin-bottom:8px"><span class="tool-link-ico">🔗</span><span class="tool-link-body"><span class="tool-link-name">' + esc(tl.name || tl.url) + '</span><span class="tool-link-desc">' + esc(state.lang === 'ko' ? (tl.desc_ko || tl.desc_en || '') : (tl.desc_en || tl.desc_ko || '')) + '</span></span></div>'; });
+    (preview.qa || []).forEach((item) => { if (String(item.q_en || item.q_ko || '').trim()) h += '<div class="qa-item" style="margin-bottom:6px"><div class="qa-q"><span>' + esc(state.lang === 'ko' ? (item.q_ko || item.q_en) : (item.q_en || item.q_ko)) + '</span><span class="qa-arrow">▾</span></div></div>'; });
+    return h;
+  }
+  let previewTimer = null;
+  function updateEditorPreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+      const el = $('#editorPreview');
+      if (el && state.draft) el.innerHTML = previewHtmlFromDraft(state.draft);
+    }, 60);
+  }
+  async function publishDraft() {
+    if (!state.draft) return;
+    collectDraftFromDom();
+    const clean = cleanDraftForSave(state.draft);
+    const errs = validateDraft(clean);
+    if (errs.length) {
+      state.draftErrors = errs;
+      renderEditor();
+      toast('⚠ ' + errs[0].msg, 'red');
+      return;
+    }
+    if (!state.user) { toast(t('toast.signinRequired'), 'red'); return; }
+    const editing = state.editingPost && state.editingPost.id === clean.id && clean.id;
+    const now = Date.now();
+    const existing = editing ? state.editingPost : null;
+    const postData = {
+      authorUid: existing ? existing.authorUid : state.user.uid,
+      authorName: existing ? existing.authorName : (state.profile && state.profile.displayName ? state.profile.displayName : (state.user.email || 'Member')),
+      category: clean.category, shell: clean.shell, tags: clean.tags,
+      title_en: clean.title_en, title_ko: clean.title_ko, summary_en: clean.summary_en, summary_ko: clean.summary_ko,
+      body_en: clean.body_en, body_ko: clean.body_ko,
+      codeBlocks: clean.codeBlocks, toolLinks: clean.toolLinks, confer: clean.confer, qa: clean.qa,
+      viewCount: existing ? (existing.viewCount || 0) : 0, copyCount: existing ? (existing.copyCount || 0) : 0,
+      deleted: false, deletedAt: 0, deletedBy: '',
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+    };
+    try {
+      let id;
+      if (existing) {
+        id = existing.id;
+        await fdb.collection('posts').doc(id).set(postData);
+        logAction('post.update', 'post', id, {});
+        toast(t('create.saved'), 'green');
+      } else {
+        const ref = fdb.collection('posts').doc();
+        id = ref.id;
+        await ref.set(postData);
+        logAction('post.create', 'post', id, { shell: postData.shell });
+        toast(t('create.published'), 'green');
+      }
+      const saved = Object.assign({ id: id }, postData);
+      const idx = state.posts.findIndex((p) => p.id === id);
+      if (idx >= 0) state.posts[idx] = saved; else state.posts.unshift(saved);
+      state.draft = null; state.editingPost = null; state.draftErrors = [];
+      state.selectedPost = saved; state.shareBanner = null; state.view = 'post';
+      renderPostDetail(saved, {});
+      setHash('#post=' + id);
+    } catch (e) {
+      console.error('[WM] publish failed', e);
+      toast(t('auth.errGeneric'), 'red');
+    }
+  }
+
+  /* ── auth view ── */
+  function showAuthView() {
+    state.access = 'auth';
+    showView('view-auth');
+    setActiveTab('');
+  }
+  function setAuthMode(mode) {
+    state.authMode = mode === 'signup' ? 'signup' : 'signin';
+    $$('#authSwitch .auth-switch-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-authmode') === state.authMode));
+    const dn = $('#authDisplayNameField'), lf = $('#authLangField'), sb = $('#authSubmit');
+    if (dn) dn.hidden = state.authMode !== 'signup';
+    if (lf) lf.hidden = state.authMode !== 'signup';
+    if (sb) sb.textContent = state.authMode === 'signup' ? t('auth.signUp') : t('auth.signIn');
+    const err = $('#authError'); if (err) err.hidden = true;
+    const info = $('#authInfo'); if (info) info.hidden = true;
+  }
+  function authErr(code, message) {
+    const box = $('#authError');
+    if (!box) return;
+    let msg = message || t('auth.errGeneric');
+    if (code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/invalid-credential' || code === 'auth/invalid-email') msg = t('auth.errInvalid');
+    else if (code === 'auth/email-already-in-use') msg = t('auth.errEmailInUse');
+    else if (code === 'auth/weak-password') msg = t('auth.errWeakPassword');
+    box.textContent = msg;
+    box.hidden = false;
+  }
+  async function ensureProfile(user) {
+    const uid = user.uid;
+    const now = Date.now();
+    const status = state.siteControl.autoApproveSignup ? 'approved' : 'pending';
+    const displayName = (user.displayName || String(user.email || '').split('@')[0] || 'Member').slice(0, 60);
+    const profile = {
+      email: user.email || '', displayName: displayName, status: status, lang: state.lang,
+      restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 },
+      createdAt: now, lastSeenAt: now, lastUserAgent: ua400(),
+    };
+    try {
+      await rtdb.ref('users/' + uid).set(profile);
+    } catch (e) { console.warn('[WM] profile create failed', e); }
+    try {
+      await fdb.collection('userStates').doc(uid).set({
+        status: status, canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0,
+        updatedAt: now, updatedBy: uid,
+      });
+    } catch (e) { /* mirror may already exist */ }
+    return profile;
+  }
+  async function doSignUp(email, password, displayName, lang) {
+    state.authBusy = true;
+    try {
+      const cred = await auth.createUserWithEmailAndPassword(email, password);
+      const user = cred.user;
+      state.user = { uid: user.uid, email: user.email || '', displayName: displayName };
+      state.role = 'user';
+      try { await user.updateProfile({ displayName: displayName }); } catch (e) {}
+      state.lang = lang === 'ko' ? 'ko' : 'en';
+      setCookie('wm_lang', state.lang, 31536000);
+      applyStaticI18n();
+      // write the profile directly so status / lang are right from the start
+      const now = Date.now();
+      const status = state.siteControl.autoApproveSignup ? 'approved' : 'pending';
+      const profile = {
+        email: user.email || '', displayName: displayName.slice(0, 60), status: status, lang: state.lang,
+        restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 },
+        createdAt: now, lastSeenAt: now, lastUserAgent: ua400(),
+      };
+      try { await rtdb.ref('users/' + user.uid).set(profile); } catch (e) { console.warn('[WM] signup profile write failed', e); }
+      try {
+        await fdb.collection('userStates').doc(user.uid).set({ status: status, canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0, updatedAt: now, updatedBy: user.uid });
+      } catch (e) { console.warn('[WM] signup userStates mirror failed', e); }
+      logAction('auth.signup', 'user', user.uid, { lang: state.lang, status: status });
+      const info = $('#authInfo');
+      if (info) { info.textContent = status === 'approved' ? t('auth.signupApproved') : t('auth.signupPending'); info.hidden = false; }
+      const form = $('#authForm'); if (form) form.reset();
+    } catch (e) {
+      authErr(e && e.code, e && e.message);
+      logAction('auth.signin_failed', 'auth', email.slice(0, 128), { mode: 'signup', code: String((e && e.code) || '') });
+    } finally { state.authBusy = false; }
+  }
+  async function doSignIn(email, password) {
+    state.authBusy = true;
+    try {
+      const cred = await auth.signInWithEmailAndPassword(email, password);
+      if (!state.user) { state.user = { uid: cred.user.uid, email: cred.user.email || '', displayName: cred.user.displayName || '' }; }
+      if (state.role === 'none') state.role = 'user';
+      logAction('auth.signin', 'user', cred.user.uid, {});
+      const form = $('#authForm'); if (form) form.reset();
+      const err = $('#authError'); if (err) err.hidden = true;
+    } catch (e) {
+      authErr(e && e.code, e && e.message);
+      logAction('auth.signin_failed', 'auth', String(email || '').slice(0, 128), { mode: 'signin', code: String((e && e.code) || '') });
+    } finally { state.authBusy = false; }
+  }
+  async function doSignOut() {
+    if (state.user) logAction('auth.signout', 'user', state.user.uid, {});
+    try { await auth.signOut(); } catch (e) {}
+    state.profile = null; state.role = 'none'; state.selectedPost = null; state.shareBanner = null;
+    state.posts = []; state.postsLoaded = false; state.activity = { codes: [], views: [], loaded: false };
+    state.view = 'manual';
+    setAuthMode('signin');
+    setHash('');
+  }
+  async function doForgotPassword() {
+    const email = ($('#authEmail') || {}).value || '';
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { authErr('auth/invalid-email'); return; }
+    try {
+      await auth.sendPasswordResetEmail(email);
+      const info = $('#authInfo'); if (info) { info.textContent = t('auth.resetSent'); info.hidden = false; }
+      const err = $('#authError'); if (err) err.hidden = true;
+    } catch (e) { authErr(e && e.code, e && e.message); }
+  }
+  function openChangePasswordModal() {
+    openModal(
+      '<div class="modal-head"><h3>🔒 ' + esc(t('pw.title')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="field"><label>' + esc(t('pw.current')) + '</label><input type="password" id="pwCurrent" autocomplete="current-password" maxlength="128"></div>' +
+      '<div class="field"><label>' + esc(t('pw.new')) + '</label><input type="password" id="pwNew" autocomplete="new-password" maxlength="128"></div>' +
+      '<div id="pwError" class="form-error" hidden></div>' +
+      '</div>' +
+      '<div class="modal-foot"><button class="btn ghost" type="button" data-close>' + esc(t('common.cancel')) + '</button><button class="btn primary" type="button" id="pwSubmitBtn">' + esc(t('pw.submit')) + '</button></div>'
+    );
+    const btn = $('#pwSubmitBtn');
+    if (btn) btn.addEventListener('click', async () => {
+      const cur = ($('#pwCurrent') || {}).value || '';
+      const nw = ($('#pwNew') || {}).value || '';
+      const errEl = $('#pwError');
+      const showErr = (m) => { if (errEl) { errEl.textContent = m; errEl.hidden = false; } };
+      if (nw.length < 6) { showErr(t('pw.tooShort')); return; }
+      if (!state.user || !auth.currentUser) return;
+      btn.disabled = true;
+      try {
+        const cred = firebase.auth.EmailAuthProvider.credential(state.user.email, cur);
+        await auth.currentUser.reauthenticateWithCredential(cred);
+        await auth.currentUser.updatePassword(nw);
+        logAction('security.password_changed', 'user', state.user.uid, {});
+        closeModal();
+        toast(t('pw.done'), 'green');
+      } catch (e) {
+        const code = e && e.code;
+        showErr(code === 'auth/wrong-password' || code === 'auth/invalid-credential' ? t('pw.wrong') : (e && e.message) || t('auth.errGeneric'));
+      } finally { btn.disabled = false; }
+    });
+  }
+
+  /* ── tab navigation ── */
+  function navigateTab(tab) {
+    if (state.access !== 'ok') return;
+    if (tab === 'manual') { state.view = 'manual'; state.selectedPost = null; state.shareBanner = null; state.shareRoute = null; renderManual(); setHash(''); }
+    else if (tab === 'create') { startNewPost(); }
+    else if (tab === 'activity') { state.view = 'activity'; renderActivity(); loadActivity(); setHash('#view=activity'); }
+    else if (tab === 'shares') { state.view = 'shares'; ensureShareData(); renderShares(); setHash('#view=shares'); }
+    else if (tab === 'admin') { location.href = 'admin/'; }
+  }
+
+  /* ── listeners ── */
+  function attachGlobalListeners() {
+    const tabs = $('#mainTabs');
+    if (tabs) tabs.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-tab]');
+      if (!el) return;
+      if (el.tagName === 'A') return; // admin link navigates
+      navigateTab(el.getAttribute('data-tab'));
+    });
+
+    const profileBtn = $('#profileBtn'), profileMenu = $('#profileMenu');
+    if (profileBtn && profileMenu) {
+      profileBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = profileMenu.hidden;
+        profileMenu.hidden = !open;
+        profileBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      document.addEventListener('click', (e) => {
+        if (!profileMenu.hidden && !e.target.closest('.profile-wrap')) { profileMenu.hidden = true; profileBtn.setAttribute('aria-expanded', 'false'); }
+      });
+    }
+    const pmLang = $('#pmLangToggle');
+    if (pmLang) pmLang.addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b) setLang(b.getAttribute('data-lang'), true); });
+    const pmView = $('#pmViewToggle');
+    if (pmView) pmView.addEventListener('click', (e) => { const b = e.target.closest('[data-viewmode]'); if (b) setViewMode(b.getAttribute('data-viewmode')); });
+    const pmPw = $('#pmChangePw'); if (pmPw) pmPw.addEventListener('click', () => { if (profileMenu) profileMenu.hidden = true; openChangePasswordModal(); });
+    const pmOut = $('#pmSignOut'); if (pmOut) pmOut.addEventListener('click', () => { if (profileMenu) profileMenu.hidden = true; doSignOut(); });
+    const gOut = $('#gateSignOut'); if (gOut) gOut.addEventListener('click', doSignOut);
+    const lOut = $('#lockdownSignOut'); if (lOut) lOut.addEventListener('click', doSignOut);
+    const nfHome = $('#notFoundHome'); if (nfHome) nfHome.addEventListener('click', () => { state.shareRoute = null; if (state.access === 'ok') navigateTab('manual'); else { showAuthView(); renderAccessScreen(); } });
+
+    // auth
+    const authSwitch = $('#authSwitch');
+    if (authSwitch) authSwitch.addEventListener('click', (e) => { const b = e.target.closest('[data-authmode]'); if (b) setAuthMode(b.getAttribute('data-authmode')); });
+    const authForm = $('#authForm');
+    if (authForm) authForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (state.authBusy) return;
+      const email = (($('#authEmail') || {}).value || '').trim();
+      const password = ($('#authPassword') || {}).value || '';
+      const err = $('#authError'); if (err) err.hidden = true;
+      if (!email || !password) { authErr(null, t('auth.errMissing')); return; }
+      if (state.authMode === 'signup') {
+        const dn = (($('#authDisplayName') || {}).value || '').trim();
+        if (!dn) { authErr(null, t('auth.errDisplayName')); return; }
+        const langSel = document.querySelector('input[name="signupLang"]:checked');
+        const lang = langSel ? langSel.value : state.lang;
+        doSignUp(email, password, dn, lang);
+      } else doSignIn(email, password);
+    });
+    const forgot = $('#authForgot'); if (forgot) forgot.addEventListener('click', doForgotPassword);
+
+    // manual search & filters
+    const si = $('#searchInput');
+    if (si) si.addEventListener('input', () => { state.filters.q = si.value; if (state.access === 'ok' && state.view === 'manual') renderManual(); });
+    const sc = $('#searchClear');
+    if (sc) sc.addEventListener('click', () => { state.filters.q = ''; if (si) si.value = ''; renderManual(); });
+    const fc = $('#filterCategory');
+    if (fc) fc.addEventListener('click', (e) => { const p = e.target.closest('[data-cat]'); if (p) { state.filters.category = p.getAttribute('data-cat'); renderManual(); } });
+    const fs = $('#filterShell');
+    if (fs) fs.addEventListener('click', (e) => { const p = e.target.closest('[data-shell]'); if (p) { state.filters.shell = p.getAttribute('data-shell'); renderManual(); } });
+    const grid = $('#postGrid');
+    if (grid) {
+      grid.addEventListener('click', (e) => { const c = e.target.closest('.post-card'); if (c) openPost(c.getAttribute('data-id')); });
+      grid.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const c = e.target.closest('.post-card'); if (c) openPost(c.getAttribute('data-id')); } });
+    }
+
+    // activity subtabs
+    const at = $('#activitySubtabs');
+    if (at) at.addEventListener('click', (e) => { const b = e.target.closest('[data-acttab]'); if (b) { state.activityTab = b.getAttribute('data-acttab'); renderActivity(); } });
+
+    // delegated clicks: activity post links, shares
+    document.addEventListener('click', (e) => {
+      const openPostBtn = e.target.closest('[data-open-post]');
+      if (openPostBtn) { openPost(openPostBtn.getAttribute('data-open-post')); return; }
+      const copyShare = e.target.closest('[data-share-copy]');
+      if (copyShare) { const id = copyShare.getAttribute('data-share-copy'); copyWithButton(shareUrl(id), copyShare, null); return; }
+      const openShare = e.target.closest('[data-share-open]');
+      if (openShare) { const id = openShare.getAttribute('data-share-open'); location.href = shareUrl(id); return; }
+      const delShare = e.target.closest('[data-share-delete]');
+      if (delShare) { shareLinkAction('delete', delShare.getAttribute('data-share-delete')); return; }
+      const resShare = e.target.closest('[data-share-restore]');
+      if (resShare) { shareLinkAction('restore', resShare.getAttribute('data-share-restore')); return; }
+      if (e.target.closest('[data-close]')) { closeModal(); return; }
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+  }
+
+  /* ── firebase listeners ── */
+  function attachSiteControlListener() {
+    rtdb.ref('siteControl').on('value', (snap) => {
+      const v = snap.val() || {};
+      state.siteControl = Object.assign({}, DEFAULT_SC, v);
+      renderBanners();
+      // lockdown / read-only state may change access for everyone (including lifting lockdown)
+      if (state.user && state.profile) evaluateAccess();
+      else if (!state.user) {
+        if (state.siteControl.lockdown) { state.access = 'lockdown'; renderAccessScreen(); }
+        else { state.access = state.shareRoute ? 'auth' : 'auth'; renderAccessScreen(); }
+      }
+    }, () => {});
+  }
+  function detachProfileListeners() {
+    if (state.listenerProfileUser) {
+      const uid = state.listenerProfileUser;
+      try { rtdb.ref('roles/' + uid).off(); } catch (e) {}
+      try { rtdb.ref('users/' + uid).off(); } catch (e) {}
+      state.listenerProfileUser = null;
+    }
+  }
+  function attachProfileListeners(uid) {
+    detachProfileListeners();
+    state.listenerProfileUser = uid;
+    rtdb.ref('roles/' + uid).on('value', (snap) => {
+      state.role = snap.val() || 'user';
+      renderProfileUI(); renderBanners();
+      evaluateAccess();
+    }, () => { state.role = 'user'; evaluateAccess(); });
+    rtdb.ref('users/' + uid).on('value', (snap) => {
+      const v = snap.val();
+      if (!v) {
+        if (state.user && state.user.uid === uid) ensureProfile(state.user).then(() => {}).catch(() => {});
+        return;
+      }
+      state.profile = v;
+      if (!state.profileLangApplied && v.lang && (v.lang === 'en' || v.lang === 'ko')) {
+        state.profileLangApplied = true;
+        if (state.lang !== v.lang) {
+          state.lang = v.lang;
+          setCookie('wm_lang', state.lang, 31536000);
+          try { localStorage.setItem('wm_lang', state.lang); } catch (e) {}
+          applyStaticI18n();
+        }
+      }
+      renderProfileUI();
+      evaluateAccess();
+    }, () => {});
+  }
+
+  function attachAuthListener() {
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        state.user = { uid: user.uid, email: user.email || '', displayName: user.displayName || '' };
+        state.profileLangApplied = false;
+        // touch lastSeen (self update: only lastSeenAt/lastUserAgent change)
+        rtdb.ref('users/' + user.uid).once('value').then((snap) => {
+          if (snap.exists()) {
+            rtdb.ref('users/' + user.uid).update({ lastSeenAt: Date.now(), lastUserAgent: ua400() }).catch(() => {});
+          } else {
+            ensureProfile(user).then(() => { attachProfileListeners(user.uid); }).catch(() => {});
+          }
+        }).catch(() => {});
+        attachProfileListeners(user.uid);
+      } else {
+        detachProfileListeners();
+        state.user = null; state.role = 'none'; state.profile = null;
+        state.shareListenersAttached = false;
+        renderProfileUI(); renderBanners();
+        if (state.shareRoute) { state.access = state.siteControl.lockdown ? 'lockdown' : 'auth'; renderAccessScreen(); }
+        else { state.access = state.siteControl.lockdown ? 'lockdown' : 'auth'; renderAccessScreen(); }
+      }
+    });
+  }
+
+  /* ── boot ── */
+  function boot(mode) {
+    state.mode = mode === 'mobile' ? 'mobile' : 'desktop';
+    // cookies
+    state.cookieId = getCookie('jjy_vid');
+    if (!state.cookieId || state.cookieId.length < 8) {
+      state.cookieId = 'vid_' + randomId(20);
+      setCookie('jjy_vid', state.cookieId, 31536000 * 5);
+    }
+    let lang = getCookie('wm_lang');
+    if (!lang) { try { lang = localStorage.getItem('wm_lang') || ''; } catch (e) {} }
+    state.lang = (lang === 'ko') ? 'ko' : 'en';
+
+    attachGlobalListeners();
+    applyStaticI18n();
+    setAuthMode('signin');
+
+    // deep link params
+    const params = new URLSearchParams(location.search);
+    const shareId = params.get('share') || params.get('shareId') || '';
+    const postId = params.get('post') || '';
+    if (shareId) state.shareRoute = shareId;
+    if (postId) state.pendingPostId = postId;
+    // hash (#post=..., #view=...)
+    const h = location.hash || '';
+    const hm = h.match(/[#&]view=([a-z]+)/);
+    if (hm && !shareId && !postId) {
+      if (hm[1] === 'activity') { state.view = 'activity'; state.activityTab = 'codes'; }
+      else if (hm[1] === 'shares') state.view = 'shares';
+      else if (hm[1] === 'create') state.view = 'create';
+    }
+    const hp = h.match(/[#&]post=([^&]+)/);
+    if (hp && !postId && !shareId) state.pendingPostId = decodeURIComponent(hp[1]);
+
+    attachSiteControlListener();
+    attachAuthListener();
+
+    // if a share route exists, try to show it as soon as we know the auth state
+    if (state.shareRoute) {
+      // give RTDB a moment; if not signed in the auth listener will call renderAccessScreen → handleShareRoute
+      setTimeout(() => { if (state.access === 'auth' || state.access === 'lockdown' || state.access === 'loading') { if (state.access !== 'lockdown') handleShareRoute(state.shareRoute); } }, 350);
+    }
+  }
+
+  // expose internals used by tests / debug
+  window.WM._internals = { t: t, openTrustModal: openTrustModal, renderBody: renderBody, highlightCode: highlightCode, state: state };
+})();

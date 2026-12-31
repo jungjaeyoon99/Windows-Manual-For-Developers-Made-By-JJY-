@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shared Post — Windows Manual For Developers</title>
+<link rel="icon" href="../assets/logo.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.firebaseapp.com; frame-src 'none'; object-src 'none'; base-uri 'self'">
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1117; color: #c9d1d9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; }
+  .boot { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 24px; }
+  .boot img { width: 84px; height: 84px; border-radius: 20px; box-shadow: 0 0 40px rgba(88,166,255,.35); }
+  .boot p { font-size: 13px; color: #8b949e; margin: 0; }
+  .boot a { color: #58a6ff; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="boot">
+  <img src="../assets/logo.png" alt="Windows Manual logo">
+  <p>Opening shared post…</p>
+  <a id="fallback" href="../desktop.html">Open Windows Manual</a>
+</div>
+<script>
+(function () {
+  'use strict';
+  // /share?id=<shareId> and /share/?id=<shareId> both land here on GitHub Pages.
+  var params = new URLSearchParams(location.search);
+  var id = params.get('id') || params.get('share') || '';
+  function getCookie(name) {
+    var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  var stored = '';
+  try { stored = localStorage.getItem('wm_view_mode') || ''; } catch (e) {}
+  if (!stored) stored = getCookie('wm_view_mode');
+  var ua = navigator.userAgent || '';
+  var mobileUa = /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+  var narrow = window.matchMedia ? window.matchMedia('(max-width: 768px)').matches : (window.innerWidth <= 768);
+  var target = (stored === 'desktop') ? '../desktop.html' : (stored === 'mobile') ? '../mobile.html' : ((narrow || mobileUa) ? '../mobile.html' : '../desktop.html');
+  var url = target + '?share=' + encodeURIComponent(id);
+  document.getElementById('fallback').setAttribute('href', url);
+  location.replace(url);
+})();
+</script>
+</body>
+</html>
