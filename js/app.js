@@ -86,7 +86,9 @@
       'profile.viewAuto': 'Auto', 'profile.viewDesktop': 'Desktop', 'profile.viewMobile': 'Mobile', 'profile.signOut': 'Sign Out',
       'profile.role.admin': 'Admin', 'profile.role.subadmin': 'Sub-admin', 'profile.role.user': 'Member',
       'banner.readOnly': 'Read-Only Mode — creating, editing, and sharing are temporarily disabled.',
+      'banner.readOnlyAdmin': 'Read-Only Mode is active — admin bypass active.',
       'banner.lockdownStaff': 'Full Lockdown is active — admins and sub-admins keep access.',
+      'banner.lockdownAdmin': 'Full Lockdown is active — admin bypass active.',
       'lockdown.title': 'Under maintenance', 'lockdown.defaultMessage': 'The manual is temporarily closed for maintenance. Please check back soon.',
       'auth.hero': 'Every Windows command I learned — with recovery codes, references, and Q&A.',
       'auth.signIn': 'Sign In', 'auth.signUp': 'Sign Up', 'auth.displayName': 'Display name', 'auth.email': 'Email', 'auth.password': 'Password',
@@ -114,7 +116,7 @@
       'trust.title': 'External site warning', 'trust.cancel': 'Cancel', 'trust.continue': 'Continue anyway',
       'cf.title': 'References (Confer)', 'cf.open': 'Open', 'cf.part': 'Referenced part',
       'share.title': 'Share this post', 'share.linkLabel': 'Share link', 'share.copy': 'Copy link', 'share.close': 'Close',
-      'share.quotaInfo': 'Today: {used} / {limit} shares used', 'share.quotaReached': 'Daily share limit reached. Try again tomorrow.',
+      'share.quotaInfo': 'Today: {used} / {limit} shares used', 'share.quotaInfoUnlimited': 'Today: {used} shares used · Unlimited', 'share.unlimited': 'Unlimited', 'share.quotaReached': 'Daily share limit reached. Try again tomorrow.',
       'share.banner': 'Opened via share link', 'share.createdBy': 'shared by {name}',
       'share.notFoundTitle': 'Share link not found', 'share.notFoundText': 'This share link does not exist or the post is unavailable.',
       'share.deletedTitle': 'Share link deleted', 'share.deletedText': 'The creator or an admin deleted this share link.',
@@ -122,7 +124,7 @@
       'activity.emptyCodes': 'No copied codes yet. Copy a command from any post and it will appear here.', 'activity.emptyViews': 'No viewed posts yet.',
       'activity.recoveryLabel': 'Recovery code', 'activity.irreversible': 'Irreversible', 'activity.none': 'No recovery needed',
       'activity.viaShare': 'via share link', 'activity.direct': 'direct', 'activity.copiedCode': 'Copied code',
-      'shares.title': 'My Share Links', 'shares.quota': 'Today: {used} / {limit} shares used', 'shares.copy': 'Copy', 'shares.open': 'Open',
+      'shares.title': 'My Share Links', 'shares.quota': 'Today: {used} / {limit} shares used', 'shares.quotaUnlimited': 'Today: {used} shares used · Unlimited', 'shares.copy': 'Copy', 'shares.open': 'Open',
       'shares.delete': 'Delete', 'shares.restore': 'Restore', 'shares.deletedBadge': 'Deleted', 'shares.empty': 'You have not created any share links yet.',
       'shares.clicks': '{n} clicks', 'shares.created': 'Created {date}', 'shares.unknownPost': 'Unknown post', 'shares.copied': 'Link copied!',
       'create.newTitle': 'Create Post', 'create.editTitle': 'Edit Post', 'create.basicSection': 'Basic info', 'create.contentSection': 'Content (English / 한국어)',
@@ -160,7 +162,9 @@
       'profile.viewAuto': '자동', 'profile.viewDesktop': '데스크톱', 'profile.viewMobile': '모바일', 'profile.signOut': '로그아웃',
       'profile.role.admin': '관리자', 'profile.role.subadmin': '부관리자', 'profile.role.user': '회원',
       'banner.readOnly': '읽기 전용 모드 — 작성·편집·공유가 일시적으로 비활성화되었습니다.',
+      'banner.readOnlyAdmin': '읽기 전용 모드가 켜져 있습니다 — 관리자 우회 적용 중.',
       'banner.lockdownStaff': '전체 잠금 모드가 켜져 있습니다 — 관리자와 부관리자는 계속 접근할 수 있습니다.',
+      'banner.lockdownAdmin': '전체 잠금 모드가 켜져 있습니다 — 관리자 우회 적용 중.',
       'lockdown.title': '점검 중입니다', 'lockdown.defaultMessage': '매뉴얼이 점검을 위해 일시적으로 닫혀 있습니다. 잠시 후 다시 확인해 주세요.',
       'auth.hero': '제가 배운 Windows 명령을 복구 코드, 참고 자료, Q&A와 함께 정리했습니다.',
       'auth.signIn': '로그인', 'auth.signUp': '회원가입', 'auth.displayName': '표시 이름', 'auth.email': '이메일', 'auth.password': '비밀번호',
@@ -188,7 +192,7 @@
       'trust.title': '외부 사이트 경고', 'trust.cancel': '취소', 'trust.continue': '그래도 이동',
       'cf.title': '참고 자료 (Confer)', 'cf.open': '열기', 'cf.part': '참고한 부분',
       'share.title': '게시물 공유', 'share.linkLabel': '공유 링크', 'share.copy': '링크 복사', 'share.close': '닫기',
-      'share.quotaInfo': '오늘 사용: {used} / {limit}회', 'share.quotaReached': '오늘의 공유 한도를 모두 사용했습니다. 내일 다시 시도하세요.',
+      'share.quotaInfo': '오늘 사용: {used} / {limit}회', 'share.quotaInfoUnlimited': '오늘 사용: {used}회 · 무제한', 'share.unlimited': '무제한', 'share.quotaReached': '오늘의 공유 한도를 모두 사용했습니다. 내일 다시 시도하세요.',
       'share.banner': '공유 링크로 열림', 'share.createdBy': '{name} 님이 공유',
       'share.notFoundTitle': '공유 링크를 찾을 수 없습니다', 'share.notFoundText': '공유 링크가 없거나 게시물을 사용할 수 없습니다.',
       'share.deletedTitle': '공유 링크가 삭제되었습니다', 'share.deletedText': '작성자 또는 관리자가 이 공유 링크를 삭제했습니다.',
@@ -196,7 +200,7 @@
       'activity.emptyCodes': '아직 복사한 코드가 없습니다. 게시물에서 명령을 복사하면 여기에 표시됩니다.', 'activity.emptyViews': '아직 열람한 게시물이 없습니다.',
       'activity.recoveryLabel': '복구 코드', 'activity.irreversible': '복구 불가', 'activity.none': '복구 필요 없음',
       'activity.viaShare': '공유 링크로 열람', 'activity.direct': '직접 열람', 'activity.copiedCode': '복사한 코드',
-      'shares.title': '내 공유 링크', 'shares.quota': '오늘 사용: {used} / {limit}회', 'shares.copy': '복사', 'shares.open': '열기',
+      'shares.title': '내 공유 링크', 'shares.quota': '오늘 사용: {used} / {limit}회', 'shares.quotaUnlimited': '오늘 사용: {used}회 · 무제한', 'shares.copy': '복사', 'shares.open': '열기',
       'shares.delete': '삭제', 'shares.restore': '복구', 'shares.deletedBadge': '삭제됨', 'shares.empty': '아직 만든 공유 링크가 없습니다.',
       'shares.clicks': '클릭 {n}회', 'shares.created': '생성 {date}', 'shares.unknownPost': '알 수 없는 게시물', 'shares.copied': '링크가 복사되었습니다!',
       'create.newTitle': '게시물 작성', 'create.editTitle': '게시물 편집', 'create.basicSection': '기본 정보', 'create.contentSection': '본문 (English / 한국어)',
@@ -447,12 +451,12 @@
   function renderBanners() {
     const sc = state.siteControl;
     const ro = $('#bannerReadOnly');
-    if (ro) { ro.hidden = !sc.readOnly; ro.textContent = t('banner.readOnly'); }
+    if (ro) { ro.hidden = !sc.readOnly; ro.textContent = t(state.role === 'admin' ? 'banner.readOnlyAdmin' : 'banner.readOnly'); }
     const lk = $('#bannerLockdown');
     if (lk) {
       const isStaff = state.role === 'admin' || state.role === 'subadmin';
       lk.hidden = !(sc.lockdown && isStaff);
-      lk.textContent = t('banner.lockdownStaff');
+      lk.textContent = t(state.role === 'admin' ? 'banner.lockdownAdmin' : 'banner.lockdownStaff');
     }
   }
   function renderProfileUI() {
@@ -773,13 +777,14 @@
 
   function canEditPost(p) {
     if (!state.user || !state.profile) return false;
+    if (state.role === 'admin') return true; // admin: unrestricted — no readOnly/lockdown/flag gate
     if (state.siteControl.readOnly || state.siteControl.lockdown) return false;
-    if (state.role === 'admin') return true;
     const r = state.profile.restrictions || {};
     if (state.profile.status !== 'approved' || r.banned || r.canEditOwn === false || (r.timeoutUntil || 0) > Date.now()) return false;
     return p.authorUid === state.user.uid;
   }
   function canDeleteOwnPost(p) {
+    if (state.role === 'admin') return !!state.user; // admin bypass
     return canEditPost(p) && state.siteControl && !state.siteControl.readOnly && !state.siteControl.lockdown;
   }
 
@@ -1006,12 +1011,16 @@
   }
   async function createShare(post) {
     if (!state.user || !state.profile) { toast(t('post.shareBlocked'), 'red'); return; }
-    if (state.siteControl.readOnly || state.siteControl.lockdown) {
+    const isAdmin = state.role === 'admin';
+    const isStaff = isAdmin || state.role === 'subadmin';
+    // Admin bypasses EVERY gate (readOnly, lockdown, restrictions, dailyShareLimit).
+    // Subadmin keeps the eligibility checks but has NO dailyShareLimit cap.
+    if (!isAdmin && (state.siteControl.readOnly || state.siteControl.lockdown)) {
       toast(t('toast.blockedReadOnly'), 'red');
       logAction('security.share_blocked', 'post', post.id, { reason: state.siteControl.readOnly ? 'readOnly' : 'lockdown' });
       return;
     }
-    if (state.role !== 'admin') {
+    if (!isAdmin) {
       const r = state.profile.restrictions || {};
       if (state.profile.status !== 'approved' || r.banned || r.canShare === false || (r.timeoutUntil || 0) > Date.now()) {
         toast(t('post.shareBlocked'), 'red');
@@ -1028,7 +1037,8 @@
       let snap = null;
       try { snap = await quotaRef.get(); } catch (e) { snap = null; }
       used = snap && snap.exists ? Number((snap.data() || {}).count || 0) : 0;
-      if (used >= limit) {
+      // Staff (admin + subadmin): never block on the daily limit — usage is still tracked for analytics.
+      if (!isStaff && used >= limit) {
         toast(t('share.quotaReached'), 'red');
         logAction('security.share_quota_exceeded', 'post', post.id, { used: used, limit: limit });
         return;
@@ -1057,14 +1067,14 @@
       return;
     }
     logAction('share.create', 'shareLink', shareId, { postId: post.id });
-    openShareModal(shareUrl(shareId), used + 1, limit);
+    openShareModal(shareUrl(shareId), used + 1, limit, isStaff);
   }
-  function openShareModal(url, used, limit) {
+  function openShareModal(url, used, limit, unlimited) {
     openModal(
       '<div class="modal-head"><h3>🔗 ' + esc(t('share.title')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div>' +
       '<div class="modal-body">' +
       '<div class="field"><label>' + esc(t('share.linkLabel')) + '</label><div class="share-link-box"><input type="text" id="shareUrlInput" readonly value="' + escAttr(url) + '"><button class="btn primary" type="button" id="shareCopyBtn">📋 ' + esc(t('share.copy')) + '</button></div></div>' +
-      (used !== undefined ? '<p class="gate-text" style="margin:10px 0 0;font-size:12.5px">' + esc(t('share.quotaInfo', { used: used, limit: limit })) + '</p>' : '') +
+      (used !== undefined ? '<p class="gate-text" style="margin:10px 0 0;font-size:12.5px">' + esc(unlimited ? t('share.quotaInfoUnlimited', { used: used, limit: limit }) : t('share.quotaInfo', { used: used, limit: limit })) + '</p>' : '') +
       '</div>'
     );
     const cp = $('#shareCopyBtn');
@@ -1125,11 +1135,11 @@
     state.activity = { codes: [], views: [], loaded: true };
     try {
       const cs = await fdb.collection('users').doc(uid).collection('activity_codes').get();
-      state.activity.codes = cs.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.copiedAt || 0) - (a.copiedAt || 0));
+      state.activity.codes = cs.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => x.deleted !== true).sort((a, b) => (b.copiedAt || 0) - (a.copiedAt || 0));
     } catch (e) { state.activity.codes = []; }
     try {
       const vs = await fdb.collection('users').doc(uid).collection('activity_views').get();
-      state.activity.views = vs.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.viewedAt || 0) - (a.viewedAt || 0));
+      state.activity.views = vs.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => x.deleted !== true).sort((a, b) => (b.viewedAt || 0) - (a.viewedAt || 0));
     } catch (e) { state.activity.views = []; }
     if (state.view === 'activity') renderActivity();
   }
@@ -1203,7 +1213,8 @@
     const used = Number(state.myQuota[today] || 0);
     const limit = Number(state.siteControl.dailyShareLimit === undefined || state.siteControl.dailyShareLimit === null ? 5 : state.siteControl.dailyShareLimit);
     const qb = $('#quotaBar');
-    if (qb) qb.innerHTML = esc(t('shares.quota', { used: used, limit: limit })).replace(String(used), '<b>' + used + '</b>');
+    const unlimitedShares = state.role === 'admin' || state.role === 'subadmin';
+    if (qb) qb.innerHTML = (unlimitedShares ? esc(t('shares.quotaUnlimited', { used: used, limit: limit })) : esc(t('shares.quota', { used: used, limit: limit }))).replace(String(used), '<b>' + used + '</b>');
     const root = $('#sharesRoot');
     if (!root) return;
     const mine = Object.keys(state.shareLinks).map((id) => Object.assign({ id: id }, state.shareLinks[id] || {}))
@@ -1268,8 +1279,8 @@
   }
   function canUseEditor() {
     if (!state.user || !state.profile) return false;
+    if (state.role === 'admin') return true; // admin: unrestricted — no readOnly/lockdown/flag gate
     if (state.siteControl.readOnly) return false;
-    if (state.role === 'admin') return true;
     const r = state.profile.restrictions || {};
     if (state.profile.status !== 'approved' || r.banned || r.canCreate === false || (r.timeoutUntil || 0) > Date.now()) return false;
     if (state.siteControl.lockdown) return false;

@@ -169,8 +169,31 @@ function checkFirestoreGrammar(fsRaw) {
     /match\s+\/users\/\{uid\}\/activity_views\/\{logId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)/.test(fsRaw));
   check('subadmin cannot read shareVisits of others (admin or creatorUid == self only)',
     /match\s+\/shareVisits\/\{visitId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.get\('creatorUid', ''\)\s*==\s*request\.auth\.uid\)/.test(fsRaw));
-  check('shareLinks staff moderation branch removed (no isStaff in shareLinks update)',
-    !/match\s+\/shareLinks\/\{shareId\}[\s\S]*?isStaff\(\)[\s\S]*?match\s+\/posts\//.test(fsRaw));
+  check('shareLinks update has no staff moderation branch (admin only; staff unlimited is create-only)',
+    (function () {
+      const m = fsRaw.match(/match\s+\/shareLinks\/\{shareId\}\s*\{[\s\S]*?\n    \}/);
+      if (!m) return false;
+      const u = m[0].match(/allow\s+update:[\s\S]*?(?=\n\s*allow\s+delete:)/);
+      return !!u && !/isStaff\(\)/.test(u[0]);
+    })());
+  // ── 2027-01 #17077: admin unrestricted / staff unlimited shares / admin restrictions immutable ──
+  check('admin restrictions immutable helper exists and guards users/{uid} update',
+    /function\s+adminRestrictionsImmutable\(uid\)\s*\{[\s\S]{0,220}request\.resource\.data\.restrictions\s*==\s*resource\.data\.restrictions/.test(fsRaw) &&
+    /allow\s+update:\s*if\s+isSignedIn\(\)\s*&&\s*adminRestrictionsImmutable\(uid\)/.test(fsRaw));
+  check('admin self restrictions update branch removed (no hasOnly restrictions-only branch)',
+    !/affectedKeys\(\)\.hasOnly\(\['restrictions'\]\)/.test(fsRaw));
+  check('staff share cap bypass helper used by shareQuota create/update and shareLinks create',
+    /function\s+staffShareCapBypass\(\)\s*\{[\s\S]{0,80}return isStaff\(\);/.test(fsRaw) &&
+    (fsRaw.match(/staffShareCapBypass\(\)\s*\|\|\s*request\.resource\.data\.count\s*<=\s*dailyLimit\(\)/g) || []).length >= 2 &&
+    (fsRaw.match(/staffShareCapBypass\(\)/g) || []).length >= 4);
+  check('shareLinks create has an isAdmin() bypass branch before eligibility/quota gates',
+    /match\s+\/shareLinks\/\{shareId\}\s*\{[\s\S]*?allow\s+create:[\s\S]{0,1400}\(isAdmin\(\)\s*\|\|\s*\(request\.resource\.data\.createdAt/.test(fsRaw));
+  check('admin-only activity soft delete: validActivitySoftDelete + update/delete rules on activity_codes, activity_views, shareVisits',
+    /function\s+validActivitySoftDelete\(before, after\)/.test(fsRaw) &&
+    (fsRaw.match(/allow\s+update:\s*if\s+isAdmin\(\)\s*&&\s*validActivitySoftDelete\(resource\.data, request\.resource\.data\)/g) || []).length === 3 &&
+    /match\s+\/shareVisits\/\{visitId\}[\s\S]*?allow\s+create:\s*if\s+\(isAdmin\(\)\s*\|\|\s*!lockdownOn\(\)\)[\s\S]*?allow\s+update:\s*if\s+isAdmin\(\)[\s\S]*?allow\s+delete:\s*if\s+isAdmin\(\);/.test(fsRaw));
+  check('logs stay append-only immutable (allow update, delete: if false) even for admin',
+    /match\s+\/logs\/\{logId\}\s*\{[\s\S]*?allow\s+update,\s+delete:\s*if\s+false/.test(fsRaw));
 
   return { size, engine, stats: v };
 }
@@ -545,6 +568,9 @@ function runFsSimulation(fsEngine) {
   expect('user', 'create shareLink without quota day doc denied', create('user', 'shareLinks/sh_user_0007', mkLink('uid-user', { quotaDate: '2099-01-01' })), false);
   expect('user', 'create shareLink with quota count 0 denied', create('user', 'shareLinks/sh_user_0008', mkLink('uid-user', { quotaDate: '2098-01-01' }), edit(D, { 'shareQuota/uid-user/days/2098-01-01': mkQuota(0) })), false);
   expect('user', 'create shareLink over daily limit denied', create('user', 'shareLinks/sh_user_0009', mkLink('uid-user'), edit(D, { ['shareQuota/uid-user/days/' + TODAY]: mkQuota(4) })), false);
+  expect('user', 'create shareLink at exactly daily limit allowed (quota 3/3)', create('user', 'shareLinks/sh_user_0009b', mkLink('uid-user'), edit(D, { ['shareQuota/uid-user/days/' + TODAY]: mkQuota(3) })), true);
+  expect('user', 'quota update past daily limit denied', update('user', 'shareQuota/uid-user/days/' + TODAY, mkQuota(4), edit(D, { ['shareQuota/uid-user/days/' + TODAY]: mkQuota(3) })), false);
+  expect('user', 'cannot modify admin restrictions (user target denied)', update('user', 'users/uid-admin', edit(D['users/uid-admin'], { restrictions: edit(D['users/uid-admin'].restrictions, { banned: true }) })), false);
   expect('user', 'create shareLink during readOnly denied', create('user', 'shareLinks/sh_user_0010', mkLink('uid-user'), edit(D, { 'siteControl/state': mkControl({ readOnly: true }) })), false);
   expect('user', 'create shareLink during lockdown denied', create('user', 'shareLinks/sh_user_0011', mkLink('uid-user'), edit(D, { 'siteControl/state': mkControl({ lockdown: true }) })), false);
   expect('user', 'canShare=false user shareLink create denied', create('noperm', 'shareLinks/sh_noperm_0001', mkLink('uid-noperm'), edit(D, { ['shareQuota/uid-noperm/days/' + TODAY]: mkQuota(1) })), false);
@@ -573,6 +599,9 @@ function runFsSimulation(fsEngine) {
   expect('user', 'read another user activity_codes denied', get('user', 'users/uid-other/activity_codes/c1', Object.assign({}, D, { 'users/uid-other/activity_codes/c1': mkCodeLog() })), false);
   expect('user', 'create own activity_views allowed', create('user', 'users/uid-user/activity_views/v1', mkViewLog({ shareId: 'sh_active_0001' })), true);
   expect('user', 'create activity_views with extra field denied', create('user', 'users/uid-user/activity_views/v2', mkViewLog({ extra: true })), false);
+  expect('user', 'update own activity_views denied (admin-only)', update('user', 'users/uid-user/activity_views/v1', edit(mkViewLog(), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-user' }), Object.assign({}, D, { 'users/uid-user/activity_views/v1': mkViewLog() })), false);
+  expect('user', 'delete own activity_views denied (admin-only)', del('user', 'users/uid-user/activity_views/v1', Object.assign({}, D, { 'users/uid-user/activity_views/v1': mkViewLog() })), false);
+  expect('user', 'soft delete own shareVisit denied (admin-only)', update('user', 'shareVisits/v-u-1', edit(mkVisit('uid-user'), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-user' }), Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), false);
   expect('user', 'create shareVisit with own visitorUid allowed', create('user', 'shareVisits/v-u-1', mkVisit('uid-user')), true);
   expect('user', 'create shareVisit spoofing visitorUid denied', create('user', 'shareVisits/v-u-2', mkVisit('uid-other')), false);
   expect('user', 'read own shareVisit (creatorUid == self) allowed', get('user', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), true);
@@ -705,6 +734,19 @@ function runFsSimulation(fsEngine) {
   expect('subadmin', 'soft delete own shareLink allowed (creator self)', update('subadmin', 'shareLinks/sh_sub_own1', edit(mkLink('uid-sub', { clickCount: 0 }), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' }), Object.assign(edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) }), { 'shareLinks/sh_sub_own1': mkLink('uid-sub', { clickCount: 0 }) })), true);
   expect('subadmin', 'create shareLink allowed (approved, canShare, quota read)', create('subadmin', 'shareLinks/sh_sub_0001', mkLink('uid-sub'), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) })), true);
   expect('subadmin', 'create shareLink without quota day doc denied', create('subadmin', 'shareLinks/sh_sub_0002', mkLink('uid-sub')), false);
+  // ── #17077: subadmin unlimited share links (dailyShareLimit bypass, still eligible) ──
+  expect('subadmin', 'create shareLink over dailyShareLimit (quota 4 > limit 3) allowed', create('subadmin', 'shareLinks/sh_sub_0003', mkLink('uid-sub'), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(4) })), true);
+  expect('subadmin', 'create shareLink when dailyShareLimit is 0 allowed', create('subadmin', 'shareLinks/sh_sub_0004', mkLink('uid-sub'), edit(D, { 'siteControl/state': mkControl({ dailyShareLimit: 0 }), ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) })), true);
+  expect('subadmin', 'quota update past dailyShareLimit allowed', update('subadmin', 'shareQuota/uid-sub/days/' + TODAY, mkQuota(5), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(4) })), true);
+  expect('subadmin', 'quota create first write when dailyShareLimit 0 allowed', create('subadmin', 'shareQuota/uid-sub/days/2099-01-01', mkQuota(1), edit(D, { 'siteControl/state': mkControl({ dailyShareLimit: 0 }) })), true);
+  expect('subadmin', 'create shareLink when canShare=false still denied (only the cap is lifted)', create('subadmin', 'shareLinks/sh_sub_0005', mkLink('uid-sub'), edit(D, { ['users/uid-sub']: edit(D['users/uid-sub'], { restrictions: edit(D['users/uid-sub'].restrictions, { canShare: false }) }), ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) })), false);
+  // ── #17091: subadmin denied activity/visit update + delete ──
+  expect('subadmin', 'soft delete another user activity_codes DENIED', update('subadmin', 'users/uid-user/activity_codes/c1', Object.assign(mkCodeLog(), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' }), Object.assign({}, D, { 'users/uid-user/activity_codes/c1': mkCodeLog() })), false);
+  expect('subadmin', 'hard delete another user activity_codes DENIED', del('subadmin', 'users/uid-user/activity_codes/c1', Object.assign({}, D, { 'users/uid-user/activity_codes/c1': mkCodeLog() })), false);
+  expect('subadmin', 'soft delete another user activity_views DENIED', update('subadmin', 'users/uid-user/activity_views/v1', Object.assign(mkViewLog(), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' }), Object.assign({}, D, { 'users/uid-user/activity_views/v1': mkViewLog() })), false);
+  expect('subadmin', 'hard delete another user activity_views DENIED', del('subadmin', 'users/uid-user/activity_views/v1', Object.assign({}, D, { 'users/uid-user/activity_views/v1': mkViewLog() })), false);
+  expect('subadmin', 'soft delete shareVisit DENIED', update('subadmin', 'shareVisits/v-u-1', edit(mkVisit('uid-user'), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' }), Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), false);
+  expect('subadmin', 'list another user activity_codes DENIED', list('subadmin', 'users/uid-user/activity_codes', Object.assign({}, D, { 'users/uid-user/activity_codes/c1': mkCodeLog() })), false);
   expect('subadmin', 'read shareVisits of others DENIED', get('subadmin', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), false);
   expect('subadmin', 'list shareVisits DENIED', list('subadmin', 'shareVisits', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), false);
   expect('subadmin', 'read own shareVisit (creatorUid == self) allowed', get('subadmin', 'shareVisits/v-s-own', Object.assign({}, D, { 'shareVisits/v-s-own': mkVisit('uid-sub', { creatorUid: 'uid-sub' }) })), true);
@@ -765,8 +807,8 @@ function runFsSimulation(fsEngine) {
     update('admin2', 'users/uid-admin2', edit(D['users/uid-admin2'], { status: 'approved', approvedBy: 'uid-admin2', approvedAt: NOW2, restrictions: edit(D['users/uid-admin2'].restrictions, { canShare: false }) })), false);
   expect('admin', 'admin self status -> rejected denied (self-approve only to approved)',
     update('admin2', 'users/uid-admin2', edit(D['users/uid-admin2'], { status: 'rejected', approvedBy: '', approvedAt: 0 })), false);
-  expect('admin', 'admin self restrictions update allowed',
-    update('admin2', 'users/uid-admin2', edit(D['users/uid-admin2'], { restrictions: edit(D['users/uid-admin2'].restrictions, { canShare: false }) })), true);
+  expect('admin', 'admin self restrictions update DENIED (admin restrictions immutable)',
+    update('admin2', 'users/uid-admin2', edit(D['users/uid-admin2'], { restrictions: edit(D['users/uid-admin2'].restrictions, { canShare: false }) })), false);
   expect('admin', 'admin self profile lang update allowed',
     update('admin2', 'users/uid-admin2', edit(D['users/uid-admin2'], { lang: 'ko' })), true);
   expect('admin', 'admin self email change denied',
@@ -826,6 +868,96 @@ function runFsSimulation(fsEngine) {
   expect('admin', 'read shareVisits', get('admin', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), true);
   expect('admin', 'delete shareVisit allowed', del('admin', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), true);
   expect('admin', 'hard delete shareLink allowed', del('admin', 'shareLinks/sh_active_0001'), true);
+
+  // ══ #17077: admin restrictions immutable (nobody: not self, not another admin, not subadmin/user) ══
+  const restrictedAdmin = edit(D['users/uid-admin2'].restrictions, { banned: true });
+  expect('admin', 'admin self restrictions change denied (immutable)', update('admin2', 'users/uid-admin2', edit(D['users/uid-admin2'], { restrictions: edit(D['users/uid-admin2'].restrictions, { banned: true }) })), false);
+  expect('admin', 'admin self restrictions + status change denied', update('admin2', 'users/uid-admin2', edit(D['users/uid-admin2'], { status: 'approved', approvedBy: 'uid-admin2', approvedAt: NOW2, restrictions: edit(D['users/uid-admin2'].restrictions, { banned: true }) })), false);
+  expect('admin', 'another admin changing admin restrictions denied', update('admin', 'users/uid-other-admin', edit(D['users/uid-other-admin'], { restrictions: restrictedAdmin })), false);
+  expect('admin', 'another admin banning admin denied', update('admin', 'users/uid-admin2', edit(D['users/uid-admin2'], { restrictions: restrictedAdmin })), false);
+  expect('admin', 'another admin setting timeout on admin denied', update('admin', 'users/uid-other-admin', edit(D['users/uid-other-admin'], { restrictions: edit(D['users/uid-other-admin'].restrictions, { timeoutUntil: FUTURE }) })), false);
+  expect('admin', 'subadmin changing admin restrictions denied', update('subadmin', 'users/uid-admin', edit(D['users/uid-admin'], { restrictions: restrictedAdmin })), false);
+  expect('admin', 'user changing admin restrictions denied', update('user', 'users/uid-admin', edit(D['users/uid-admin'], { restrictions: restrictedAdmin })), false);
+  expect('admin', 'admin editing another admin displayName allowed (restrictions untouched)', update('admin', 'users/uid-other-admin', edit(D['users/uid-other-admin'], { displayName: 'Renamed Admin' })), true);
+  expect('admin', 'admin editing another admin status allowed (restrictions untouched)', update('admin', 'users/uid-other-admin', edit(D['users/uid-other-admin'], { status: 'pending', approvedBy: '', approvedAt: 0 })), true);
+  expect('admin', 'admin own displayName update allowed when restrictions untouched', update('admin', 'users/uid-admin', edit(D['users/uid-admin'], { displayName: 'Head Admin' })), true);
+  expect('admin', 'admin own profile update (displayName+lang) allowed when restrictions untouched', update('admin', 'users/uid-admin', edit(D['users/uid-admin'], { displayName: 'Head Admin', lang: 'ko' })), true);
+  expect('admin', 'admin own displayName update with restrictions change denied', update('admin', 'users/uid-admin', edit(D['users/uid-admin'], { displayName: 'Head Admin', restrictions: restrictedAdmin })), false);
+  expect('admin', 'admin own lang/lastSeen update allowed when restrictions untouched', update('admin', 'users/uid-admin', edit(D['users/uid-admin'], { lang: 'ko', lastSeenAt: NOW2, lastUserAgent: 'UA' })), true);
+  expect('admin', 'admin editing a plain user restrictions still allowed', update('admin', 'users/uid-user', edit(D['users/uid-user'], { restrictions: edit(D['users/uid-user'].restrictions, { banned: true }) })), true);
+  expect('admin', 'admin self-approve own pending admin still allowed (restrictions untouched)', update('admin2', 'users/uid-admin2', edit(D['users/uid-admin2'], { status: 'approved', approvedBy: 'uid-admin2', approvedAt: NOW2 })), true);
+
+  // ══ #17077: admin unrestricted everywhere regardless of status/flags/readOnly/lockdown/dailyShareLimit ══
+  const crippledAdminDocs = (() => {
+    const dd = clone(D);
+    dd['users/uid-admin'] = edit(D['users/uid-admin'], {
+      status: 'pending', approvedBy: '', approvedAt: 0,
+      restrictions: { canCreate: false, canShare: false, canEditOwn: false, banned: true, timeoutUntil: FUTURE },
+    });
+    dd['siteControl/state'] = mkControl({ readOnly: true, lockdown: true, dailyShareLimit: 0, updatedAt: NOW2, updatedBy: 'uid-admin' });
+    return dd;
+  })();
+  const CD = crippledAdminDocs;
+  expect('admin', 'crippled admin (pending+banned+timeout+all flags false+readOnly+lockdown) reads live posts', get('admin', 'posts/p1', CD), true);
+  expect('admin', 'crippled admin reads soft-deleted posts', get('admin', 'posts/p2-del', CD), true);
+  expect('admin', 'crippled admin lists posts', list('admin', 'posts', CD), true);
+  expect('admin', 'crippled admin creates post (no canCreate/readOnly/lockdown gate)', create('admin', 'posts/p-crippled', mkPost('uid-admin'), CD), true);
+  expect('admin', 'crippled admin updates any post (no canEditOwn/readOnly gate)', update('admin', 'posts/p3-other', edit(D['posts/p3-other'], { title_en: 'Crippled edit', updatedAt: NOW2 }), CD), true);
+  expect('admin', 'crippled admin hard deletes post', del('admin', 'posts/p1', CD), true);
+  expect('admin', 'crippled admin creates share link past dailyShareLimit 0 with no quota doc', create('admin', 'shareLinks/sh_admin_crippled1', mkLink('uid-admin'), CD), true);
+  expect('admin', 'crippled admin creates share link with quota over limit', create('admin', 'shareLinks/sh_admin_crippled2', mkLink('uid-admin'), edit(CD, { ['shareQuota/uid-admin/days/' + TODAY]: mkQuota(9) })), true);
+  expect('admin', 'crippled admin updates own quota count past limit', update('admin', 'shareQuota/uid-admin/days/' + TODAY, mkQuota(10), edit(CD, { ['shareQuota/uid-admin/days/' + TODAY]: mkQuota(9) })), true);
+  expect('admin', 'crippled admin creates quota doc with arbitrary count', create('admin', 'shareQuota/uid-user/days/2099-05-05', mkQuota(50), CD), true);
+  expect('admin', 'crippled admin writes siteControl during readOnly+lockdown', update('admin', 'siteControl/state', mkControl({ readOnly: false, lockdown: false, updatedAt: NOW2, updatedBy: 'uid-admin' }), CD), true);
+  expect('admin', 'crippled admin writes taxonomy', create('admin', 'taxonomy/main/categories/newcat', taxEntry('uid-admin'), CD), true);
+  expect('admin', 'crippled admin reads all users', list('admin', 'users', CD), true);
+  expect('admin', 'crippled admin reads roles', get('admin', 'roles/uid-sub', CD), true);
+  expect('admin', 'crippled admin reads another user activity_codes', get('admin', 'users/uid-user/activity_codes/c1', Object.assign(clone(CD), { 'users/uid-user/activity_codes/c1': mkCodeLog() })), true);
+  expect('admin', 'crippled admin lists another user activity_codes', list('admin', 'users/uid-user/activity_codes', Object.assign(clone(CD), { 'users/uid-user/activity_codes/c1': mkCodeLog() })), true);
+  expect('admin', 'crippled admin lists another user activity_views', list('admin', 'users/uid-user/activity_views', Object.assign(clone(CD), { 'users/uid-user/activity_views/v1': mkViewLog() })), true);
+  expect('admin', 'crippled admin lists shareVisits', list('admin', 'shareVisits', Object.assign(clone(CD), { 'shareVisits/v-u-1': mkVisit('uid-user') })), true);
+  expect('admin', 'crippled admin reads logs', get('admin', 'logs/l1', Object.assign(clone(CD), { 'logs/l1': mkLog('uid-user', EMAILS['uid-user'], 'user', 'post.view') })), true);
+  expect('admin', 'crippled admin creates log', create('admin', 'logs/l-crippled', mkLog('uid-admin', EMAILS['uid-admin'], 'admin', 'admin.bypass_test')), true);
+  expect('admin', 'crippled admin creates own activity_codes', create('admin', 'users/uid-admin/activity_codes/c1', mkCodeLog()), true);
+  expect('admin', 'crippled admin creates own activity_views', create('admin', 'users/uid-admin/activity_views/v1', mkViewLog()), true);
+  expect('admin', 'crippled admin creates shareVisit during lockdown', create('admin', 'shareVisits/v-admin-lock', mkVisit('uid-admin'), CD), true);
+  expect('admin', 'crippled admin updates own lastSeen (self profile branch)', update('admin', 'users/uid-admin', edit(CD['users/uid-admin'], { lastSeenAt: NOW2, lastUserAgent: 'UA' }), CD), true);
+  expect('admin', 'crippled admin cannot change own restrictions (immutability holds even now)', update('admin', 'users/uid-admin', edit(CD['users/uid-admin'], { restrictions: edit(D['users/uid-admin'].restrictions, { banned: false }) }), CD), false);
+
+  // ══ #17091: admin reads ALL users' activity + soft delete/restore + hard delete ══
+  const actDocs = (() => {
+    const dd = clone(D);
+    dd['users/uid-user/activity_codes/c1'] = mkCodeLog();
+    dd['users/uid-user/activity_views/v1'] = mkViewLog({ shareId: 'sh_active_0001' });
+    dd['users/uid-other/activity_codes/c2'] = mkCodeLog({ code: 'sfc /scannow' });
+    dd['users/uid-other/activity_views/v2'] = mkViewLog({ postId: 'p3-other', shareId: '' });
+    dd['shareVisits/v-u-1'] = mkVisit('uid-user');
+    return dd;
+  })();
+  expect('admin', 'admin reads every users activity_codes (get)', get('admin', 'users/uid-user/activity_codes/c1', actDocs), true);
+  expect('admin', 'admin lists every users activity_codes', list('admin', 'users/uid-user/activity_codes', actDocs) && list('admin', 'users/uid-other/activity_codes', actDocs), true);
+  expect('admin', 'admin reads every users activity_views (get)', get('admin', 'users/uid-other/activity_views/v2', actDocs), true);
+  expect('admin', 'admin lists every users activity_views', list('admin', 'users/uid-user/activity_views', actDocs) && list('admin', 'users/uid-other/activity_views', actDocs), true);
+  expect('admin', 'admin lists all shareVisits', list('admin', 'shareVisits', actDocs), true);
+  const delCode = edit(actDocs['users/uid-user/activity_codes/c1'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-admin' });
+  expect('admin', 'admin soft-deletes another user activity_codes allowed', update('admin', 'users/uid-user/activity_codes/c1', delCode, actDocs), true);
+  expect('admin', 'admin soft-delete activity_codes with spoofed deletedBy denied', update('admin', 'users/uid-user/activity_codes/c1', edit(actDocs['users/uid-user/activity_codes/c1'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-user' }), actDocs), false);
+  expect('admin', 'admin soft-delete activity_codes with deletedAt 0 denied', update('admin', 'users/uid-user/activity_codes/c1', edit(actDocs['users/uid-user/activity_codes/c1'], { deleted: true, deletedAt: 0, deletedBy: 'uid-admin' }), actDocs), false);
+  expect('admin', 'admin activity_codes update outside soft-delete fields denied (code tamper)', update('admin', 'users/uid-user/activity_codes/c1', edit(actDocs['users/uid-user/activity_codes/c1'], { code: 'tampered' }), actDocs), false);
+  const codeSoftDocs = Object.assign(clone(actDocs), { 'users/uid-user/activity_codes/c1': delCode });
+  expect('admin', 'admin restores soft-deleted activity_codes allowed', update('admin', 'users/uid-user/activity_codes/c1', edit(delCode, { deleted: false, deletedAt: 0, deletedBy: '' }), codeSoftDocs), true);
+  expect('admin', 'admin hard deletes activity_codes allowed', del('admin', 'users/uid-user/activity_codes/c1', actDocs), true);
+  const delView = edit(actDocs['users/uid-user/activity_views/v1'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-admin' });
+  expect('admin', 'admin soft-deletes another user activity_views allowed', update('admin', 'users/uid-user/activity_views/v1', delView, actDocs), true);
+  const viewSoftDocs = Object.assign(clone(actDocs), { 'users/uid-user/activity_views/v1': delView });
+  expect('admin', 'admin restores soft-deleted activity_views allowed', update('admin', 'users/uid-user/activity_views/v1', edit(delView, { deleted: false, deletedAt: 0, deletedBy: '' }), viewSoftDocs), true);
+  expect('admin', 'admin hard deletes activity_views allowed', del('admin', 'users/uid-user/activity_views/v1', actDocs), true);
+  const delVisit = edit(actDocs['shareVisits/v-u-1'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-admin' });
+  expect('admin', 'admin soft-deletes shareVisits allowed', update('admin', 'shareVisits/v-u-1', delVisit, actDocs), true);
+  const visitSoftDocs = Object.assign(clone(actDocs), { 'shareVisits/v-u-1': delVisit });
+  expect('admin', 'admin restores soft-deleted shareVisits allowed', update('admin', 'shareVisits/v-u-1', edit(delVisit, { deleted: false, deletedAt: 0, deletedBy: '' }), visitSoftDocs), true);
+  expect('admin', 'admin hard deletes shareVisits allowed', del('admin', 'shareVisits/v-u-1', actDocs), true);
+  expect('admin', 'admin soft-delete activity_codes with extra changed field denied', update('admin', 'users/uid-user/activity_codes/c1', edit(delCode, { postId: 'p3-other' }), actDocs), false);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════

@@ -19,12 +19,12 @@ document below is a single source of truth.
 | `siteControl/state` | Publicly readable site flags: `readOnly`, `lockdown`, `autoApproveSignup`, `dailyShareLimit` (0–100), `maintenanceMessage`, `updatedAt`, `updatedBy`. Admin-only write. |
 | `taxonomy/main/categories/{id}` | Admin-managed categories (`{ en, ko, order, deleted, updatedAt, updatedBy }`). Public read, admin-only write, strict validation. Built-in defaults (bcd, recovery, system, tools, compare, general) are the fallback only while no doc exists for that id. |
 | `taxonomy/main/shells/{id}` | Admin-managed shell types (same shape; built-in fallback: cmd, powershell, both, tool). Soft-remove = `deleted: true` (doc kept, restorable). |
-| `shareQuota/{uid}/days/{YYYY-MM-DD}` | `{ count }` — daily share-link counter per user. Owner atomic `+1` only, capped at `siteControl/state.dailyShareLimit`. |
+| `shareQuota/{uid}/days/{YYYY-MM-DD}` | `{ count }` — daily share-link counter per user. Owner atomic `+1` only, capped at `siteControl/state.dailyShareLimit` for plain users; `admin` and `subadmin` are unlimited (count still tracked). |
 | `shareLinks/{shareId}` | Share links: `creatorUid`, `postId`, `createdAt`, `deleted`, `deletedAt`, `deletedBy`, `clickCount`, `quotaDate`. |
 | `posts/{postId}` | Manual posts (bilingual content, code blocks with recovery options, tool links, `cf.` references, Q&A, view/copy counters, soft-delete fields). |
-| `users/{uid}/activity_codes/{logId}` | Copy history (code, shell, recovery option/code, timestamp, user agent, cookie id). Immutable. |
-| `users/{uid}/activity_views/{logId}` | View history (post, shareId, timestamp, user agent, cookie id). Immutable. |
-| `shareVisits/{visitId}` | Share-link visits (`visitorUid` `""` for anonymous visitors). |
+| `users/{uid}/activity_codes/{logId}` | Copy history (code, shell, recovery option/code, timestamp, user agent, cookie id). Client updates/deletes are denied; only `admin` may soft-delete/restore (`deleted`, `deletedAt`, `deletedBy`) or hard-delete. |
+| `users/{uid}/activity_views/{logId}` | View history (post, shareId, timestamp, user agent, cookie id). Same admin-only soft-delete/restore + hard-delete. |
+| `shareVisits/{visitId}` | Share-link visits (`visitorUid` `""` for anonymous visitors). Same admin-only soft-delete/restore + hard-delete. |
 | `logs/{logId}` | Append-only, immutable audit log (even admin cannot edit or delete entries). |
 
 ### `posts/{postId}` fields
@@ -69,11 +69,22 @@ numeric epoch-ms `createdAt`/`updatedAt`.
   - **Admin self-approval:** an `admin` may change their **own** document from
     `pending`/`rejected` to `approved` only by also writing `approvedBy == request.auth.uid`
     and a fresh `approvedAt`. Self-approval with a different `approvedBy` is denied.
-    An admin may also edit their own restrictions, or any other account (schema still
-    validated).
+    An admin may edit their own profile fields (`displayName`/`lang`/`lastSeenAt`/`lastUserAgent`)
+    and any other account (schema still validated).
+  - **Admin restrictions are immutable forever:** `adminRestrictionsImmutable(uid)` guards every
+    `users/{uid}` update — when the target has `roleOf(uid) == "admin"`, `restrictions` must be
+    byte-for-byte unchanged. Nobody (self, another admin, subadmin, user) can modify an admin's
+    `canCreate`/`canShare`/`canEditOwn`/`banned`/`timeoutUntil`. The UI locks those controls for
+    admin rows (badge `Admin · immutable`) in the users list, Excel edit mode and Permissions &
+    Restrictions, and Excel bulk save never writes admin restriction edits.
+  - **Admin is unrestricted everywhere:** `isAdmin()` bypasses every restriction flag,
+    `pending`/`rejected` status, `banned`, `timeoutUntil`, `readOnly`, `lockdown` and
+    `dailyShareLimit` gate in both rules and UI. Only exceptions: `roles/{uid}` stays
+    Console-only and an admin target's `restrictions` map stays immutable.
   - `subadmin`: **status-only approval** for plain `user` accounts (no `roles/{uid}` admin/subadmin
     doc), never themselves and never admin/sub-admin accounts. Affected keys are limited to
     `status`, `approvedBy`, `approvedAt` — `restrictions` (and everything else) are denied.
+    Its only extra power is unlimited share links (the `dailyShareLimit` cap is waived for staff).
     `approved` requires `approvedBy == request.auth.uid` and a fresh `approvedAt`; `pending`
     and `rejected` require `approvedBy == ""` and `approvedAt == 0`. Deleting is admin-only.
     Sub-admin has **no admin-capacity reads**: `logs`, `users/{uid}/activity_*`, `shareVisits`,
@@ -85,7 +96,9 @@ numeric epoch-ms `createdAt`/`updatedAt`.
 - **`shareQuota/{uid}/days/{YYYY-MM-DD}`** — owner only (`auth.uid == uid`), approved, not
   banned, `canShare`, not timed out, not read-only/lockdown. Create requires `count == 1` and
   `count <= dailyShareLimit`; update requires `count == resource.count + 1` and
-  `count <= dailyShareLimit` (atomic, no jumps, no decrements). Reads: owner or admin.
+  `count <= dailyShareLimit` (atomic, no jumps, no decrements). **Plain users keep the strict
+  cap; `admin` bypasses all gates and `subadmin` bypasses only `dailyShareLimit`**
+  (`staffShareCapBypass()`, count still bounded 0–1000). Reads: owner or admin.
   Admin may reset/create/delete any counter.
 - **`shareLinks/{shareId}`**
   - `get` is public (so `/share?id=...` resolves for signed-out visitors, including deleted
@@ -96,6 +109,8 @@ numeric epoch-ms `createdAt`/`updatedAt`.
     not read-only/lockdown), `creatorUid == auth.uid`, clean initial record
     (`deleted:false`, `clickCount:0`), fresh `createdAt`, id `sh_…`, and the matching
     `shareQuota/{uid}/days/{quotaDate}` document must exist with `1 <= count <= dailyShareLimit`.
+    `admin` bypasses every gate; `subadmin` still needs eligibility + quota but is not capped
+    by `dailyShareLimit`.
   - Update: anyone (including signed-out) may add exactly `+1` to `clickCount` on a live link
     (not during lockdown); the creator may soft-delete/restore (own link, moderation fields
     only, `deletedBy == auth.uid`); admin has full power.
@@ -117,10 +132,14 @@ numeric epoch-ms `createdAt`/`updatedAt`.
   labels 1–60 chars, integer `order` 0–100, bool `deleted`, fresh `updatedAt`,
   `updatedBy == auth.uid`) is admin-only; delete admin-only. Doc id must match
   `^[a-z0-9][a-z0-9_-]*$` (1–30 chars).
-- **Activity subcollections** — a user creates/reads only their own entries; entries are
-  immutable (no update/delete). `admin` can read any user's activity (subadmin cannot).
+- **Activity subcollections** — a user creates/reads only their own entries. Client
+  update/delete is denied; only `admin` may soft-delete/restore (`validActivitySoftDelete`:
+  only `deleted`/`deletedAt`/`deletedBy`, soft delete sets `deletedBy == auth.uid`, restore
+  clears them) or hard-delete. `admin` can read every user's activity (per-user fan-out in the
+  console); `subadmin` and plain users are denied any other user's activity.
 - **`shareVisits`** — anyone can append a visit (`visitorUid == ""` when signed out, or own
-  uid); reads limited to `admin` or the link's creator; updates forbidden; `admin` may delete.
+  uid; `admin` bypasses lockdown); reads limited to `admin` or the link's creator; only
+  `admin` can soft-delete/restore or hard-delete.
 - **`logs`** — `admin` read only. Signed-in users may append only with their own identity
   (`actorUid`, `actorEmail`, `actorRole == roleOf(uid)`); anonymous clients may append only
   `auth.signin_failed`. No one (including `admin`) can update or delete.

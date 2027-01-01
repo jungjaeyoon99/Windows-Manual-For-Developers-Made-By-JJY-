@@ -85,7 +85,7 @@
       'adm.perm.selectUser': 'Select user', 'adm.perm.roleNote': 'Roles are managed in Firebase Console only (Firestore roles/{uid} — only admin / subadmin entries exist; everyone else is a regular user). Clients can never write roles.',
       'adm.perm.canCreate': 'Can create posts', 'adm.perm.canShare': 'Can share links', 'adm.perm.canEditOwn': 'Can edit own posts', 'adm.perm.banned': 'Banned', 'adm.perm.timeout': 'Timeout until',
       'adm.perm.save': 'Save restrictions', 'adm.perm.saved': 'Restrictions saved.', 'adm.perm.blocked': 'You cannot modify this account.',
-      'adm.shares.limitTitle': 'Daily share limit', 'adm.shares.limitHint': 'Maximum number of share links each user can create per day (0–100). Admin only.',
+      'adm.shares.limitTitle': 'Daily share limit', 'adm.shares.limitHint': 'Maximum number of share links each user can create per day (0–100). Admin only. Admin and sub-admin accounts are unlimited.',
       'adm.shares.saveLimit': 'Save limit', 'adm.shares.limitSaved': 'Daily share limit saved.', 'adm.shares.subadminReadonly': 'Only admins can change the daily share limit.',
       'adm.shares.links': 'Share links', 'adm.shares.quotaToday': 'Quota used today', 'adm.shares.clicks': 'clicks', 'adm.shares.creator': 'Creator', 'adm.shares.post': 'Post',
       'adm.sc.readOnlyTitle': 'Read-Only mode', 'adm.sc.readOnlyText': 'Blocks creating, editing and sharing for everyone (UI + rules).',
@@ -107,7 +107,21 @@
       'adm.linkSoftDeleted': 'Share link soft-deleted.', 'adm.linkRestored': 'Share link restored.', 'adm.linkCopied': 'Link copied!', 'adm.deletedBadge': 'Deleted', 'adm.cancel': 'Cancel',
       'adm.self.title': 'Your admin account is not approved yet', 'adm.self.text': 'Your account status is “{status}”. As an admin you can approve your own account (approvedBy = your own UID).',
       'adm.self.button': '✓ Approve my account (self-approve)', 'adm.self.done': 'Your account is now approved (self-approved).', 'adm.self.denied': 'Only an admin can self-approve.',
-      'adm.approvedBy': 'Approved by', 'adm.approvedBySelf': '(self)', 'adm.approvedByAuto': 'auto-approved', 'adm.notApproved': 'not approved', 'adm.approvedAt': 'Approved at'
+      'adm.approvedBy': 'Approved by', 'adm.approvedBySelf': '(self)', 'adm.approvedByAuto': 'auto-approved', 'adm.notApproved': 'not approved', 'adm.approvedAt': 'Approved at',
+      'adm.adminImmutable': 'Admin · immutable', 'adm.locked': 'Locked',
+      'adm.perm.adminLocked': 'Admin accounts are immutable — restrictions are locked in Firestore rules and cannot be changed by anyone (not even yourself or another admin).',
+      'adm.shares.unlimited': 'Unlimited',
+      'adm.act.hint': 'Admin-only view of every user’s copied codes, viewed posts, share visits and system audit logs. Soft-deleted rows can be restored; hard delete requires re-authentication. System audit logs stay append-only and immutable.',
+      'adm.act.tabAll': 'All', 'adm.act.tabCodes': 'Copied codes', 'adm.act.tabViews': 'Viewed posts', 'adm.act.tabVisits': 'Share visits', 'adm.act.tabLogs': 'Audit logs',
+      'adm.act.allUsers': 'All users', 'adm.act.search': 'Search code, recovery code, post title, post ID, share ID, user-agent, action…',
+      'adm.act.from': 'From', 'adm.act.to': 'To', 'adm.act.clear': 'Clear filters', 'adm.act.showDeleted': 'Show deleted', 'adm.act.refresh': '⟳ Refresh activity',
+      'adm.act.count': 'Showing {n} of {m} entries', 'adm.act.loading': 'Loading all users’ activity…', 'adm.act.empty': 'No activity matches the current filters.',
+      'adm.act.colTime': 'Time', 'adm.act.colUser': 'User', 'adm.act.colType': 'Type', 'adm.act.colDetails': 'Details', 'adm.act.colActions': 'Actions',
+      'adm.act.kindCode': 'Copied code', 'adm.act.kindView': 'Viewed post', 'adm.act.kindVisit': 'Share visit', 'adm.act.kindLog': 'Audit log',
+      'adm.act.deletedBadge': 'Deleted', 'adm.act.softDelete': 'Soft delete', 'adm.act.restore': 'Restore', 'adm.act.hardDelete': 'Hard delete', 'adm.act.immutable': 'Immutable',
+      'adm.act.softDeleted': 'Activity entry soft-deleted (restorable with Show deleted).', 'adm.act.restored': 'Activity entry restored.',
+      'adm.act.hardDeleted': 'Activity entry permanently deleted.', 'adm.act.otherUser': 'another user',
+      'adm.act.recovery': 'Recovery', 'adm.act.code': 'Code', 'adm.act.visitor': 'visitor', 'adm.act.creator': 'creator', 'adm.act.filterType': 'Activity type', 'adm.act.filterUser': 'User'
     },
     ko: {
       'adm.title': '관리자 콘솔', 'adm.signinSub': '관리자 또는 부관리자 계정으로 로그인하세요.', 'adm.email': '이메일', 'adm.password': '비밀번호', 'adm.signIn': '로그인',
@@ -146,7 +160,7 @@
       'adm.perm.selectUser': '사용자 선택', 'adm.perm.roleNote': '역할은 Firebase Console에서만 관리합니다(Firestore roles/{uid} — admin/subadmin 항목만 존재하며, 없으면 일반 user입니다). 클라이언트는 역할을 쓸 수 없습니다.',
       'adm.perm.canCreate': '게시물 작성 가능', 'adm.perm.canShare': '공유 링크 생성 가능', 'adm.perm.canEditOwn': '본인 게시물 편집 가능', 'adm.perm.banned': '정지', 'adm.perm.timeout': '제한 해제 시각',
       'adm.perm.save': '제한 저장', 'adm.perm.saved': '제한을 저장했습니다.', 'adm.perm.blocked': '이 계정은 수정할 수 없습니다.',
-      'adm.shares.limitTitle': '일일 공유 한도', 'adm.shares.limitHint': '사용자별 하루 공유 링크 생성 한도(0~100). 관리자 전용.',
+      'adm.shares.limitTitle': '일일 공유 한도', 'adm.shares.limitHint': '사용자별 하루 공유 링크 생성 한도(0~100). 관리자 전용. 관리자·부관리자 계정은 무제한입니다.',
       'adm.shares.saveLimit': '한도 저장', 'adm.shares.limitSaved': '일일 공유 한도를 저장했습니다.', 'adm.shares.subadminReadonly': '일일 공유 한도는 관리자만 변경할 수 있습니다.',
       'adm.shares.links': '공유 링크', 'adm.shares.quotaToday': '오늘 사용한 할당량', 'adm.shares.clicks': '클릭', 'adm.shares.creator': '생성자', 'adm.shares.post': '게시물',
       'adm.sc.readOnlyTitle': '읽기 전용 모드', 'adm.sc.readOnlyText': '모든 사용자의 작성·편집·공유를 차단합니다(UI + 규칙).',
@@ -168,7 +182,21 @@
       'adm.linkSoftDeleted': '공유 링크를 소프트 삭제했습니다.', 'adm.linkRestored': '공유 링크를 복구했습니다.', 'adm.linkCopied': '링크가 복사되었습니다!', 'adm.deletedBadge': '삭제됨', 'adm.cancel': '취소',
       'adm.self.title': '내 관리자 계정이 아직 승인되지 않았습니다', 'adm.self.text': '현재 상태는 “{status}”입니다. 관리자는 본인 계정을 직접 승인할 수 있습니다(approvedBy = 본인 UID).',
       'adm.self.button': '✓ 내 계정 승인 (자기 승인)', 'adm.self.done': '계정이 승인되었습니다 (자기 승인).', 'adm.self.denied': '관리자만 자기 승인할 수 있습니다.',
-      'adm.approvedBy': '승인자', 'adm.approvedBySelf': '(본인)', 'adm.approvedByAuto': '자동 승인', 'adm.notApproved': '미승인', 'adm.approvedAt': '승인 시각'
+      'adm.approvedBy': '승인자', 'adm.approvedBySelf': '(본인)', 'adm.approvedByAuto': '자동 승인', 'adm.notApproved': '미승인', 'adm.approvedAt': '승인 시각',
+      'adm.adminImmutable': '관리자 · 변경 불가', 'adm.locked': '잠금',
+      'adm.perm.adminLocked': '관리자 계정은 변경할 수 없습니다 — 권한·제한은 Firestore rules에서 잠겨 있어 본인이나 다른 관리자도 바꿀 수 없습니다.',
+      'adm.shares.unlimited': '무제한',
+      'adm.act.hint': '관리자 전용 전체 사용자 활동 보기 — 코드 복사, 게시물 열람, 공유 방문, 감사 로그. 소프트 삭제한 항목은 복원할 수 있고 영구 삭제는 비밀번호 재인증이 필요합니다. 감사 로그는 추가 전용으로 불변입니다.',
+      'adm.act.tabAll': '전체', 'adm.act.tabCodes': '코드 복사 기록', 'adm.act.tabViews': '열람한 게시물', 'adm.act.tabVisits': '공유 방문', 'adm.act.tabLogs': '감사 로그',
+      'adm.act.allUsers': '전체 사용자', 'adm.act.search': '코드, 복구 코드, 게시물 제목, 게시물 ID, 공유 ID, user-agent, 동작 검색…',
+      'adm.act.from': '시작일', 'adm.act.to': '종료일', 'adm.act.clear': '필터 지우기', 'adm.act.showDeleted': '삭제된 항목 표시', 'adm.act.refresh': '⟳ 활동 새로고침',
+      'adm.act.count': '{m}개 중 {n}개 표시', 'adm.act.loading': '전체 사용자 활동을 불러오는 중…', 'adm.act.empty': '현재 필터와 일치하는 활동이 없습니다.',
+      'adm.act.colTime': '시각', 'adm.act.colUser': '사용자', 'adm.act.colType': '유형', 'adm.act.colDetails': '내용', 'adm.act.colActions': '작업',
+      'adm.act.kindCode': '코드 복사', 'adm.act.kindView': '게시물 열람', 'adm.act.kindVisit': '공유 방문', 'adm.act.kindLog': '감사 로그',
+      'adm.act.deletedBadge': '삭제됨', 'adm.act.softDelete': '소프트 삭제', 'adm.act.restore': '복원', 'adm.act.hardDelete': '영구 삭제', 'adm.act.immutable': '불변',
+      'adm.act.softDeleted': '활동 기록을 소프트 삭제했습니다(삭제된 항목 표시로 복원 가능).', 'adm.act.restored': '활동 기록을 복원했습니다.',
+      'adm.act.hardDeleted': '활동 기록을 영구 삭제했습니다.', 'adm.act.otherUser': '다른 사용자',
+      'adm.act.recovery': '복구', 'adm.act.code': '코드', 'adm.act.visitor': '방문자', 'adm.act.creator': '생성자', 'adm.act.filterType': '활동 유형', 'adm.act.filterUser': '사용자'
     }
   };
   function t(key, vars) {
@@ -189,8 +217,10 @@
     taxonomy: { categories: {}, shells: {} },
     users: {}, roles: {}, shareLinks: {}, shareQuotaToday: {},
     posts: [], logs: [], fsLoaded: false,
+    activityData: { codes: [], views: [], visits: [], loaded: false }, activityLoading: false,
     myProfile: null, dataUnsubs: [], roleUnsub: null, profileUnsub: null, quotaTimer: null,
-    ui: { userFilter: 'all', userQuery: '', postFilter: 'live', postQuery: '', logQuery: '', logPrefix: 'all', permUid: '', usersView: 'list', excelEdits: {}, excelErrors: [], taxDraft: null, taxDirty: false, taxErrors: '' },
+    ui: { userFilter: 'all', userQuery: '', postFilter: 'live', postQuery: '', logQuery: '', logPrefix: 'all', permUid: '', usersView: 'list', excelEdits: {}, excelErrors: [], taxDraft: null, taxDirty: false, taxErrors: '',
+      actType: 'all', actUser: 'all', actQuery: '', actFrom: '', actTo: '', actShowDeleted: false },
     listenersAttached: false,
     booted: false,
     lastUid: null
@@ -354,6 +384,7 @@
       state.user = null; state.role = 'none'; state.profile = null;
       state.users = {}; state.roles = {}; state.shareLinks = {}; state.shareQuotaToday = {}; state.posts = []; state.logs = [];
       state.taxonomy = { categories: {}, shells: {} }; state.myProfile = null;
+      state.activityData = { codes: [], views: [], visits: [], loaded: false }; state.activityLoading = false;
       state.ui.excelEdits = {}; state.ui.excelErrors = []; state.ui.taxDraft = null; state.ui.taxDirty = false; state.ui.taxErrors = '';
       showGate('adminAuth');
       return;
@@ -545,7 +576,9 @@
   async function saveRestrictions(uid) {
     const target = state.users[uid]; if (!target) return;
     const targetRole = roleOfUid(uid);
-    if (!isAdmin() && (targetRole === 'admin' || targetRole === 'subadmin')) { toast(t('adm.perm.blocked'), 'red'); return; }
+    // Admin restrictions are immutable in Firestore rules — UI blocks it for everyone (self + other admins).
+    if (targetRole === 'admin') { toast(t('adm.perm.adminLocked'), 'red'); return; }
+    if (!isAdmin() && targetRole === 'subadmin') { toast(t('adm.perm.blocked'), 'red'); return; }
     const restrictions = {
       canCreate: !!($('#permCanCreate') || {}).checked,
       canShare: !!($('#permCanShare') || {}).checked,
@@ -675,6 +708,19 @@
         } else if (kind === 'share') {
           await fdb.collection('shareLinks').doc(id).delete();
           logAction('admin.hard_delete_share', 'shareLink', id, { permanent: true });
+        } else if (kind === 'act_code' || kind === 'act_view' || kind === 'act_visit') {
+          const ak = kind.slice(4);
+          if (ak === 'visit') {
+            await fdb.collection('shareVisits').doc(id).delete();
+            logAction('admin.activity_hard_delete', 'activity_visit', id, { permanent: true, kind: ak });
+          } else {
+            const sp = String(id).split('/');
+            const ownerUid = sp[0];
+            const docId = sp.slice(1).join('/');
+            await fdb.collection('users').doc(ownerUid).collection(ak === 'code' ? 'activity_codes' : 'activity_views').doc(docId).delete();
+            logAction('admin.activity_hard_delete', ak === 'code' ? 'activity_code' : 'activity_view', docId, { permanent: true, uid: ownerUid, kind: ak });
+          }
+          await loadAllActivity();
         }
         closeModal();
         toast(t('adm.reauth.done'), 'green');
@@ -807,6 +853,10 @@
           vs.docs.forEach((d) => { const v = d.data(); rows.push({ uid: uid, type: 'viewed_post', postId: v.postId, postTitle: v.postTitle, code: '', shell: '', recoveryOption: '', recoveryCode: '', at: v.viewedAt, shareId: v.shareId || '', cookieId: v.cookieId }); });
         } catch (e) {}
       }
+      try {
+        const ss = await fdb.collection('shareVisits').get();
+        ss.docs.forEach((d) => { const v = d.data(); rows.push({ uid: v.creatorUid || '', type: 'share_visit', postId: v.postId, postTitle: '', code: '', shell: '', recoveryOption: '', recoveryCode: '', at: v.visitedAt, shareId: v.shareId || '', cookieId: v.cookieId }); });
+      } catch (e) {}
     }
     const stamp = localDateStr();
     if (format === 'json') {
@@ -938,7 +988,7 @@
       if (r.banned) flags += ' <span class="badge banned">banned</span>';
       if ((r.timeoutUntil || 0) > Date.now()) flags += ' <span class="badge pending">timeout</span>';
       h += '<tr data-uid="' + esc(u.uid) + '"><td><div><b>' + esc(u.email || '') + '</b></div><div class="mono">' + esc(u.displayName || '') + ' · ' + esc(u.uid) + '</div></td>' +
-        '<td>' + roleBadge(u.role) + '</td><td>' + statusBadge(u.status) + flags + approvedByHtml(u) + '</td><td class="mono">' + esc(fmtDate(u.createdAt)) + '</td>' +
+        '<td>' + roleBadge(u.role) + (u.role === 'admin' ? ' <span class="badge locked" data-admin-immutable="' + escAttr(u.uid) + '">' + esc(t('adm.adminImmutable')) + '</span>' : '') + '</td><td>' + statusBadge(u.status) + flags + approvedByHtml(u) + '</td><td class="mono">' + esc(fmtDate(u.createdAt)) + '</td>' +
         '<td><div class="row-actions">' +
         (u.status !== 'approved' ? '<button class="btn small green" data-act="approve" data-uid="' + esc(u.uid) + '"' + (subLocked ? ' disabled' : '') + '>' + esc(t('adm.approve')) + '</button>' : '') +
         (u.status !== 'pending' ? '<button class="btn small" data-act="pending" data-uid="' + esc(u.uid) + '"' + (otherLocked ? ' disabled' : '') + '>' + esc(t('adm.pending')) + '</button>' : '') +
@@ -987,18 +1037,19 @@
     rows.forEach((u) => {
       const isSelf = u.uid === state.user.uid;
       const subLocked = !isAdmin() && (u.role !== 'user' || isSelf);
+      const adminImmutable = u.role === 'admin';
       const dirty = !!state.ui.excelEdits[u.uid];
       const stDis = subLocked || isSelf;
       const dnDis = !isAdmin() || subLocked || isSelf;
       const langDis = !isAdmin();
-      const rDis = !isAdmin();
+      const rDis = !isAdmin() || adminImmutable;
       const stVal = excelVal(u, 'status');
       h += '<tr data-uid="' + esc(u.uid) + '" class="xl-row' + (dirty ? ' dirty' : '') + '">' +
         '<td><b>' + esc(u.email || '') + '</b><div class="mono">' + esc(u.uid) + '</div><div>' + roleBadge(u.role) + '</div></td>' +
         '<td><input class="xl-in" type="text" maxlength="60" data-xcol="displayName" data-xuid="' + esc(u.uid) + '" value="' + escAttr(excelVal(u, 'displayName')) + '"' + (dnDis ? ' disabled' : '') + '></td>' +
         '<td><select class="xl-in" data-xcol="status" data-xuid="' + esc(u.uid) + '"' + (stDis ? ' disabled' : '') + '>' + ['pending', 'approved', 'rejected'].map((s) => '<option value="' + s + '"' + (stVal === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
         '<td><select class="xl-in" data-xcol="lang" data-xuid="' + esc(u.uid) + '"' + (langDis ? ' disabled' : '') + '>' + ['en', 'ko'].map((s) => '<option value="' + s + '"' + (excelVal(u, 'lang') === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
-        '<td class="xl-rest">' + ['canCreate', 'canShare', 'canEditOwn', 'banned'].map((k) => '<label title="' + esc(t('adm.excel.' + k)) + '"><input type="checkbox" data-xcol="' + k + '" data-xuid="' + esc(u.uid) + '"' + (excelVal(u, k) === true ? ' checked' : '') + (rDis ? ' disabled' : '') + '><span>' + esc(t('adm.excel.' + k)) + '</span></label>').join('') + '</td>' +
+        '<td class="xl-rest">' + (adminImmutable ? '<div class="locked-note" data-admin-immutable="' + escAttr(u.uid) + '"><span class="badge locked">' + esc(t('adm.adminImmutable')) + '</span></div>' : '') + ['canCreate', 'canShare', 'canEditOwn', 'banned'].map((k) => '<label title="' + esc(t('adm.excel.' + k)) + '"><input type="checkbox" data-xcol="' + k + '" data-xuid="' + esc(u.uid) + '"' + (excelVal(u, k) === true ? ' checked' : '') + (rDis ? ' disabled' : '') + '><span>' + esc(t('adm.excel.' + k)) + '</span></label>').join('') + '</td>' +
         '<td><input class="xl-in" type="datetime-local" data-xcol="timeoutUntil" data-xuid="' + esc(u.uid) + '" value="' + escAttr(excelVal(u, 'timeoutUntil')) + '"' + (rDis ? ' disabled' : '') + '></td>' +
         '<td>' + (isAdmin() ? '<button class="btn small" type="button" data-act="open-permissions" data-uid="' + esc(u.uid) + '">' + esc(t('adm.permLink')) + '</button>' : '<span class="mono">' + esc(t('adm.excel.locked')) + '</span>') + '</td></tr>';
     });
@@ -1017,6 +1068,8 @@
   }
   function setExcelEdit(uid, col, raw) {
     const u = state.users[uid]; if (!u) return;
+    // Admin restrictions are immutable (rules) — never stage restriction edits for an admin row.
+    if (roleOfUid(uid) === 'admin' && ['canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'].indexOf(col) >= 0) return;
     const edits = state.ui.excelEdits;
     if (!edits[uid]) edits[uid] = {};
     const orig = excelOrig(u, col);
@@ -1032,6 +1085,12 @@
   }
   async function excelSave() {
     const edits = state.ui.excelEdits || {};
+    // Admin target rows: restrictions are immutable in rules — drop any staged restriction edits before saving.
+    Object.keys(edits).forEach((uid) => {
+      if (roleOfUid(uid) !== 'admin' || !edits[uid]) return;
+      ['canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'].forEach((k) => { delete edits[uid][k]; });
+      if (!Object.keys(edits[uid]).length) delete edits[uid];
+    });
     const uids = Object.keys(edits);
     if (!uids.length) { toast(t('adm.excel.noChanges'), 'red'); return; }
     const errs = [];
@@ -1064,6 +1123,7 @@
       const u = state.users[uid] || {};
       const e = edits[uid] || {};
       const isSelf = uid === state.user.uid;
+      const targetRole = roleOfUid(uid);
       const patch = {};
       const logActs = [];
       if (Object.prototype.hasOwnProperty.call(e, 'status') && e.status !== u.status) {
@@ -1087,16 +1147,19 @@
           const ms = raw ? new Date(raw).getTime() : 0;
           if (ms !== Number(r.timeoutUntil || 0)) { r.timeoutUntil = ms; rChanged = true; }
         }
-        if (rChanged) patch.restrictions = { canCreate: r.canCreate !== false, canShare: r.canShare !== false, canEditOwn: r.canEditOwn !== false, banned: r.banned === true, timeoutUntil: Number(r.timeoutUntil || 0) };
+        if (rChanged && targetRole !== 'admin') patch.restrictions = { canCreate: r.canCreate !== false, canShare: r.canShare !== false, canEditOwn: r.canEditOwn !== false, banned: r.banned === true, timeoutUntil: Number(r.timeoutUntil || 0) };
       }
       if (!Object.keys(patch).length) { delete edits[uid]; continue; }
-      // admin editing own doc: rules allow either restrictions OR self-profile fields per write — split them.
+      // admin editing own doc: rules allow either status-trio OR profile fields (displayName/lang/...) per write — split them.
       const parts = [];
       if (isSelf) {
-        const pRest = {}; const pLang = {};
-        Object.keys(patch).forEach((k) => { if (k === 'restrictions') pRest[k] = patch[k]; else if (k === 'lang') pLang[k] = patch[k]; });
-        if (Object.keys(pRest).length) parts.push(pRest);
-        if (Object.keys(pLang).length) parts.push(pLang);
+        const pStatus = {}; const pProfile = {};
+        Object.keys(patch).forEach((k) => {
+          if (k === 'status' || k === 'approvedBy' || k === 'approvedAt') pStatus[k] = patch[k];
+          else if (k === 'displayName' || k === 'lang' || k === 'lastSeenAt' || k === 'lastUserAgent') pProfile[k] = patch[k];
+        });
+        if (Object.keys(pStatus).length) parts.push(pStatus);
+        if (Object.keys(pProfile).length) parts.push(pProfile);
       } else parts.push(patch);
       try {
         for (let p = 0; p < parts.length; p++) await fdb.collection('users').doc(uid).update(parts[p]);
@@ -1170,8 +1233,8 @@
       if (cells.length > 2 && ['pending', 'approved', 'rejected'].indexOf(cells[2]) >= 0 && !isSelf) put('status', cells[2]);
       if (isAdmin()) {
         if (cells.length > 3 && ['en', 'ko'].indexOf(cells[3]) >= 0) put('lang', cells[3]);
-        ['canCreate', 'canShare', 'canEditOwn', 'banned'].forEach((k, i) => { const v = cells[4 + i]; if (v !== undefined && v !== '') put(k, boolOf(v)); });
-        if (cells.length > 8 && cells[8] !== '') {
+        ['canCreate', 'canShare', 'canEditOwn', 'banned'].forEach((k, i) => { const v = cells[4 + i]; if (v !== undefined && v !== '' && roleOfUid(uid) !== 'admin') put(k, boolOf(v)); });
+        if (cells.length > 8 && cells[8] !== '' && roleOfUid(uid) !== 'admin') {
           let ms = Number(cells[8]);
           if (!isFinite(ms) || String(cells[8]).indexOf('-') >= 0) ms = new Date(cells[8]).getTime();
           if (!isNaN(ms)) put('timeoutUntil', toLocalInput(ms));
@@ -1195,13 +1258,15 @@
     const u = state.users[uid] || {};
     const r = u.restrictions || { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 };
     const targetRole = roleOfUid(uid);
-    const locked = !isAdmin() && (targetRole === 'admin' || targetRole === 'subadmin');
+    // Admin targets are immutable for EVERYONE (rules) — subadmin targets stay locked for subadmins only.
+    const locked = targetRole === 'admin' || (!isAdmin() && targetRole === 'subadmin');
     let h = '<div class="hint-box">' + esc(t('adm.perm.roleNote')) + '</div>';
     if (!isAdmin()) h += '<div class="warn-box">' + esc(t('adm.subadminNote')) + '</div>';
     h += '<div class="panel"><div class="field"><label>' + esc(t('adm.perm.selectUser')) + '</label><select id="permUserSelect">' +
       uids.map((id) => '<option value="' + esc(id) + '"' + (id === uid ? ' selected' : '') + '>' + esc((state.users[id] || {}).email || id) + ' — ' + esc(roleOfUid(id)) + ' — ' + esc((state.users[id] || {}).status || '') + '</option>').join('') + '</select></div>';
     if (!uid) return h + '<div class="empty-state">' + esc(t('adm.noUsers')) + '</div></div>';
-    if (locked) h += '<div class="warn-box">' + esc(t('adm.perm.blocked')) + '</div>';
+    if (locked) h += '<div class="warn-box" id="permLockedNote">' + esc(targetRole === 'admin' ? t('adm.perm.adminLocked') : t('adm.perm.blocked')) + '</div>';
+    if (targetRole === 'admin') h += '<div style="margin:0 0 10px"><span class="badge locked" id="permAdminBadge">' + esc(t('adm.adminImmutable')) + '</span></div>';
     h += '<div class="mono" id="permApprovalInfo" style="margin:6px 0 10px;font-size:12px">' + esc(t('adm.approvedBy')) + ': ' + esc((u.status === 'approved' ? (u.approvedBy ? (u.approvedBy === uid ? u.approvedBy + ' ' + t('adm.approvedBySelf') : uidLabel(u.approvedBy) + ' (' + u.approvedBy + ')') : t('adm.approvedByAuto')) : t('adm.notApproved'))) + (u.status === 'approved' && u.approvedAt ? ' · ' + esc(t('adm.approvedAt')) + ' ' + esc(fmtDate(u.approvedAt)) : '') + '</div>';
     h += '<div class="two-col form-grid">' +
       permToggle('permCanCreate', t('adm.perm.canCreate'), r.canCreate !== false, locked) +
@@ -1257,7 +1322,11 @@
     h += '<div class="panel"><h2>' + esc(t('adm.shares.quotaToday')) + '</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + esc(t('adm.col.user')) + '</th><th>used / limit</th></tr></thead><tbody>';
     const qToday = Object.keys(state.shareQuotaToday || {}).map((uid) => [uid, Number(state.shareQuotaToday[uid] || 0)]).filter((x) => x[1] > 0);
     if (!qToday.length) h += '<tr><td colspan="2"><div class="empty-state">—</div></td></tr>';
-    qToday.forEach(([uid, used]) => { h += '<tr><td>' + esc(userName(uid)) + '</td><td>' + used + ' / ' + esc(limit) + '</td></tr>'; });
+    qToday.forEach(([uid, used]) => {
+      const ur = roleOfUid(uid);
+      const limTxt = (ur === 'admin' || ur === 'subadmin') ? t('adm.shares.unlimited') : String(limit);
+      h += '<tr data-quota-uid="' + escAttr(uid) + '"><td>' + esc(userName(uid)) + (ur !== 'user' ? ' <span class="badge ' + esc(ur) + '">' + esc(ur) + '</span>' : '') + '</td><td>' + used + ' / ' + esc(limTxt) + '</td></tr>';
+    });
     h += '</tbody></table></div></div>';
     h += '<div class="panel"><h2>' + esc(t('adm.shares.links')) + '</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>' + esc(t('adm.shares.post')) + '</th><th>' + esc(t('adm.shares.creator')) + '</th><th>' + esc(t('adm.shares.clicks')) + '</th><th>' + esc(t('adm.col.created')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
     if (!links.length) h += '<tr><td colspan="7"><div class="empty-state">' + esc(t('adm.noLinks')) + '</div></td></tr>';
@@ -1290,21 +1359,213 @@
     return '<div class="toggle-row"><div class="tr-text"><b>' + esc(title) + '</b><span>' + esc(text) + '</span></div><label class="switch"><input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + '><span class="slider"></span></label></div>';
   }
 
+  /* ── Activity & Audit Logs (#17091): admin-only viewer of ALL users' activity ── */
+  function activityCollection(kind, uid) {
+    if (kind === 'code') return fdb.collection('users').doc(uid).collection('activity_codes');
+    if (kind === 'view') return fdb.collection('users').doc(uid).collection('activity_views');
+    if (kind === 'visit') return fdb.collection('shareVisits');
+    return fdb.collection('logs');
+  }
+  async function loadAllActivity() {
+    if (!isAdmin()) return;
+    if (state.activityLoading) return;
+    state.activityLoading = true;
+    const uids = Object.keys(state.users || {});
+    const codes = [], views = [], visits = [];
+    for (let i = 0; i < uids.length; i++) {
+      const uid = uids[i];
+      try {
+        const cs = await fdb.collection('users').doc(uid).collection('activity_codes').get();
+        cs.docs.forEach((d) => { codes.push(Object.assign({ id: d.id, uid: uid }, d.data())); });
+      } catch (e) { /* unreadable user activity is skipped */ }
+      try {
+        const vs = await fdb.collection('users').doc(uid).collection('activity_views').get();
+        vs.docs.forEach((d) => { views.push(Object.assign({ id: d.id, uid: uid }, d.data())); });
+      } catch (e) { /* ignore */ }
+    }
+    try {
+      const ss = await fdb.collection('shareVisits').get();
+      ss.docs.forEach((d) => { visits.push(Object.assign({ id: d.id }, d.data())); });
+    } catch (e) { /* ignore */ }
+    state.activityData = { codes: codes, views: views, visits: visits, loaded: true };
+    state.activityLoading = false;
+    if (state.section === 'logs') renderSection();
+  }
+  function activityEnsureLoaded() {
+    if (!isAdmin()) return;
+    if (state.activityData.loaded || state.activityLoading) return;
+    loadAllActivity();
+  }
+  function buildActivityRows() {
+    const rows = [];
+    const ad = state.activityData || { codes: [], views: [], visits: [] };
+    (ad.codes || []).forEach((c) => {
+      rows.push({
+        kind: 'code', id: c.id, uid: c.uid, at: Number(c.copiedAt || 0),
+        deleted: c.deleted === true, deletedAt: Number(c.deletedAt || 0), deletedBy: c.deletedBy || '',
+        title: c.postTitle || c.postId || '', postId: c.postId || '', shareId: '',
+        code: c.code || '', shell: c.shell || '', recoveryOption: c.recoveryOption || '', recoveryCode: c.recoveryCode || '',
+        userAgent: c.userAgent || '', cookieId: c.cookieId || '', action: ''
+      });
+    });
+    (ad.views || []).forEach((v) => {
+      rows.push({
+        kind: 'view', id: v.id, uid: v.uid, at: Number(v.viewedAt || 0),
+        deleted: v.deleted === true, deletedAt: Number(v.deletedAt || 0), deletedBy: v.deletedBy || '',
+        title: v.postTitle || v.postId || '', postId: v.postId || '', shareId: v.shareId || '',
+        code: '', shell: '', recoveryOption: '', recoveryCode: '',
+        userAgent: v.userAgent || '', cookieId: v.cookieId || '', action: ''
+      });
+    });
+    (ad.visits || []).forEach((sv) => {
+      rows.push({
+        kind: 'visit', id: sv.id, uid: sv.creatorUid || '', visitorUid: sv.visitorUid || '', at: Number(sv.visitedAt || 0),
+        deleted: sv.deleted === true, deletedAt: Number(sv.deletedAt || 0), deletedBy: sv.deletedBy || '',
+        title: sv.postId || '', postId: sv.postId || '', shareId: sv.shareId || '',
+        code: '', shell: '', recoveryOption: '', recoveryCode: '',
+        userAgent: sv.userAgent || '', cookieId: sv.cookieId || '', referrer: sv.referrer || '', action: ''
+      });
+    });
+    (state.logs || []).forEach((l) => {
+      rows.push({
+        kind: 'log', id: l.id, uid: l.actorUid || '', at: Number(l.createdAt || 0),
+        deleted: false, deletedAt: 0, deletedBy: '',
+        title: l.action || '', postId: '', shareId: '', code: '', shell: '', recoveryOption: '', recoveryCode: '',
+        userAgent: l.userAgent || '', cookieId: l.cookieId || '', action: l.action || '',
+        targetType: l.targetType || '', targetId: l.targetId || '', meta: l.meta || '', actorEmail: l.actorEmail || '', actorRole: l.actorRole || ''
+      });
+    });
+    return rows;
+  }
+  function activityMatchesRow(r, f) {
+    if (f.actType !== 'all' && r.kind !== f.actType) return false;
+    if (!f.actShowDeleted && r.deleted) return false;
+    if (f.actUser !== 'all') {
+      const hit = r.kind === 'visit' ? (r.uid === f.actUser || r.visitorUid === f.actUser) : (r.uid === f.actUser);
+      if (!hit) return false;
+    }
+    if (f.actFrom || f.actTo) {
+      const d = localDateStr(new Date(r.at || 0));
+      if (f.actFrom && d < f.actFrom) return false;
+      if (f.actTo && d > f.actTo) return false;
+    }
+    const q = String(f.actQuery || '').trim().toLowerCase();
+    if (q) {
+      const user = state.users[r.uid] || {};
+      const vuser = r.visitorUid ? (state.users[r.visitorUid] || {}) : {};
+      const hay = [
+        r.title, r.postId, r.shareId, r.code, r.recoveryCode, r.recoveryOption, r.shell, r.userAgent, r.cookieId,
+        r.action, r.targetType, r.targetId, r.meta, r.actorEmail, r.actorRole, r.referrer,
+        user.email || '', user.displayName || '', r.uid || '',
+        vuser.email || '', vuser.displayName || '', r.visitorUid || ''
+      ].join(' ').toLowerCase();
+      if (hay.indexOf(q) < 0) return false;
+    }
+    return true;
+  }
+  function actUserLabel(uid) {
+    if (!uid) return '—';
+    const u = state.users[uid];
+    if (u) return (u.email || u.displayName || uid) + (u.email && u.displayName ? ' · ' + u.displayName : '');
+    return uid;
+  }
+  function actDetailsHtml(r) {
+    if (r.kind === 'code') {
+      let s = '<div><b>' + esc(r.title || r.postId || '—') + '</b> <span class="mono">' + esc(r.postId || '') + '</span>' + (r.shell ? ' <span class="badge">' + esc(r.shell) + '</span>' : '') + '</div>';
+      s += '<div class="act-snippet"><span class="mono">' + esc(t('adm.act.code')) + ':</span> <code>' + esc(String(r.code || '').slice(0, 220)) + '</code></div>';
+      if (r.recoveryOption === 'recoverable') s += '<div class="act-snippet"><span class="mono">' + esc(t('adm.act.recovery')) + ':</span> <code>' + esc(String(r.recoveryCode || '').slice(0, 180)) + '</code></div>';
+      else if (r.recoveryOption === 'irreversible') s += '<div class="act-snippet"><span class="mono">' + esc(t('adm.act.recovery')) + ':</span> ⛔ irreversible</div>';
+      if (r.userAgent) s += '<div class="act-ua mono">' + esc(String(r.userAgent).slice(0, 120)) + '</div>';
+      return s;
+    }
+    if (r.kind === 'view') {
+      let s = '<div><b>' + esc(r.title || r.postId || '—') + '</b> <span class="mono">' + esc(r.postId || '') + '</span></div>';
+      if (r.shareId) s += '<div class="act-snippet"><span class="mono">share:</span> <span class="mono">' + esc(r.shareId) + '</span></div>';
+      if (r.userAgent) s += '<div class="act-ua mono">' + esc(String(r.userAgent).slice(0, 120)) + '</div>';
+      return s;
+    }
+    if (r.kind === 'visit') {
+      let s = '<div><b>' + esc(r.postId || '—') + '</b> <span class="mono">share: ' + esc(r.shareId || '') + '</span></div>';
+      s += '<div class="act-snippet">' + esc(t('adm.act.creator')) + ': ' + esc(actUserLabel(r.uid)) + ' → ' + esc(t('adm.act.visitor')) + ': ' + esc(r.visitorUid ? actUserLabel(r.visitorUid) : 'anon') + '</div>';
+      if (r.referrer) s += '<div class="act-snippet mono">referrer: ' + esc(String(r.referrer).slice(0, 120)) + '</div>';
+      if (r.userAgent) s += '<div class="act-ua mono">' + esc(String(r.userAgent).slice(0, 120)) + '</div>';
+      return s;
+    }
+    return '<div class="mono">' + esc(r.action || '') + ' · ' + esc((r.targetType || '') + ':' + (r.targetId || '')) + '</div>' +
+      '<div class="act-snippet mono">' + esc(String(r.meta || '').slice(0, 200)) + '</div>' +
+      '<div class="act-ua mono">' + esc(String(r.userAgent || '').slice(0, 120)) + '</div>';
+  }
+  async function softDeleteActivity(kind, uid, id) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const now = Date.now();
+    try {
+      await activityCollection(kind, uid).doc(id).update({ deleted: true, deletedAt: now, deletedBy: state.user.uid });
+      logAction('admin.activity_soft_delete', kind === 'code' ? 'activity_code' : kind === 'view' ? 'activity_view' : 'activity_visit', id, { uid: uid, kind: kind, soft: true });
+      toast(t('adm.act.softDeleted'), 'green');
+      await loadAllActivity();
+    } catch (e) { toast(t('adm.action.failed'), 'red'); }
+  }
+  async function restoreActivity(kind, uid, id) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    try {
+      await activityCollection(kind, uid).doc(id).update({ deleted: false, deletedAt: 0, deletedBy: '' });
+      logAction('admin.activity_restore', kind === 'code' ? 'activity_code' : kind === 'view' ? 'activity_view' : 'activity_visit', id, { uid: uid, kind: kind, restored: true });
+      toast(t('adm.act.restored'), 'green');
+      await loadAllActivity();
+    } catch (e) { toast(t('adm.action.failed'), 'red'); }
+  }
+  function openActivityHardDelete(kind, uid, id) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    openReauthModal('act_' + kind, kind === 'visit' ? id : (uid + '/' + id));
+  }
+
   function renderLogs() {
-    const q = (state.ui.logQuery || '').toLowerCase();
-    const pref = state.ui.logPrefix;
-    const rows = (state.logs || []).filter((l) => {
-      if (pref !== 'all' && String(l.action || '').indexOf(pref + '.') !== 0) return false;
-      if (q && (String(l.actorEmail || '') + ' ' + String(l.action || '') + ' ' + String(l.targetId || '') + ' ' + String(l.meta || '') + ' ' + String(l.cookieId || '')).toLowerCase().indexOf(q) < 0) return false;
-      return true;
-    }).slice(0, 250);
-    let h = '<div class="toolbar"><input type="search" id="admLogSearch" placeholder="' + esc(t('adm.searchLogs')) + '" value="' + esc(state.ui.logQuery) + '">' +
-      ['all', 'auth', 'post', 'code', 'share', 'admin', 'security'].map((p) => '<button class="btn small' + (pref === p ? ' primary' : '') + '" data-act="log-prefix" data-prefix="' + p + '">' + p + '</button>').join('') +
-      '<button class="btn small" data-act="refresh-fs">' + esc(t('adm.refresh')) + '</button></div>';
-    h += '<div class="panel"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>' + esc(t('adm.logs.actor')) + '</th><th>' + esc(t('adm.logs.action')) + '</th><th>' + esc(t('adm.logs.target')) + '</th><th>' + esc(t('adm.logs.meta')) + '</th><th>' + esc(t('adm.logs.cookie')) + '</th></tr></thead><tbody>';
-    if (!rows.length) h += '<tr><td colspan="6"><div class="empty-state">' + esc(t('adm.noLogs')) + '</div></td></tr>';
-    rows.forEach((l) => {
-      h += '<tr><td class="mono">' + esc(fmtDate(l.createdAt)) + '</td><td>' + esc(l.actorEmail || l.actorUid || '—') + ' <span class="badge">' + esc(l.actorRole || '') + '</span></td><td class="mono">' + esc(l.action || '') + '</td><td class="mono">' + esc((l.targetType || '') + ':' + (l.targetId || '')) + '</td><td class="mono">' + esc(String(l.meta || '').slice(0, 160)) + '</td><td class="mono">' + esc(String(l.cookieId || '').slice(0, 18)) + '</td></tr>';
+    if (!isAdmin()) return '<div class="warn-box">' + esc(t('adm.action.denied')) + '</div>';
+    activityEnsureLoaded();
+    const f = state.ui;
+    const all = buildActivityRows();
+    const rows = all.filter((r) => activityMatchesRow(r, f)).sort((a, b) => (b.at || 0) - (a.at || 0));
+    const counts = { all: 0, code: 0, view: 0, visit: 0, log: 0 };
+    all.forEach((r) => {
+      if (r.deleted && !f.actShowDeleted) return;
+      counts.all++; counts[r.kind] = (counts[r.kind] || 0) + 1;
+    });
+    const uids = Object.keys(state.users || {}).sort((a, b) => String((state.users[a] || {}).email || '').localeCompare(String((state.users[b] || {}).email || '')));
+    let h = '<div class="hint-box">' + esc(t('adm.act.hint')) + '</div>';
+    const typeTabs = [['all', t('adm.act.tabAll')], ['code', t('adm.act.tabCodes')], ['view', t('adm.act.tabViews')], ['visit', t('adm.act.tabVisits')], ['log', t('adm.act.tabLogs')]];
+    h += '<div class="toolbar act-tabs" id="actTypeTabs">' + typeTabs.map(([k, lbl]) =>
+      '<button class="btn small' + (f.actType === k ? ' primary' : '') + '" type="button" data-act="act-type" data-type="' + k + '" data-acttab="' + k + '">' + esc(lbl) + ' <span class="mono">' + (counts[k] || 0) + '</span></button>').join('') + '</div>';
+    h += '<div class="toolbar act-filters">' +
+      '<select id="actUserFilter" aria-label="' + esc(t('adm.act.filterUser')) + '"><option value="all">' + esc(t('adm.act.allUsers')) + '</option>' +
+      uids.map((uid) => { const u = state.users[uid] || {}; const lbl = (u.email || uid) + ' · ' + (u.displayName || '') + ' · ' + roleOfUid(uid); return '<option value="' + escAttr(uid) + '"' + (f.actUser === uid ? ' selected' : '') + '>' + esc(lbl) + '</option>'; }).join('') + '</select>' +
+      '<input type="search" id="actSearch" placeholder="' + escAttr(t('adm.act.search')) + '" value="' + escAttr(f.actQuery) + '">' +
+      '<label class="act-date">' + esc(t('adm.act.from')) + ' <input type="date" id="actFrom" value="' + escAttr(f.actFrom) + '"></label>' +
+      '<label class="act-date">' + esc(t('adm.act.to')) + ' <input type="date" id="actTo" value="' + escAttr(f.actTo) + '"></label>' +
+      '<label class="check-pill act-deleted-cb"><input type="checkbox" id="actShowDeleted"' + (f.actShowDeleted ? ' checked' : '') + '> ' + esc(t('adm.act.showDeleted')) + '</label>' +
+      '<button class="btn small" type="button" data-act="act-clear">' + esc(t('adm.act.clear')) + '</button>' +
+      '<button class="btn small" type="button" data-act="refresh-activity">' + esc(t('adm.act.refresh')) + '</button>' +
+      '</div>';
+    h += '<div class="act-summary"><span id="actCount" class="mono">' + esc(t('adm.act.count', { n: rows.length, m: all.length })) + '</span>' +
+      (state.activityLoading ? ' <span class="mono" id="actLoading">' + esc(t('adm.act.loading')) + '</span>' : '') + '</div>';
+    h += '<div class="panel"><div class="tbl-wrap"><table class="tbl" id="activityTable"><thead><tr>' +
+      '<th>' + esc(t('adm.act.colTime')) + '</th><th>' + esc(t('adm.act.colUser')) + '</th><th>' + esc(t('adm.act.colType')) + '</th><th>' + esc(t('adm.act.colDetails')) + '</th><th>' + esc(t('adm.act.colActions')) + '</th></tr></thead><tbody>';
+    if (!rows.length) h += '<tr><td colspan="5"><div class="empty-state" id="actEmpty">' + esc(t('adm.act.empty')) + '</div></td></tr>';
+    rows.slice(0, 300).forEach((r) => {
+      const kindLabel = r.kind === 'code' ? t('adm.act.kindCode') : r.kind === 'view' ? t('adm.act.kindView') : r.kind === 'visit' ? t('adm.act.kindVisit') : t('adm.act.kindLog');
+      const badges = '<span class="badge ' + (r.kind === 'log' ? 'user' : r.kind === 'visit' ? 'subadmin' : r.kind === 'code' ? 'ok' : 'pending') + '">' + esc(kindLabel) + '</span>' + (r.deleted ? ' <span class="badge deleted">' + esc(t('adm.act.deletedBadge')) + '</span>' : '');
+      const userCell = r.kind === 'visit'
+        ? esc(actUserLabel(r.uid)) + (r.visitorUid ? '<div class="mono">→ ' + esc(actUserLabel(r.visitorUid)) + '</div>' : '')
+        : esc(actUserLabel(r.uid)) + (r.uid ? '<div class="mono">' + esc(roleOfUid(r.uid)) + '</div>' : '');
+      const actions = r.kind === 'log'
+        ? '<span class="badge locked">' + esc(t('adm.act.immutable')) + '</span>'
+        : '<div class="row-actions">' +
+          (r.deleted
+            ? '<button class="btn small green" type="button" data-act="act-restore" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.restore')) + '</button>'
+            : '<button class="btn small danger" type="button" data-act="act-soft" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.softDelete')) + '</button>') +
+          '<button class="btn small danger" type="button" data-act="act-hard" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.hardDelete')) + '</button></div>';
+      h += '<tr data-act-row="' + escAttr(r.kind) + '" data-act-uid="' + escAttr(r.uid || '') + '" data-act-id="' + escAttr(r.id || '') + '"' + (r.deleted ? ' class="act-deleted"' : '') + '>' +
+        '<td class="mono">' + esc(fmtDate(r.at)) + (r.deleted ? '<div class="mono">' + esc(t('adm.act.deletedBadge')) + ' ' + esc(fmtDate(r.deletedAt)) + '</div>' : '') + '</td>' +
+        '<td>' + userCell + '</td><td>' + badges + '</td><td>' + actDetailsHtml(r) + '</td><td>' + actions + '</td></tr>';
     });
     h += '</tbody></table></div></div>';
     return h;
@@ -1458,6 +1719,19 @@
     if (ls) ls.addEventListener('input', () => { state.ui.logQuery = ls.value; renderSection(); const el = $('#admLogSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
     const sel = $('#permUserSelect');
     if (sel) sel.addEventListener('change', () => { state.ui.permUid = sel.value; renderSection(); });
+    const actUser = $('#actUserFilter');
+    if (actUser) actUser.addEventListener('change', () => { state.ui.actUser = actUser.value || 'all'; renderSection(); });
+    const actSearch = $('#actSearch');
+    if (actSearch) actSearch.addEventListener('input', () => {
+      state.ui.actQuery = actSearch.value; renderSection();
+      const el = $('#actSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    });
+    const actFrom = $('#actFrom');
+    if (actFrom) actFrom.addEventListener('change', () => { state.ui.actFrom = actFrom.value || ''; renderSection(); });
+    const actTo = $('#actTo');
+    if (actTo) actTo.addEventListener('change', () => { state.ui.actTo = actTo.value || ''; renderSection(); });
+    const actDel = $('#actShowDeleted');
+    if (actDel) actDel.addEventListener('change', () => { state.ui.actShowDeleted = !!actDel.checked; renderSection(); });
   }
 
   /* ── inline cell / taxonomy input handlers (no re-render, keeps focus) ── */
@@ -1556,6 +1830,12 @@
     else if (act === 'tax-restore') { const d = (ensureTaxDraft()[btn.getAttribute('data-tax-kind')] || [])[Number(btn.getAttribute('data-idx'))]; if (d) { d.deleted = false; state.ui.taxDirty = true; state.ui.taxErrors = ''; renderSection(); } }
     else if (act === 'tax-add') taxAdd(btn.getAttribute('data-tax-kind'));
     else if (act === 'tax-save') saveTaxonomy();
+    else if (act === 'act-type') { state.ui.actType = btn.getAttribute('data-type') || 'all'; renderSection(); }
+    else if (act === 'act-clear') { state.ui.actType = 'all'; state.ui.actUser = 'all'; state.ui.actQuery = ''; state.ui.actFrom = ''; state.ui.actTo = ''; state.ui.actShowDeleted = false; renderSection(); }
+    else if (act === 'refresh-activity') { state.activityData = { codes: [], views: [], visits: [], loaded: false }; refreshLogs(); loadAllActivity(); }
+    else if (act === 'act-soft') softDeleteActivity(btn.getAttribute('data-kind'), btn.getAttribute('data-uid'), btn.getAttribute('data-id'));
+    else if (act === 'act-restore') restoreActivity(btn.getAttribute('data-kind'), btn.getAttribute('data-uid'), btn.getAttribute('data-id'));
+    else if (act === 'act-hard') openActivityHardDelete(btn.getAttribute('data-kind'), btn.getAttribute('data-uid'), btn.getAttribute('data-id'));
   }
 
   /* ── boot ── */

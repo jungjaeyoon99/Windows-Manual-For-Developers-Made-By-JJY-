@@ -1123,8 +1123,15 @@ def run_admin(browser):
     page.wait_for_selector("#adminContent table.tbl")
     lt = page.inner_text("#adminContent")
     C.check("logs tab shows audit actions including hard delete", "admin.hard_delete_post" in lt and "admin.site_control_update" in lt)
+    # Activity & Audit Logs (#17091): unified admin activity viewer; system audit-log rows stay immutable
+    page.wait_for_selector("#activityTable")
+    page.wait_for_function("() => document.querySelectorAll(\"#activityTable tr[data-act-row='log']\").length > 0")
+    log_rows = page.eval_on_selector_all('#activityTable tr[data-act-row="log"]', "els => els.map(e => ({ btns: e.querySelectorAll('button').length, locked: e.querySelectorAll('.badge.locked').length, txt: e.textContent.slice(0, 80) }))")
+    C.check("logs tab: system audit-log rows have NO delete buttons and show the Immutable badge",
+            len(log_rows) > 0 and all(r["btns"] == 0 and r["locked"] >= 1 for r in log_rows), str(log_rows[:2]))
     acts = page.eval_on_selector_all("#adminContent button", "els => els.map(e => e.getAttribute('data-act'))")
-    C.check("logs tab has no edit controls", all(a in ("log-prefix", "refresh-fs", None) for a in acts) and page.eval_on_selector_all("#adminContent textarea, #adminContent select", "els => els.length") == 0, str(acts))
+    C.check("logs tab: only activity filter/delete controls (no system-log edit controls)",
+            all(a in ("act-type", "act-clear", "refresh-activity", "act-soft", "act-restore", "act-hard", None) for a in acts), str(acts))
     # standard seed (all 16) → missing post restored, authored by the signed-in admin
     page.evaluate("() => window.__mockFsDelete('posts/sfc-scannow')")
     page.click('#sideNav [data-sec="posts"]')
@@ -1659,6 +1666,477 @@ def run_user_admin_block(browser):
     ctx2.close()
 
 
+
+# ═══════════════════════════════════════════════════════════════════════════
+# #17077 + #17091 — admin unrestricted UI / staff unlimited shares /
+# admin immutable restrictions / admin-only all-users activity viewer
+# ═══════════════════════════════════════════════════════════════════════════
+def build_activity_seed():
+    now = int(time.time() * 1000)
+    seed = build_seed()
+    fs = seed["fs"]
+    fs["users/uid-user/activity_codes/code-user-1"] = {
+        "postId": "sfc-scannow", "postTitle": "System File Checker (sfc /scannow)", "code": "sfc /scannow", "shell": "cmd",
+        "recoveryOption": "none", "recoveryCode": "", "copiedAt": now - 3600 * 1000,
+        "userAgent": "Mozilla/5.0 UserUA", "cookieId": "cookie-user-0001",
+    }
+    fs["users/uid-user/activity_views/view-user-1"] = {
+        "postId": "user-owned-post", "postTitle": "My test note", "shareId": "", "viewedAt": now - 3500 * 1000,
+        "userAgent": "Mozilla/5.0 UserUA", "cookieId": "cookie-user-0001",
+    }
+    fs["users/uid-other/activity_codes/code-other-1"] = {
+        "postId": "user-owned-post", "postTitle": "My test note", "code": "echo hello-other", "shell": "cmd",
+        "recoveryOption": "recoverable", "recoveryCode": "echo undo-other", "copiedAt": now - 3400 * 1000,
+        "userAgent": "Mozilla/5.0 OtherUA", "cookieId": "cookie-other-0001",
+    }
+    fs["users/uid-other/activity_views/view-other-1"] = {
+        "postId": "sfc-scannow", "postTitle": "System File Checker (sfc /scannow)", "shareId": "sh_visit0001",
+        "viewedAt": now - 3300 * 1000, "userAgent": "Mozilla/5.0 OtherUA", "cookieId": "cookie-other-0001",
+    }
+    fs["shareVisits/visit-1"] = {
+        "shareId": "sh_visit0001", "postId": "sfc-scannow", "creatorUid": "uid-other", "visitorUid": "uid-user",
+        "cookieId": "cookie-visit-0001", "visitedAt": now - 3200 * 1000, "userAgent": "Mozilla/5.0 VisitUA",
+        "referrer": "https://example.test/ref",
+    }
+    return seed
+
+
+def run_admin_unrestricted_e2e(browser):
+    seed = build_activity_seed()
+
+    # ── A. admin console: immutable admin restrictions UI (list / Excel / Permissions) ──
+    C.set_group("admin:unrestricted_ui")
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800})
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminAuth", state="visible")
+    page.fill("#admEmail", "admin@wm.test")
+    page.fill("#admPassword", "adminpw123")
+    page.click('#admSigninForm button[type="submit"]')
+    page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector(".stat-grid .stat-card")
+
+    page.click('#sideNav [data-sec="users"]')
+    page.wait_for_selector("#usersTable")
+    C.check("users list: admin row shows 'Admin · immutable' badge",
+            page.eval_on_selector('tr[data-uid="uid-admin"] [data-admin-immutable="uid-admin"]', "el => el.textContent.trim()") == "Admin · immutable",
+            page.inner_text('tr[data-uid="uid-admin"]')[:160])
+    C.check("users list: another admin row also shows the immutable badge",
+            page.eval_on_selector('tr[data-uid="uid-admin2"] [data-admin-immutable="uid-admin2"]', "el => el.textContent.trim()") == "Admin · immutable")
+    C.check("users list: plain user row has no immutable badge",
+            page.eval_on_selector_all('tr[data-uid="uid-user"] .badge.locked', "els => els.length") == 0)
+
+    page.click('#usersViewToggle [data-view="excel"]')
+    page.wait_for_selector("#excelTable")
+    C.check("Excel: admin row restriction checkboxes disabled", page.evaluate("""() => ['canCreate', 'canShare', 'canEditOwn', 'banned'].every((k) => { const el = document.querySelector('tr[data-uid="uid-admin"] input[data-xcol="' + k + '"]'); return el && el.disabled === true; })"""))
+    C.check("Excel: admin2 row restrictions + timeout input disabled", page.evaluate("""() => ['canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'].every((k) => { const el = document.querySelector('tr[data-uid="uid-admin2"] [data-xcol="' + k + '"]'); return el && el.disabled === true; })"""))
+    C.check("Excel: admin rows show 'Admin · immutable' badge in the restrictions column",
+            page.eval_on_selector('tr[data-uid="uid-admin"] .locked-note .badge.locked', "el => el.textContent.trim()") == "Admin · immutable" and
+            page.eval_on_selector('tr[data-uid="uid-admin2"] .locked-note .badge.locked', "el => el.textContent.trim()") == "Admin · immutable")
+    C.check("Excel: plain user restriction/timeout controls stay enabled", page.evaluate("""() => ['canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'].every((k) => { const el = document.querySelector('tr[data-uid="uid-user"] [data-xcol="' + k + '"]'); return el && el.disabled === false; })"""))
+
+    # Excel bulk save: admin-row restriction edits are dropped and never written (displayName still applies)
+    before_admin2 = fs_get(page, "users/uid-admin2")
+    page.evaluate("""() => {
+      const w = window.WMAdmin.state;
+      w.ui.excelEdits['uid-admin2'] = { displayName: 'Admin Two Pro', banned: true, canShare: false, canCreate: false, canEditOwn: false, timeoutUntil: '2099-01-01T00:00' };
+      w.ui.excelEdits['uid-user'] = { banned: true };
+    }""")
+    page.click("#excelSaveBtn")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-admin2') || {}).displayName === 'Admin Two Pro'")
+    page.wait_for_timeout(200)
+    a2_after = fs_get(page, "users/uid-admin2")
+    C.check("Excel bulk save: admin row displayName saved while restrictions stay untouched",
+            a2_after.get("displayName") == "Admin Two Pro" and a2_after.get("restrictions") == before_admin2.get("restrictions"),
+            str(a2_after.get("restrictions")))
+    C.check("Excel bulk save: admin row restriction edits (banned/canShare/canCreate/canEditOwn/timeout) never written",
+            a2_after["restrictions"].get("banned") is False and a2_after["restrictions"].get("canShare") is True and a2_after["restrictions"].get("canCreate") is True and a2_after["restrictions"].get("canEditOwn") is True and a2_after["restrictions"].get("timeoutUntil") == 0)
+    C.check("Excel bulk save: plain user restriction edit still saves normally",
+            (fs_get(page, "users/uid-user") or {}).get("restrictions", {}).get("banned") is True)
+    # staging an admin-only restriction edit directly is dropped on save (never written)
+    page.evaluate("""() => { window.WMAdmin.state.ui.excelEdits['uid-admin'] = { canCreate: false, banned: true, canShare: false }; }""")
+    page.click("#excelSaveBtn")
+    wait_toast(page, "No changes to save yet.")
+    adm_after = fs_get(page, "users/uid-admin")
+    C.check("Excel bulk save: pure admin-restriction staged edits are dropped (no write, restrictions intact)",
+            adm_after["restrictions"].get("canCreate") is True and adm_after["restrictions"].get("banned") is False and adm_after["restrictions"].get("canShare") is True)
+
+    page.click('#sideNav [data-sec="permissions"]')
+    page.wait_for_selector("#permUserSelect")
+    page.select_option("#permUserSelect", "uid-admin")
+    page.wait_for_selector("#permAdminBadge")
+    C.check("permissions: admin target shows 'Admin · immutable' badge + locked note",
+            page.eval_on_selector("#permAdminBadge", "el => el.textContent.trim()") == "Admin · immutable" and "immutable" in page.inner_text("#permLockedNote").lower(),
+            page.inner_text("#permLockedNote")[:140])
+    C.check("permissions: admin target toggles, timeout and Save are all disabled", page.evaluate("""() => ['permCanCreate', 'permCanShare', 'permCanEditOwn', 'permBanned', 'permTimeout'].every((id) => document.getElementById(id).disabled === true) && document.querySelector('[data-act="save-perm"]').disabled === true"""))
+    page.select_option("#permUserSelect", "uid-admin2")
+    page.wait_for_function("() => !!document.getElementById('permAdminBadge')")
+    C.check("permissions: another admin target is equally locked", page.evaluate("""() => document.getElementById('permCanShare').disabled === true && document.querySelector('[data-act="save-perm"]').disabled === true"""))
+    page.select_option("#permUserSelect", "uid-user")
+    page.wait_for_function("() => !document.getElementById('permAdminBadge')")
+    C.check("permissions: plain user target controls are enabled", page.evaluate("""() => ['permCanCreate', 'permCanShare', 'permCanEditOwn', 'permBanned', 'permTimeout'].every((id) => document.getElementById(id).disabled === false) && document.querySelector('[data-act="save-perm"]').disabled === false"""))
+    C.check("zero console/page errors (admin immutable UI)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+    # ── B. admin bypass in the manual UI (pending + banned + timeout + flags false + readOnly + lockdown) ──
+    C.set_group("admin:bypass_ui")
+    ctx2 = make_context(browser, build_activity_seed(), {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errors2 = []
+    p2 = new_page(ctx2, errors2)
+    p2.goto(BASE + "/desktop.html")
+    p2.wait_for_function("() => window.WM && window.WM._internals && window.WM._internals.state.role === 'admin' && window.WM._internals.state.access === 'ok'")
+    p2.evaluate("""() => {
+      const u = window.__mockFsGet('users/uid-admin');
+      u.status = 'pending'; u.approvedBy = ''; u.approvedAt = 0;
+      u.restrictions = { canCreate: false, canShare: false, canEditOwn: false, banned: true, timeoutUntil: Date.now() + 3600000 };
+      window.__mockFsSet('users/uid-admin', u);
+      const sc = window.__mockFsGet('siteControl/state');
+      sc.readOnly = true; sc.lockdown = true; sc.dailyShareLimit = 0;
+      window.__mockFsSet('siteControl/state', sc);
+    }""")
+    p2.wait_for_function("() => window.WM._internals.state.profile && window.WM._internals.state.profile.restrictions.banned === true && window.WM._internals.state.siteControl.readOnly === true && window.WM._internals.state.siteControl.lockdown === true")
+    p2.wait_for_timeout(250)
+    C.check("admin bypass UI: crippled admin still gets the Manual (not the pending/banned gate or lockdown wall)",
+            p2.is_visible("#view-manual") and not p2.is_visible("#view-gate") and not p2.is_visible("#view-lockdown"))
+    C.check("admin bypass UI: read-only banner shows admin bypass text",
+            p2.is_visible("#bannerReadOnly") and "admin bypass active" in p2.inner_text("#bannerReadOnly").lower(), p2.inner_text("#bannerReadOnly"))
+    C.check("admin bypass UI: lockdown banner shows admin bypass text",
+            p2.is_visible("#bannerLockdown") and "admin bypass active" in p2.inner_text("#bannerLockdown").lower(), p2.inner_text("#bannerLockdown"))
+    p2.click('#postGrid .post-card')
+    p2.wait_for_selector("#view-post", state="visible")
+    C.check("admin bypass UI: Edit + Delete buttons still shown on a post (ownership/canEditOwn ignored)",
+            p2.is_visible("#postEditBtn") and p2.is_visible("#postDeleteBtn"))
+    links_before = len([q for q in fs_dump(p2) if q.startswith("shareLinks/")])
+    p2.click("#postShareBtn")
+    p2.wait_for_selector("#shareUrlInput")
+    modal_txt = p2.inner_text(".modal-body")
+    C.check("admin bypass UI: admin creates a share link despite dailyShareLimit 0 + readOnly + lockdown + canShare=false",
+            len([q for q in fs_dump(p2) if q.startswith("shareLinks/")]) == links_before + 1)
+    C.check("admin bypass UI: share modal shows Unlimited for admin (no X / 0 quota text)",
+            "Unlimited" in modal_txt and "/ 0" not in modal_txt, modal_txt[:160])
+    p2.click(".modal-head [data-close]")
+    p2.click('#mainTabs [data-tab="create"]')
+    p2.wait_for_selector("#view-create", state="visible")
+    C.check("admin bypass UI: create editor is not blocked (publish enabled)", p2.eval_on_selector("#publishBtn", "el => el.disabled") is False)
+    posts_before = len([q for q in fs_dump(p2) if q.startswith("posts/")])
+    fill_editor_basic(p2, "Admin Bypass Post", "관리자 우회 게시물")
+    p2.fill('[data-path="codeBlocks.0.code"]', "echo admin bypass")
+    p2.select_option('[data-path="codeBlocks.0.recoveryOption"]', "none")
+    p2.click("#publishBtn")
+    p2.wait_for_selector("#view-post", state="visible")
+    dump2 = fs_dump(p2)
+    new_ids = [q[len("posts/"):] for q, d in dump2.items() if q.startswith("posts/") and d.get("title_en") == "Admin Bypass Post"]
+    C.check("admin bypass UI: admin post is actually written to Firestore during readOnly+lockdown+canCreate=false",
+            len([q for q in dump2 if q.startswith("posts/")]) == posts_before + 1 and len(new_ids) == 1 and dump2["posts/" + new_ids[0]].get("authorUid") == "uid-admin", str(new_ids))
+    # admin still can edit a post owned by someone else
+    p2.click("#postBackBtn")
+    p2.wait_for_selector("#view-manual", state="visible")
+    p2.fill("#searchInput", "My test note")
+    p2.wait_for_timeout(200)
+    p2.click('#postGrid .post-card[data-id="user-owned-post"]')
+    p2.wait_for_selector("#view-post", state="visible")
+    C.check("admin bypass UI: admin sees Edit on another user's post and can save it while lockdown is on",
+            p2.is_visible("#postEditBtn"))
+    p2.click("#postEditBtn")
+    p2.wait_for_selector("#view-create", state="visible")
+    p2.fill('[data-path="title_en"]', "My test note (admin edit)")
+    p2.click("#publishBtn")
+    p2.wait_for_selector("#view-post", state="visible")
+    C.check("admin bypass UI: admin edited another user's post during lockdown",
+            (fs_get(p2, "posts/user-owned-post") or {}).get("title_en") == "My test note (admin edit)")
+    # shares tab quota bar shows Unlimited
+    p2.click('#mainTabs [data-tab="shares"]')
+    p2.wait_for_selector("#view-shares", state="visible")
+    C.check("admin bypass UI: Shares tab quota bar shows Unlimited", "Unlimited" in p2.inner_text("#quotaBar") and "/ 0" not in p2.inner_text("#quotaBar"), p2.inner_text("#quotaBar"))
+    C.check("zero console/page errors (admin bypass UI)", len(errors2) == 0, str(errors2[:4]))
+    ctx2.close()
+
+    # ── C. subadmin unlimited share links (UI) vs plain user capped ──
+    C.set_group("admin:staff_unlimited_shares")
+    seed_sub = build_activity_seed()
+    seed_sub["fs"]["siteControl/state"]["dailyShareLimit"] = 1
+    ctx3 = make_context(browser, seed_sub, {"width": 1280, "height": 800}, auth_uid="uid-sub")
+    errors3 = []
+    p3 = new_page(ctx3, errors3)
+    p3.goto(BASE + "/desktop.html")
+    p3.wait_for_selector("#view-manual", state="visible")
+    p3.click('#postGrid .post-card')
+    p3.wait_for_selector("#view-post", state="visible")
+    p3.click("#postShareBtn")
+    p3.wait_for_selector("#shareUrlInput")
+    sub_modal1 = p3.inner_text(".modal-body")
+    p3.click(".modal-head [data-close]")
+    p3.wait_for_timeout(150)
+    p3.click("#postShareBtn")
+    p3.wait_for_selector("#shareUrlInput")
+    sub_modal2 = p3.inner_text(".modal-body")
+    p3.click(".modal-head [data-close]")
+    sub_links = [q for q in fs_dump(p3) if q.startswith("shareLinks/") and fs_get(p3, q).get("creatorUid") == "uid-sub"]
+    sub_quota = (fs_get(p3, "shareQuota/uid-sub/days/" + today_str()) or {}).get("count")
+    C.check("subadmin unlimited UI: 2 share links created with dailyShareLimit=1 (both allowed)", len(sub_links) == 2 and sub_quota == 2, str({"links": len(sub_links), "quota": sub_quota}))
+    C.check("subadmin unlimited UI: share modal shows Unlimited (not X / 1)", "Unlimited" in sub_modal1 and "Unlimited" in sub_modal2 and "/ 1" not in sub_modal2, sub_modal2[:160])
+    p3.click('#mainTabs [data-tab="shares"]')
+    p3.wait_for_selector("#view-shares", state="visible")
+    C.check("subadmin unlimited UI: Shares tab quota bar shows Unlimited", "Unlimited" in p3.inner_text("#quotaBar") and "/ 1" not in p3.inner_text("#quotaBar"), p3.inner_text("#quotaBar"))
+    C.check("zero console/page errors (subadmin unlimited shares)", len(errors3) == 0, str(errors3[:4]))
+    ctx3.close()
+
+    seed_usr = build_activity_seed()
+    seed_usr["fs"]["siteControl/state"]["dailyShareLimit"] = 1
+    ctx4 = make_context(browser, seed_usr, {"width": 1280, "height": 800}, auth_uid="uid-user")
+    errors4 = []
+    p4 = new_page(ctx4, errors4)
+    p4.goto(BASE + "/desktop.html")
+    p4.wait_for_selector("#view-manual", state="visible")
+    p4.click('#postGrid .post-card')
+    p4.wait_for_selector("#view-post", state="visible")
+    p4.click("#postShareBtn")
+    p4.wait_for_selector("#shareUrlInput")
+    p4.click(".modal-head [data-close]")
+    p4.wait_for_timeout(150)
+    p4.click("#postShareBtn")
+    wait_toast(p4, "Daily share limit reached")
+    usr_links = [q for q in fs_dump(p4) if q.startswith("shareLinks/")]
+    C.check("plain user still capped: 2nd share blocked at dailyShareLimit=1", len(usr_links) == 1 and not p4.is_visible("#shareUrlInput"), str(len(usr_links)))
+    C.check("zero console/page errors (plain user capped shares)", len(errors4) == 0, str(errors4[:4]))
+    ctx4.close()
+
+    # ── D. admin-only all-users Activity & Audit Logs viewer ──
+    C.set_group("admin:activity_viewer")
+    ctx5 = make_context(browser, build_activity_seed(), {"width": 1280, "height": 800})
+    errors5 = []
+    p5 = new_page(ctx5, errors5)
+    p5.goto(BASE + "/admin/")
+    p5.wait_for_selector("#adminAuth", state="visible")
+    p5.fill("#admEmail", "admin@wm.test")
+    p5.fill("#admPassword", "adminpw123")
+    p5.click('#admSigninForm button[type="submit"]')
+    p5.wait_for_selector("#adminApp", state="visible")
+    p5.wait_for_selector(".stat-grid .stat-card")
+    p5.click('#sideNav [data-sec="logs"]')
+    p5.wait_for_selector("#activityTable")
+    p5.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row]').length >= 5")
+    C.check("activity viewer: section title is Activity & Audit Logs", p5.inner_text("#admSectionTitle").strip() == "Activity & Audit Logs", p5.inner_text("#admSectionTitle"))
+    C.check("activity viewer: unified feed lists all users' activity_codes, activity_views and shareVisits",
+            p5.eval_on_selector_all('#activityTable tr[data-act-row="code"]', "els => els.length") == 2 and
+            p5.eval_on_selector_all('#activityTable tr[data-act-row="view"]', "els => els.length") == 2 and
+            p5.eval_on_selector_all('#activityTable tr[data-act-row="visit"]', "els => els.length") == 1)
+    count_txt = p5.inner_text("#actCount")
+    C.check("activity viewer: match count shown ('Showing N of M entries')", "Showing 5 of 5 entries" in count_txt, count_txt)
+    feed_txt = p5.inner_text("#activityTable")
+    C.check("activity viewer: feed shows code snippets, recovery code, post titles and share id from different users",
+            "echo hello-other" in feed_txt and "echo undo-other" in feed_txt and "sfc /scannow" in feed_txt and "sh_visit0001" in feed_txt and "My test note" in feed_txt, feed_txt[:220])
+
+    # filter by user
+    p5.select_option("#actUserFilter", "uid-user")
+    p5.wait_for_timeout(150)
+    ids_u = sorted(p5.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.map(e => e.getAttribute('data-act-id'))"))
+    C.check("activity viewer: user filter uid-user shows only uid-user's rows (code-user-1 + view-user-1 + visit-1)",
+            ids_u == ["code-user-1", "view-user-1", "visit-1"], str(ids_u))
+    p5.select_option("#actUserFilter", "uid-other")
+    p5.wait_for_timeout(150)
+    ids_o = sorted(p5.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.map(e => e.getAttribute('data-act-id'))"))
+    C.check("activity viewer: user filter uid-other shows uid-other's rows only (code-other-1 + view-other-1 + visit-1)",
+            ids_o == ["code-other-1", "view-other-1", "visit-1"], str(ids_o))
+    p5.click('[data-act="act-clear"]')
+    p5.wait_for_timeout(150)
+    C.check("activity viewer: Clear filters resets to all users", p5.input_value("#actUserFilter") == "all" and "Showing 5 of 5 entries" in p5.inner_text("#actCount"), p5.inner_text("#actCount"))
+
+    # filter by activity type (sub-tabs)
+    p5.click('#actTypeTabs [data-type="code"]')
+    p5.wait_for_timeout(120)
+    C.check("activity viewer: type filter 'Copied codes' shows only code rows (2)",
+            p5.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.map(e => e.getAttribute('data-act-row'))") == ["code", "code"], p5.inner_text("#actCount"))
+    p5.click('#actTypeTabs [data-type="view"]')
+    p5.wait_for_timeout(120)
+    C.check("activity viewer: type filter 'Viewed posts' shows only view rows (2)",
+            p5.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.map(e => e.getAttribute('data-act-row'))") == ["view", "view"])
+    p5.click('#actTypeTabs [data-type="visit"]')
+    p5.wait_for_timeout(120)
+    C.check("activity viewer: type filter 'Share visits' shows only the visit row (1)",
+            p5.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.map(e => e.getAttribute('data-act-row'))") == ["visit"])
+    p5.click('#actTypeTabs [data-type="all"]')
+    p5.wait_for_timeout(120)
+
+    # keyword search across code / recovery code / share id / user-agent
+    p5.fill("#actSearch", "echo undo-other")
+    p5.wait_for_timeout(150)
+    C.check("activity viewer: keyword matches a recovery code (only code-other-1)",
+            p5.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.map(e => e.getAttribute('data-act-id'))") == ["code-other-1"], p5.inner_text("#actCount"))
+    p5.fill("#actSearch", "sh_visit0001")
+    p5.wait_for_timeout(150)
+    ids = sorted(p5.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.map(e => e.getAttribute('data-act-row') + ':' + e.getAttribute('data-act-id'))"))
+    C.check("activity viewer: keyword matches share id (view-other-1 + visit-1)", ids == ["view:view-other-1", "visit:visit-1"], str(ids))
+    p5.fill("#actSearch", "VisitUA")
+    p5.wait_for_timeout(150)
+    C.check("activity viewer: keyword matches user-agent (visit-1)",
+            p5.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.map(e => e.getAttribute('data-act-id'))") == ["visit-1"])
+    p5.fill("#actSearch", "")
+    p5.wait_for_timeout(150)
+
+    # date range filter
+    today = today_str()
+    tomorrow = time.strftime("%Y-%m-%d", time.localtime(time.time() + 86400))
+    p5.evaluate("(v) => { const el = document.getElementById('actFrom'); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }", today)
+    p5.wait_for_timeout(120)
+    p5.evaluate("(v) => { const el = document.getElementById('actTo'); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }", today)
+    p5.wait_for_timeout(120)
+    C.check("activity viewer: date range today..today keeps all 5 entries", "Showing 5 of 5 entries" in p5.inner_text("#actCount"), p5.inner_text("#actCount"))
+    p5.evaluate("(v) => { const el = document.getElementById('actFrom'); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }", tomorrow)
+    p5.wait_for_timeout(120)
+    C.check("activity viewer: date range from tomorrow shows 0 entries + empty state",
+            "Showing 0 of 5 entries" in p5.inner_text("#actCount") and p5.is_visible("#actEmpty"), p5.inner_text("#actCount"))
+    p5.click('[data-act="act-clear"]')
+    p5.wait_for_timeout(150)
+    C.check("activity viewer: Clear filters restores date + keyword filters", p5.input_value("#actSearch") == "" and p5.input_value("#actFrom") == "" and "Showing 5 of 5 entries" in p5.inner_text("#actCount"))
+
+    # soft delete + restore
+    p5.wait_for_selector('#activityTable tr[data-act-id="code-user-1"] [data-act="act-soft"]')
+    p5.click('#activityTable tr[data-act-id="code-user-1"] [data-act="act-soft"]')
+    p5.wait_for_function("() => { const d = window.__mockFsGet('users/uid-user/activity_codes/code-user-1'); return d && d.deleted === true; }")
+    cd1 = fs_get(p5, "users/uid-user/activity_codes/code-user-1")
+    C.check("activity viewer soft delete: deleted=true, deletedAt set, deletedBy=admin uid",
+            cd1.get("deleted") is True and isinstance(cd1.get("deletedAt"), int) and cd1.get("deletedAt") > T0 and cd1.get("deletedBy") == "uid-admin", str({k: cd1.get(k) for k in ("deleted", "deletedAt", "deletedBy")}))
+    p5.wait_for_function("() => !document.querySelector('#activityTable tr[data-act-id=\"code-user-1\"]')")
+    cnt_after_del = p5.inner_text("#actCount")
+    C.check("activity viewer soft delete: row hidden from default list (count excludes deleted row)",
+            p5.eval_on_selector_all('#activityTable tr[data-act-id="code-user-1"]', "els => els.length") == 0 and ("of 6 entries" in cnt_after_del or "of 5 entries" in cnt_after_del) and "Showing 5 of" in cnt_after_del, cnt_after_del)
+    C.check("activity viewer soft delete: admin.activity_soft_delete logged",
+            any(d.get("action") == "admin.activity_soft_delete" and d.get("actorUid") == "uid-admin" and d.get("targetId") == "code-user-1" for q, d in fs_dump(p5).items() if q.startswith("logs/")))
+    p5.check("#actShowDeleted")
+    p5.wait_for_function("() => !!document.querySelector('#activityTable tr[data-act-id=\"code-user-1\"]')")
+    row_txt = p5.inner_text('#activityTable tr[data-act-id="code-user-1"]')
+    C.check("activity viewer: Show deleted reveals the deleted row with Deleted badge + Restore button",
+            "Deleted" in row_txt and p5.is_visible('#activityTable tr[data-act-id="code-user-1"] [data-act="act-restore"]'))
+    p5.click('#activityTable tr[data-act-id="code-user-1"] [data-act="act-restore"]')
+    p5.wait_for_function("() => { const d = window.__mockFsGet('users/uid-user/activity_codes/code-user-1'); return d && d.deleted === false; }")
+    cd2 = fs_get(p5, "users/uid-user/activity_codes/code-user-1")
+    C.check("activity viewer restore: deleted=false, deletedAt=0, deletedBy=''",
+            cd2.get("deleted") is False and cd2.get("deletedAt") == 0 and cd2.get("deletedBy") == "", str({k: cd2.get(k) for k in ("deleted", "deletedAt", "deletedBy")}))
+    C.check("activity viewer restore: admin.activity_restore logged",
+            any(d.get("action") == "admin.activity_restore" and d.get("targetId") == "code-user-1" for q, d in fs_dump(p5).items() if q.startswith("logs/")))
+    p5.uncheck("#actShowDeleted")
+    p5.wait_for_timeout(150)
+
+    # soft delete → hard delete (re-auth) for activity_views and shareVisits
+    p5.click('#activityTable tr[data-act-id="view-user-1"] [data-act="act-soft"]')
+    p5.wait_for_function("() => { const d = window.__mockFsGet('users/uid-user/activity_views/view-user-1'); return d && d.deleted === true; }")
+    p5.check("#actShowDeleted")
+    p5.wait_for_selector('#activityTable tr[data-act-id="view-user-1"] [data-act="act-hard"]')
+    p5.click('#activityTable tr[data-act-id="view-user-1"] [data-act="act-hard"]')
+    p5.wait_for_selector("#reauthPassword")
+    p5.fill("#reauthPassword", "wrongpw000")
+    p5.click("#reauthConfirmBtn")
+    p5.wait_for_selector("#reauthError", state="visible")
+    C.check("activity viewer hard delete: wrong password blocks deletion (doc still exists)",
+            fs_get(p5, "users/uid-user/activity_views/view-user-1") is not None)
+    p5.fill("#reauthPassword", "adminpw123")
+    p5.click("#reauthConfirmBtn")
+    p5.wait_for_function("() => window.__mockFsGet('users/uid-user/activity_views/view-user-1') === null")
+    C.check("activity viewer hard delete: re-auth + delete removes the activity_views doc", fs_get(p5, "users/uid-user/activity_views/view-user-1") is None)
+    C.check("activity viewer hard delete: admin.activity_hard_delete logged (view)",
+            any(d.get("action") == "admin.activity_hard_delete" and d.get("targetType") == "activity_view" and d.get("targetId") == "view-user-1" and d.get("actorUid") == "uid-admin" for q, d in fs_dump(p5).items() if q.startswith("logs/")))
+    p5.wait_for_selector('#activityTable tr[data-act-id="visit-1"] [data-act="act-soft"]')
+    p5.click('#activityTable tr[data-act-id="visit-1"] [data-act="act-soft"]')
+    p5.wait_for_function("() => { const d = window.__mockFsGet('shareVisits/visit-1'); return d && d.deleted === true; }")
+    v1 = fs_get(p5, "shareVisits/visit-1")
+    C.check("activity viewer soft delete: shareVisits deleted=true/deletedBy=admin uid",
+            v1.get("deleted") is True and v1.get("deletedBy") == "uid-admin" and v1.get("deletedAt", 0) > T0)
+    p5.check("#actShowDeleted")
+    p5.wait_for_selector('#activityTable tr[data-act-id="visit-1"] [data-act="act-hard"]')
+    p5.click('#activityTable tr[data-act-id="visit-1"] [data-act="act-hard"]')
+    p5.wait_for_selector("#reauthPassword")
+    p5.fill("#reauthPassword", "adminpw123")
+    p5.click("#reauthConfirmBtn")
+    p5.wait_for_function("() => window.__mockFsGet('shareVisits/visit-1') === null")
+    C.check("activity viewer hard delete: re-auth + delete removes the shareVisits doc", fs_get(p5, "shareVisits/visit-1") is None)
+    C.check("activity viewer hard delete: admin.activity_hard_delete logged (visit)",
+            any(d.get("action") == "admin.activity_hard_delete" and d.get("targetType") == "activity_visit" and d.get("targetId") == "visit-1" for q, d in fs_dump(p5).items() if q.startswith("logs/")))
+
+    # audit log rows remain immutable (no delete controls, Immutable badge) — type filter log
+    p5.uncheck("#actShowDeleted")
+    p5.click('#actTypeTabs [data-type="log"]')
+    p5.wait_for_timeout(200)
+    log_rows = p5.eval_on_selector_all('#activityTable tr[data-act-row="log"]', "els => els.map(e => ({ btns: e.querySelectorAll('button').length, locked: e.querySelectorAll('.badge.locked').length }))")
+    C.check("activity viewer: audit-log rows stay append-only (no delete buttons, Immutable badge)",
+            len(log_rows) >= 4 and all(r["btns"] == 0 and r["locked"] >= 1 for r in log_rows), str(log_rows[:3]))
+    p5.click('#actTypeTabs [data-type="all"]')
+    p5.wait_for_timeout(150)
+    p5.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin-activity.png"))
+    C.check("zero console/page errors (activity viewer)", len(errors5) == 0, str(errors5[:5]))
+    ctx5.close()
+
+    # ── E. subadmin + plain user are blocked from other users' activity (UI + rules) ──
+    C.set_group("admin:activity_blocked")
+    ctx6 = make_context(browser, build_activity_seed(), {"width": 1280, "height": 800}, auth_uid="uid-sub")
+    errors6 = []
+    p6 = new_page(ctx6, errors6)
+    def try_fs_sub(js):
+        return p6.evaluate("async () => { try { " + js + " ; return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    p6.goto(BASE + "/admin/")
+    p6.wait_for_selector("#adminApp", state="visible")
+    p6.wait_for_selector("#usersTable")
+    p6.evaluate("() => window.__mockFsSet('logs/l-sub-check', { actorUid: 'uid-user', actorEmail: 'user@wm.test', actorRole: 'user', action: 'post.view', targetType: 'post', targetId: 'user-owned-post', meta: '{}', userAgent: 'UA', cookieId: 'cookie-sub-check', createdAt: Date.now() })")
+    p6.evaluate("() => { location.hash = '#sec=logs'; }")
+    p6.wait_for_selector("#sectionDenied", state="visible")
+    C.check("subadmin blocked: #sec=logs shows Access denied (no activity viewer, no filters)",
+            p6.is_visible("#sectionDenied") and p6.eval_on_selector_all("#activityTable, #actUserFilter, #actSearch", "els => els.length") == 0)
+    sub_tries = [
+        ("subadmin read another user's activity_codes doc DENIED", "await firebase.firestore().collection('users').doc('uid-user').collection('activity_codes').doc('code-user-1').get().then((s) => s.exists ? 'ok' : 'ok')"),
+        ("subadmin list another user's activity_codes DENIED", "await firebase.firestore().collection('users').doc('uid-user').collection('activity_codes').get().then(() => 'ok')"),
+        ("subadmin read another user's activity_views doc DENIED", "await firebase.firestore().collection('users').doc('uid-other').collection('activity_views').doc('view-other-1').get().then((s) => s.exists ? 'ok' : 'ok')"),
+        ("subadmin list another user's activity_views DENIED", "await firebase.firestore().collection('users').doc('uid-other').collection('activity_views').get().then(() => 'ok')"),
+        ("subadmin list shareVisits DENIED", "await firebase.firestore().collection('shareVisits').get().then(() => 'ok')"),
+        ("subadmin soft-delete another user's activity_codes DENIED", "await firebase.firestore().collection('users').doc('uid-user').collection('activity_codes').doc('code-user-1').update({deleted:true, deletedAt:Date.now(), deletedBy:'uid-sub'})"),
+        ("subadmin hard-delete another user's activity_codes DENIED", "await firebase.firestore().collection('users').doc('uid-user').collection('activity_codes').doc('code-user-1').delete()"),
+        ("subadmin soft-delete another user's activity_views DENIED", "await firebase.firestore().collection('users').doc('uid-other').collection('activity_views').doc('view-other-1').update({deleted:true, deletedAt:Date.now(), deletedBy:'uid-sub'})"),
+        ("subadmin hard-delete another user's activity_views DENIED", "await firebase.firestore().collection('users').doc('uid-other').collection('activity_views').doc('view-other-1').delete()"),
+        ("subadmin soft-delete shareVisits DENIED", "await firebase.firestore().collection('shareVisits').doc('visit-1').update({deleted:true, deletedAt:Date.now(), deletedBy:'uid-sub'})"),
+        ("subadmin hard-delete shareVisits DENIED", "await firebase.firestore().collection('shareVisits').doc('visit-1').delete()"),
+        ("subadmin read logs DENIED", "await firebase.firestore().collection('logs').get().then(() => 'ok')"),
+    ]
+    for name, js in sub_tries:
+        r = try_fs_sub(js)
+        C.check(name, r == "permission-denied", str(r))
+    C.check("subadmin activity denials left the docs untouched",
+            (fs_get(p6, "users/uid-user/activity_codes/code-user-1") or {}).get("deleted") is not True and (fs_get(p6, "shareVisits/visit-1") is not None))
+    C.check("zero console/page errors (subadmin blocked activity)", len(errors6) == 0, str(errors6[:4]))
+    ctx6.close()
+
+    ctx7 = make_context(browser, build_activity_seed(), {"width": 390, "height": 844}, auth_uid="uid-user")
+    errors7 = []
+    p7 = new_page(ctx7, errors7)
+    def try_fs_user(js):
+        return p7.evaluate("async () => { try { " + js + " ; return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    p7.goto(BASE + "/mobile.html")
+    p7.wait_for_selector("#view-manual", state="visible")
+    user_tries = [
+        ("user read another user's activity_codes DENIED", "await firebase.firestore().collection('users').doc('uid-other').collection('activity_codes').doc('code-other-1').get().then((s) => s.exists ? 'ok' : 'ok')"),
+        ("user list another user's activity_codes DENIED", "await firebase.firestore().collection('users').doc('uid-other').collection('activity_codes').get().then(() => 'ok')"),
+        ("user read another user's activity_views DENIED", "await firebase.firestore().collection('users').doc('uid-other').collection('activity_views').doc('view-other-1').get().then((s) => s.exists ? 'ok' : 'ok')"),
+        ("user soft-delete another user's activity_codes DENIED", "await firebase.firestore().collection('users').doc('uid-other').collection('activity_codes').doc('code-other-1').update({deleted:true, deletedAt:Date.now(), deletedBy:'uid-user'})"),
+        ("user hard-delete another user's activity_codes DENIED", "await firebase.firestore().collection('users').doc('uid-other').collection('activity_codes').doc('code-other-1').delete()"),
+        ("user soft-delete own activity_codes DENIED (admin-only)", "await firebase.firestore().collection('users').doc('uid-user').collection('activity_codes').doc('code-user-1').update({deleted:true, deletedAt:Date.now(), deletedBy:'uid-user'})"),
+        ("user hard-delete own activity_views DENIED (admin-only)", "await firebase.firestore().collection('users').doc('uid-user').collection('activity_views').doc('view-user-1').delete()"),
+        ("user read others' shareVisits DENIED", "await firebase.firestore().collection('shareVisits').get().then(() => 'ok')"),
+        ("user soft-delete shareVisits DENIED", "await firebase.firestore().collection('shareVisits').doc('visit-1').update({deleted:true, deletedAt:Date.now(), deletedBy:'uid-user'})"),
+        ("user hard-delete shareVisits DENIED", "await firebase.firestore().collection('shareVisits').doc('visit-1').delete()"),
+    ]
+    for name, js in user_tries:
+        r = try_fs_user(js)
+        C.check(name, r == "permission-denied", str(r))
+    # user's own Admin tab stays hidden; own Activity view still works and hides admin-soft-deleted rows
+    C.check("user mobile: no Admin tab for plain user", p7.eval_on_selector("#adminTab", "el => el.hidden || getComputedStyle(el).display === 'none'") is True)
+    p7.evaluate("() => window.__mockFsSet('users/uid-user/activity_codes/code-user-1', Object.assign(window.__mockFsGet('users/uid-user/activity_codes/code-user-1'), { deleted: true, deletedAt: Date.now(), deletedBy: 'uid-admin' }))")
+    p7.click('#mainTabs [data-tab="activity"]')
+    p7.wait_for_selector("#view-activity", state="visible")
+    p7.wait_for_timeout(300)
+    act_txt = p7.inner_text("#activityRoot")
+    C.check("user mobile: own Activity view hides the admin-soft-deleted code entry", "sfc /scannow" not in act_txt, act_txt[:160])
+    C.check("zero console/page errors (user blocked activity)", len(errors7) == 0, str(errors7[:4]))
+    ctx7.close()
+
 # ═══════════════════════════════════════════════════════════════════════════
 BASE = ""
 
@@ -1678,7 +2156,7 @@ def main():
     print("Serving repo at " + BASE)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        for fn in (run_desktop_main, run_mobile, run_admin, run_taxonomy_e2e, run_user_admin_block):
+        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block):
             print("== " + fn.__name__ + " ==", flush=True)
             try:
                 fn(browser)
