@@ -5009,7 +5009,11 @@ def grid_ids(page):
 
 
 def logs_with_action(page, action):
-    return [d for p, d in fs_dump(page).items() if p.startswith("logs/") and d.get("action") == action]
+    # Filter inside the page instead of transferring the whole mock FS: with the full seed
+    # (744 posts, ~6 MB) each fs_dump() round-trip took ~0.9 s, which pushed the optimization
+    # save-toast checks past the toast's 2.6 s lifetime.
+    logs = page.evaluate("(a) => { const out = {}; const all = window.__mockFsDump(); for (const p in all) { const v = all[p]; if (p.indexOf('logs/') === 0 && v && v.action === a) out[p] = v; } return out; }", action)
+    return list(logs.values())
 
 
 def opt_seed_medium(with_activity=False):
