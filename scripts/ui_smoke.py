@@ -810,8 +810,8 @@ def fs_field(page, docpath, *keys):
     return d
 
 
-def fs_dump(page):
-    return page.evaluate("() => window.__mockFsDump()")
+def fs_dump(page, prefix=None):
+    return page.evaluate("(p) => p ? window.__mockFsDump(p) : window.__mockFsDump()", prefix)
 
 
 def copied_list(page):
@@ -3466,7 +3466,7 @@ def run_bulk_posts_trash_e2e(browser):
     page.click("#reauthConfirmBtn")
     page.wait_for_function("() => (window.__mockFsGet('posts/user-owned-post') || {}).minGrade === 3 && (window.__mockFsGet('posts/sfc-scannow') || {}).minGrade === 3")
     C.check("correct password writes minGrade 3 to both selected posts", fs_get(page, "posts/user-owned-post").get("minGrade") == 3 and fs_get(page, "posts/sfc-scannow").get("minGrade") == 3)
-    C.check("admin.bulk_post_grade_update logged with ids + grade (count 2)", any(d.get("action") == "admin.bulk_post_grade_update" and '"minGrade":3' in d.get("meta", "") and '"count":2' in d.get("meta", "") and "user-owned-post" in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    C.check("admin.bulk_post_grade_update logged with ids + grade (count 2)", any(d.get("action") == "admin.bulk_post_grade_update" and '"minGrade":3' in d.get("meta", "") and '"count":2' in d.get("meta", "") and "user-owned-post" in d.get("meta", "") for p, d in fs_dump(page, "logs/").items() if p.startswith("logs/")))
     wait_toast(page, "Set visibility to Grade 3+ for 2 post(s).")
     page.wait_for_function("() => { const b = document.querySelector('tr[data-post-id=\"user-owned-post\"] [data-vis-badge]'); return b && b.getAttribute('data-vis-badge') === '3'; }")
     C.check("row visibility badges refresh to Grade 3+ and selects show 3 after the bulk update",
@@ -3476,7 +3476,7 @@ def run_bulk_posts_trash_e2e(browser):
     page.select_option('tr[data-post-id="sfc-scannow"] select[data-post-grade-id="sfc-scannow"]', "1")
     page.wait_for_function("() => (window.__mockFsGet('posts/sfc-scannow') || {}).minGrade === 1")
     C.check("per-row visibility select saves immediately (single change, no re-auth) + admin.post_grade_update logged",
-            page.eval_on_selector_all(".modal-backdrop", "els => els.length") == 0 and any(d.get("action") == "admin.post_grade_update" and d.get("targetId") == "sfc-scannow" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+            page.eval_on_selector_all(".modal-backdrop", "els => els.length") == 0 and any(d.get("action") == "admin.post_grade_update" and d.get("targetId") == "sfc-scannow" for p, d in fs_dump(page, "logs/").items() if p.startswith("logs/")))
     page.wait_for_timeout(200)
     # bulk soft delete with re-auth
     page.check('tr[data-post-id="sfc-scannow"] [data-post-sel-id]')
@@ -3490,7 +3490,7 @@ def run_bulk_posts_trash_e2e(browser):
     page.click("#reauthConfirmBtn")
     page.wait_for_function("() => window.__mockFsGet('posts/sfc-scannow').deleted === true")
     C.check("correct password bulk soft-deletes the selected post (deletedBy admin) + admin.bulk_post_soft_delete logged",
-            fs_get(page, "posts/sfc-scannow").get("deletedBy") == "uid-admin" and any(d.get("action") == "admin.bulk_post_soft_delete" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+            fs_get(page, "posts/sfc-scannow").get("deletedBy") == "uid-admin" and any(d.get("action") == "admin.bulk_post_soft_delete" for p, d in fs_dump(page, "logs/").items() if p.startswith("logs/")))
     page.wait_for_timeout(300)
     # backfill missing minGrade
     C.check("Backfill button advertises 1 post missing minGrade", page.is_visible('#adminContent [data-act="post-backfill"]') and "1" in page.inner_text('#adminContent [data-act="post-backfill"]'), page.inner_text('#adminContent [data-act="post-backfill"]'))
@@ -3504,7 +3504,7 @@ def run_bulk_posts_trash_e2e(browser):
     page.click("#reauthConfirmBtn")
     page.wait_for_function("() => (window.__mockFsGet('posts/legacy-post') || {}).minGrade === 1")
     C.check("correct password backfills minGrade 1 onto posts missing it + logs admin.backfill_min_grade",
-            fs_get(page, "posts/legacy-post").get("minGrade") == 1 and any(d.get("action") == "admin.backfill_min_grade" and '"count":1' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+            fs_get(page, "posts/legacy-post").get("minGrade") == 1 and any(d.get("action") == "admin.backfill_min_grade" and '"count":1' in d.get("meta", "") for p, d in fs_dump(page, "logs/").items() if p.startswith("logs/")))
     page.wait_for_timeout(2600)
     C.check("zero console/page errors (posts bulk)", len(errors) == 0, str(errors[:4]))
 
@@ -3546,7 +3546,7 @@ def run_bulk_posts_trash_e2e(browser):
     page.fill("#reauthPassword", "adminpw123")
     page.click("#reauthConfirmBtn")
     page.wait_for_function("() => (window.__mockFsGet('posts/trash-1') || {}).minGrade === 4")
-    C.check("trash bulk visibility → Grade 4 saved + admin.bulk_trash_grade_update logged", fs_get(page, "posts/trash-1").get("minGrade") == 4 and any(d.get("action") == "admin.bulk_trash_grade_update" and '"minGrade":4' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    C.check("trash bulk visibility → Grade 4 saved + admin.bulk_trash_grade_update logged", fs_get(page, "posts/trash-1").get("minGrade") == 4 and any(d.get("action") == "admin.bulk_trash_grade_update" and '"minGrade":4' in d.get("meta", "") for p, d in fs_dump(page, "logs/").items() if p.startswith("logs/")))
     page.wait_for_timeout(300)
     page.check('tr[data-trash-post="trash-2"] [data-trash-sel-id]')
     page.click('#adminContent [data-act="trash-bulk-restore"]')
@@ -3558,7 +3558,7 @@ def run_bulk_posts_trash_e2e(browser):
     page.fill("#reauthPassword", "adminpw123")
     page.click("#reauthConfirmBtn")
     page.wait_for_function("() => (window.__mockFsGet('posts/trash-2') || {}).deleted === false")
-    C.check("trash bulk restore brings trash-2 back + admin.bulk_trash_restore logged", fs_get(page, "posts/trash-2").get("deletedBy") == "" and any(d.get("action") == "admin.bulk_trash_restore" and '"count":1' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    C.check("trash bulk restore brings trash-2 back + admin.bulk_trash_restore logged", fs_get(page, "posts/trash-2").get("deletedBy") == "" and any(d.get("action") == "admin.bulk_trash_restore" and '"count":1' in d.get("meta", "") for p, d in fs_dump(page, "logs/").items() if p.startswith("logs/")))
     page.wait_for_function("() => !document.querySelector('tr[data-trash-post=\"trash-2\"]')")
     page.wait_for_timeout(200)
     page.check('tr[data-trash-post="trash-1"] [data-trash-sel-id]')
@@ -3572,7 +3572,7 @@ def run_bulk_posts_trash_e2e(browser):
     page.fill("#reauthPassword", "adminpw123")
     page.click("#reauthConfirmBtn")
     page.wait_for_function("() => window.__mockFsGet('posts/trash-1') === null && window.__mockFsGet('posts/trash-3') === null")
-    C.check("correct password bulk hard-deletes both trashed posts + admin.bulk_trash_hard_delete logged", fs_get(page, "posts/trash-1") is None and any(d.get("action") == "admin.bulk_trash_hard_delete" and '"count":2' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    C.check("correct password bulk hard-deletes both trashed posts + admin.bulk_trash_hard_delete logged", fs_get(page, "posts/trash-1") is None and any(d.get("action") == "admin.bulk_trash_hard_delete" and '"count":2' in d.get("meta", "") for p, d in fs_dump(page, "logs/").items() if p.startswith("logs/")))
     C.check("zero console/page errors (trash bulk)", len(errors) == 0, str(errors[:4]))
     ctx.close()
 

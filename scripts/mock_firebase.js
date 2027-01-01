@@ -483,7 +483,12 @@
 
   /* ── test helpers (console-side changes bypass rules; listeners fire) ── */
   window.__mockFsGet = function (docPath) { return Object.prototype.hasOwnProperty.call(FS, docPath) ? clone(FS[docPath]) : null; };
-  window.__mockFsDump = function () { return clone(FS); };
+  window.__mockFsDump = function (prefix) {
+    if (!prefix) return clone(FS);
+    const out = {};
+    Object.keys(FS).forEach(function (k) { if (k.indexOf(prefix) === 0) out[k] = clone(FS[k]); });
+    return out;
+  };
   window.__mockFsSet = function (docPath, data) { FS[docPath] = clone(data); persistDoc(docPath); notifyFsListeners(docPath); };
   window.__mockFsDelete = function (docPath) { delete FS[docPath]; persistDoc(docPath); notifyFsListeners(docPath); };
   window.__mockClearOps = function () { window.__mockReads.length = 0; window.__mockDenied.length = 0; window.__mockFsOps.length = 0; };
