@@ -129,13 +129,17 @@
       'share.gradeRestrictedTitle': 'Grade-restricted post',
       'share.gradeRestrictedText': 'This shared post is limited to a higher grade. Sign in with an account whose grade can view it, or ask an administrator. (Your grade: {g} · {name})',
       'trust.title': 'External site warning', 'trust.cancel': 'Cancel', 'trust.continue': 'Continue anyway',
+      'trust.blockedTitle': 'Blocked domain', 'trust.adminOverride': 'Blocked for regular users · Open anyway (Admin)', 'trust.invalidUrl': 'Only http:// and https:// links can be opened.',
       'cf.title': 'References (Confer)', 'cf.open': 'Open', 'cf.part': 'Referenced part',
       'share.title': 'Share this post', 'share.linkLabel': 'Share link', 'share.copy': 'Copy link', 'share.close': 'Close',
       'share.quotaInfo': 'Today: {used} / {limit} shares used', 'share.quotaInfoUnlimited': 'Today: {used} shares used · Unlimited', 'share.unlimited': 'Unlimited', 'share.quotaReached': 'Daily share limit reached. Try again tomorrow.',
       'share.banner': 'Opened via share link', 'share.createdBy': 'shared by {name}',
       'share.notFoundTitle': 'Share link not found', 'share.notFoundText': 'This share link does not exist or the post is unavailable.',
       'share.deletedTitle': 'Share link deleted', 'share.deletedText': 'The creator or an admin deleted this share link.',
-      'activity.title': 'My Activity', 'activity.tabCodes': 'Copied Codes', 'activity.tabViews': 'Viewed Posts',
+      'activity.title': 'My Activity', 'activity.tabCodes': 'Copied Codes', 'activity.tabViews': 'Viewed Posts', 'activity.tabRedirects': 'Redirects',
+      'activity.emptyRedirects': 'No external link redirects yet. Opening a tool or reference link records it here.',
+      'activity.redirTrusted': 'Trusted · direct', 'activity.redirConfirmed': 'Untrusted · confirmed', 'activity.redirBlocked': 'Blocked', 'activity.redirAdminOverride': 'Admin override',
+      'activity.redirRule': 'Matched rule',
       'activity.emptyCodes': 'No copied codes yet. Copy a command from any post and it will appear here.', 'activity.emptyViews': 'No viewed posts yet.',
       'activity.recoveryLabel': 'Recovery code', 'activity.irreversible': 'Irreversible', 'activity.none': 'No recovery needed',
       'activity.viaShare': 'via share link', 'activity.direct': 'direct', 'activity.copiedCode': 'Copied code',
@@ -223,13 +227,17 @@
       'share.gradeRestrictedTitle': '등급 제한 게시물',
       'share.gradeRestrictedText': '이 공유 게시물은 더 높은 등급만 볼 수 있습니다. 열람 가능한 등급의 계정으로 로그인하거나 관리자에게 문의하세요. (현재 등급: {g}등급 · {name})',
       'trust.title': '외부 사이트 경고', 'trust.cancel': '취소', 'trust.continue': '그래도 이동',
+      'trust.blockedTitle': '차단된 도메인', 'trust.adminOverride': '일반 사용자에게는 차단됨 · 관리자로 열기 (Admin)', 'trust.invalidUrl': 'http:// 및 https:// 링크만 열 수 있습니다.',
       'cf.title': '참고 자료 (Confer)', 'cf.open': '열기', 'cf.part': '참고한 부분',
       'share.title': '게시물 공유', 'share.linkLabel': '공유 링크', 'share.copy': '링크 복사', 'share.close': '닫기',
       'share.quotaInfo': '오늘 사용: {used} / {limit}회', 'share.quotaInfoUnlimited': '오늘 사용: {used}회 · 무제한', 'share.unlimited': '무제한', 'share.quotaReached': '오늘의 공유 한도를 모두 사용했습니다. 내일 다시 시도하세요.',
       'share.banner': '공유 링크로 열림', 'share.createdBy': '{name} 님이 공유',
       'share.notFoundTitle': '공유 링크를 찾을 수 없습니다', 'share.notFoundText': '공유 링크가 없거나 게시물을 사용할 수 없습니다.',
       'share.deletedTitle': '공유 링크가 삭제되었습니다', 'share.deletedText': '작성자 또는 관리자가 이 공유 링크를 삭제했습니다.',
-      'activity.title': '내 활동', 'activity.tabCodes': '코드 복사 기록', 'activity.tabViews': '열람한 게시물',
+      'activity.title': '내 활동', 'activity.tabCodes': '코드 복사 기록', 'activity.tabViews': '열람한 게시물', 'activity.tabRedirects': '리다이렉트',
+      'activity.emptyRedirects': '아직 외부 링크 리다이렉트가 없습니다. 도구·참고 자료 링크를 열면 여기에 기록됩니다.',
+      'activity.redirTrusted': '신뢰 · 바로 이동', 'activity.redirConfirmed': '미신뢰 · 확인 후 이동', 'activity.redirBlocked': '차단됨', 'activity.redirAdminOverride': '관리자 예외',
+      'activity.redirRule': '일치한 규칙',
       'activity.emptyCodes': '아직 복사한 코드가 없습니다. 게시물에서 명령을 복사하면 여기에 표시됩니다.', 'activity.emptyViews': '아직 열람한 게시물이 없습니다.',
       'activity.recoveryLabel': '복구 코드', 'activity.irreversible': '복구 불가', 'activity.none': '복구 필요 없음',
       'activity.viaShare': '공유 링크로 열람', 'activity.direct': '직접 열람', 'activity.copiedCode': '복사한 코드',
@@ -386,6 +394,7 @@
     siteControl: { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' },
     taxonomy: { categories: {}, shells: {} },
     gradeNames: {},
+    trustedDomains: {},
     loadedGrade: null,
     view: 'manual',
     activeTab: 'manual',
@@ -404,7 +413,7 @@
     shareBanner: null,
     filters: { q: '', category: 'all', shell: 'all' },
     activityTab: 'codes',
-    activity: { codes: [], views: [], loaded: false },
+    activity: { codes: [], views: [], redirects: [], loaded: false },
     shareLinks: {},
     myQuota: {},
     authMode: 'signin',
@@ -1078,7 +1087,7 @@
     $$('[data-tool-idx]', root).forEach((btn) => {
       btn.addEventListener('click', () => {
         const tl = tools[Number(btn.getAttribute('data-tool-idx'))];
-        if (tl) openTrustModal(tl.url, tl.name || tl.url);
+        if (tl) openExternalLink(tl.url, tl.name || tl.url, { post: post, linkKind: 'tool', linkLabel: tl.name || tl.url });
       });
     });
     $$('[data-qa-toggle]', root).forEach((btn) => {
@@ -1155,8 +1164,139 @@
     }
   }
 
+  /* ── external link policy: AdGuard-style allow/block rules with scopes ──
+     Rule docs live at trustedDomains/main/hosts/{host}__{scope} with
+       policy: 'trusted' (Allow) | 'blocked' (Block)
+       scope : 'exact' (host only) | 'subdomains_only' | 'include_subdomains' (host + subdomains)
+     Precedence (must match admin Rule Tester):
+       1. exact match beats any subdomain match
+       2. among subdomain matches, the longest matching parent host wins
+       3. same specificity: blocked beats trusted (fail-safe)
+       4. otherwise deterministic (exact > subdomains_only > include_subdomains, then doc id)
+     Unmatched → ordinary trust warning popup. Fail-safe: empty rule map = warn on everything. */
+  function parseExternalUrl(url) {
+    try {
+      const raw = String(url === undefined || url === null ? '' : url).trim();
+      if (!raw) return null;
+      const u = new URL(raw);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      const host = String(u.hostname || '').toLowerCase().replace(/\.+$/, '');
+      if (!host) return null;
+      return { url: raw, host: host };
+    } catch (e) { return null; }
+  }
+  function domainRulePattern(policy, host, scope) {
+    const prefix = policy === 'trusted' ? '@@' : '';
+    if (scope === 'subdomains_only') return prefix + '*.' + host;
+    if (scope === 'include_subdomains') return prefix + '||' + host + '^';
+    return prefix + '=' + host;
+  }
+  function resolveDomainRule(host) {
+    const rules = state.trustedDomains || {};
+    const rank = { exact: 0, subdomains_only: 1, include_subdomains: 2 };
+    let best = null;
+    Object.keys(rules).forEach((id) => {
+      const r = rules[id] || {};
+      if (r.deleted === true) return;
+      const rh = String(r.host || '').toLowerCase();
+      const scopeC = r.scope || 'exact';
+      if (!rh) return;
+      let matchType = '';
+      if (host === rh) {
+        if (scopeC === 'exact' || scopeC === 'include_subdomains') matchType = 'exact';
+      } else if (host.length > rh.length && host.slice(-(rh.length + 1)) === ('.' + rh)) {
+        if (scopeC === 'subdomains_only' || scopeC === 'include_subdomains') matchType = 'subdomain';
+      }
+      if (!matchType) return;
+      const cand = { id: id, rule: r, matchType: matchType, hostLen: rh.length, policy: r.policy === 'blocked' ? 'blocked' : 'trusted', scope: scopeC };
+      if (!best) { best = cand; return; }
+      if (cand.matchType !== best.matchType) { if (cand.matchType === 'exact') best = cand; return; }
+      if (cand.hostLen !== best.hostLen) { if (cand.hostLen > best.hostLen) best = cand; return; }
+      if (cand.policy !== best.policy) { if (cand.policy === 'blocked') best = cand; return; }
+      const cr = rank[cand.scope] === undefined ? 9 : rank[cand.scope];
+      const br = rank[best.scope] === undefined ? 9 : rank[best.scope];
+      if (cr !== br) { if (cr < br) best = cand; return; }
+      if (cand.id < best.id) best = cand;
+    });
+    return best;
+  }
+  function openExternalWindow(u) {
+    try {
+      const w = window.open(u, '_blank', 'noopener,noreferrer');
+      if (w) { try { w.opener = null; } catch (e) {} }
+    } catch (e) { /* popup blocked */ }
+  }
+  function recordRedirect(info, meta, opts) {
+    meta = meta || {};
+    const post = meta.post;
+    const targetId = (post && post.id) || info.host;
+    const entry = {
+      postId: post ? String(post.id || '').slice(0, 128) : '',
+      postTitle: post ? postTitle(post).slice(0, 300) : '',
+      url: String(info.url || '').slice(0, 1000),
+      host: String(info.host || '').slice(0, 253),
+      linkKind: meta.linkKind || 'external',
+      linkLabel: String(meta.linkLabel || meta.name || '').slice(0, 200),
+      trusted: !!opts.trusted, blocked: !!opts.blocked,
+      policy: opts.policy, redirectMode: opts.redirectMode,
+      matchedRule: String(opts.matchedRule || '').slice(0, 300),
+      redirectedAt: Date.now(), userAgent: ua400(), cookieId: state.cookieId,
+    };
+    if (state.user) {
+      const uid = state.user.uid;
+      fdb.collection('users').doc(uid).collection('activity_redirects').add(entry).catch((e) => console.warn('[WM] activity_redirects write failed', e));
+      if (state.view === 'activity' && state.activityTab === 'redirects') { try { loadActivity(); } catch (e) {} }
+    }
+    const logMeta = { url: String(info.url || '').slice(0, 200), host: info.host, linkKind: entry.linkKind, trusted: !!opts.trusted, blocked: !!opts.blocked, policy: opts.policy, redirectMode: opts.redirectMode, matchedRule: opts.matchedRule || '' };
+    if (opts.redirectMode === 'blocked') logAction('link.redirect_blocked', 'link', targetId, logMeta);
+    else logAction('link.redirect', 'link', targetId, logMeta);
+  }
+  function openBlockedModal(info, name, meta, rule) {
+    const isAdminUser = state.role === 'admin';
+    const pattern = domainRulePattern(rule.policy, rule.rule.host, rule.rule.scope);
+    openModal(
+      '<div class="modal-head"><h3>⛔ ' + esc(t('trust.blockedTitle')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div>' +
+      '<div class="modal-body" style="text-align:center">' +
+      '<div class="trust-icon">⛔</div>' +
+      '<div class="trust-text-ko">관리자에 의해 차단된 도메인입니다.</div>' +
+      '<p class="trust-text-en">This domain is blocked by the administrator.</p>' +
+      '<div class="trust-url">' + esc(info.url) + '</div>' +
+      '<div class="mono blocked-rule" style="margin-top:8px;color:var(--muted)">' + esc(pattern) + ' · ' + esc(info.host) + '</div>' +
+      '</div>' +
+      '<div class="modal-foot"><button class="btn ghost" type="button" data-close>' + esc(t('common.close')) + '</button>' +
+      (isAdminUser ? '<button class="btn danger" type="button" id="blockedOverrideBtn">' + esc(t('trust.adminOverride')) + '</button>' : '') +
+      '</div>'
+    );
+    const ov = $('#blockedOverrideBtn');
+    if (ov) ov.addEventListener('click', () => {
+      logAction('security.external_link_opened', 'toolLink', info.url.slice(0, 128), { name: name || '', host: info.host, adminOverride: true });
+      openExternalWindow(info.url);
+      recordRedirect(info, meta || {}, { trusted: false, blocked: true, policy: 'blocked', redirectMode: 'admin_override', matchedRule: rule.id });
+      closeModal();
+    });
+  }
+  function openExternalLink(url, name, meta) {
+    meta = meta || {};
+    const info = parseExternalUrl(url);
+    if (!info) { toast(t('trust.invalidUrl'), 'red'); return; }
+    const rule = resolveDomainRule(info.host);
+    if (rule && rule.policy === 'trusted') {
+      logAction('security.external_link_opened', 'toolLink', info.url.slice(0, 128), { name: name || '', host: info.host, trusted: true });
+      openExternalWindow(info.url);
+      recordRedirect(info, meta, { trusted: true, blocked: false, policy: 'trusted', redirectMode: 'direct', matchedRule: rule.id });
+      return;
+    }
+    if (rule && rule.policy === 'blocked') {
+      recordRedirect(info, meta, { trusted: false, blocked: true, policy: 'blocked', redirectMode: 'blocked', matchedRule: rule.id });
+      openBlockedModal(info, name, meta, rule);
+      return;
+    }
+    openTrustModal(info.url, name, meta, info);
+  }
+
   /* ── trust warning modal ── */
-  function openTrustModal(url, name) {
+  function openTrustModal(url, name, meta, infoArg) {
+    const info = infoArg || parseExternalUrl(url);
     const continueLabel = state.lang === 'ko' ? '그래도 이동' : 'Continue anyway';
     openModal(
       '<div class="modal-head"><h3>' + esc(t('trust.title')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div>' +
@@ -1174,10 +1314,8 @@
       const u = cont.getAttribute('data-url') || '';
       const nm = cont.getAttribute('data-name') || '';
       logAction('security.external_link_opened', 'toolLink', u.slice(0, 128), { name: nm });
-      try {
-        const w = window.open(u, '_blank', 'noopener,noreferrer');
-        if (w) { try { w.opener = null; } catch (e) {} }
-      } catch (e) { /* popup blocked */ }
+      openExternalWindow(u);
+      if (info) recordRedirect(info, meta || {}, { trusted: false, blocked: false, policy: 'unlisted', redirectMode: 'confirmed', matchedRule: '' });
       closeModal();
     });
   }
@@ -1200,7 +1338,7 @@
         const url = btn.getAttribute('data-url');
         const nm = btn.getAttribute('data-name');
         closeModal();
-        if (url) openTrustModal(url, nm);
+        if (url) openExternalLink(url, nm, { post: post, linkKind: 'confer', linkLabel: nm || url });
       });
     });
   }
@@ -1347,7 +1485,7 @@
   async function loadActivity() {
     if (!state.user) return;
     const uid = state.user.uid;
-    state.activity = { codes: [], views: [], loaded: true, readable: {} };
+    state.activity = { codes: [], views: [], redirects: [], loaded: true, readable: {} };
     try {
       const cs = await fdb.collection('users').doc(uid).collection('activity_codes').get();
       state.activity.codes = cs.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => x.deleted !== true).sort((a, b) => (b.copiedAt || 0) - (a.copiedAt || 0));
@@ -1356,9 +1494,13 @@
       const vs = await fdb.collection('users').doc(uid).collection('activity_views').get();
       state.activity.views = vs.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => x.deleted !== true).sort((a, b) => (b.viewedAt || 0) - (a.viewedAt || 0));
     } catch (e) { console.warn('[WM] activity_views list failed — check Firestore rules:', e); state.activity.views = []; }
+    try {
+      const rs = await fdb.collection('users').doc(uid).collection('activity_redirects').get();
+      state.activity.redirects = rs.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => x.deleted !== true).sort((a, b) => (b.redirectedAt || 0) - (a.redirectedAt || 0));
+    } catch (e) { console.warn('[WM] activity_redirects list failed — check Firestore rules:', e); state.activity.redirects = []; }
     // My Activity lists only posts the viewer can still read (grade visibility / not deleted).
     const ids = {};
-    state.activity.codes.concat(state.activity.views).forEach((x) => { if (x.postId) ids[x.postId] = 1; });
+    state.activity.codes.concat(state.activity.views, state.activity.redirects || []).forEach((x) => { if (x.postId) ids[x.postId] = 1; });
     const idList = Object.keys(ids);
     const readable = {};
     for (let i = 0; i < idList.length; i++) {
@@ -1375,6 +1517,13 @@
     }
     state.activity.readable = readable;
     if (state.view === 'activity') renderActivity();
+  }
+  function redirectBadgeHtml(r) {
+    const mode = r.redirectMode || 'confirmed';
+    if (mode === 'direct') return '<span class="badge recoverable">' + esc(t('activity.redirTrusted')) + '</span>';
+    if (mode === 'blocked') return '<span class="badge irreversible">' + esc(t('activity.redirBlocked')) + '</span>';
+    if (mode === 'admin_override') return '<span class="badge grade">' + esc(t('activity.redirAdminOverride')) + '</span>';
+    return '<span class="badge tool">' + esc(t('activity.redirConfirmed')) + '</span>';
   }
   function renderActivity() {
     showView('view-activity');
@@ -1401,6 +1550,20 @@
           '<div class="activity-cols">' +
           '<div class="act-box"><div class="act-box-label">' + esc(t('activity.copiedCode')) + ' · ' + esc(c.shell || 'cmd') + '</div><pre class="act-code">' + esc(c.code || '') + '</pre></div>' +
           recHtml + '</div></div>';
+      }).join('');
+    } else if (state.activityTab === 'redirects') {
+      const list = (state.activity.redirects || []).slice();
+      if (!list.length) { root.innerHTML = '<div class="empty-state"><div class="empty-icon">↗</div><p>' + esc(t('activity.emptyRedirects')) + '</p></div>'; return; }
+      root.innerHTML = list.map((r) => {
+        const badge = redirectBadgeHtml(r);
+        const kindLabel = r.linkKind === 'tool' ? 'tool' : r.linkKind === 'confer' ? 'confer' : 'external';
+        return '<div class="activity-card" data-redirect-id="' + escAttr(r.id) + '" data-redirect-mode="' + escAttr(r.redirectMode || '') + '">' +
+          '<div class="activity-head"><button class="activity-post-link" type="button" data-open-post="' + escAttr(r.postId) + '">' + esc(r.postTitle || r.postId || '—') + '</button><span>' + esc(fmtDate(r.redirectedAt)) + '</span></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' + badge +
+          '<span class="tag-chip">' + esc(kindLabel) + '</span>' +
+          (r.linkLabel ? '<span class="tag-chip">' + esc(r.linkLabel) + '</span>' : '') +
+          '<span class="mono" style="font-size:12px">' + esc(r.host || '') + '</span></div>' +
+          '<div class="mono" style="font-size:12px;color:var(--muted);word-break:break-all;margin-top:4px">' + esc(r.url || '') + '</div></div>';
       }).join('');
     } else {
       const list = (state.activity.views || []).filter(actVisible);
@@ -1946,7 +2109,8 @@
     if (state.user) logAction('auth.signout', 'user', state.user.uid, {});
     try { await auth.signOut(); } catch (e) {}
     state.profile = null; state.role = 'none'; state.selectedPost = null; state.shareBanner = null;
-    state.posts = []; state.postsLoaded = false; state.activity = { codes: [], views: [], loaded: false };
+    state.posts = []; state.postsLoaded = false; state.activity = { codes: [], views: [], redirects: [], loaded: false };
+    state.trustedDomains = {};
     state.shareLinks = {}; state.myQuota = {};
     state.view = 'manual';
     setAuthMode('signin');
@@ -2148,6 +2312,14 @@
       if (state.access === 'ok') rerenderCurrentView();
     }, () => {});
     state.profileUnsubs.push(namesUnsub);
+    // trustedDomains/main/hosts — admin-managed allow/block rules (signed-in read).
+    // Fail-safe: any error/denial leaves an empty map → every external link shows the warning popup.
+    const domainsUnsub = fdb.collection('trustedDomains').doc('main').collection('hosts').onSnapshot((snap) => {
+      const map = {};
+      snap.docs.forEach((d) => { map[d.id] = d.data() || {}; });
+      state.trustedDomains = map;
+    }, () => { state.trustedDomains = {}; });
+    state.profileUnsubs.push(domainsUnsub);
     // roles/{uid} exists ONLY for admin / subadmin (Console-only); missing doc = regular user
     const roleUnsub = fdb.collection('roles').doc(uid).onSnapshot((snap) => {
       const rv = snap.exists ? String((snap.data() || {}).role || '') : '';
@@ -2204,7 +2376,7 @@
         detachProfileListeners();
         detachShareListeners();
         state.user = null; state.role = 'none'; state.profile = null;
-        state.shareLinks = {}; state.myQuota = {};
+        state.shareLinks = {}; state.myQuota = {}; state.trustedDomains = {};
         renderProfileUI(); renderBanners();
         if (state.shareRoute) { state.access = state.siteControl.lockdown ? 'lockdown' : 'auth'; renderAccessScreen(); }
         else { state.access = state.siteControl.lockdown ? 'lockdown' : 'auth'; renderAccessScreen(); }
@@ -2258,5 +2430,5 @@
   }
 
   // expose internals used by tests / debug
-  window.WM._internals = { t: t, openTrustModal: openTrustModal, renderBody: renderBody, highlightCode: highlightCode, state: state, catLabel: catLabel, shellLabel: shellLabel, taxActiveIds: taxActiveIds, gradeOf: gradeOf, gradeNameOf: gradeNameOf, myGrade: myGrade, postMinGrade: postMinGrade };
+  window.WM._internals = { t: t, openTrustModal: openTrustModal, openExternalLink: openExternalLink, resolveDomainRule: resolveDomainRule, domainRulePattern: domainRulePattern, parseExternalUrl: parseExternalUrl, renderBody: renderBody, highlightCode: highlightCode, state: state, catLabel: catLabel, shellLabel: shellLabel, taxActiveIds: taxActiveIds, gradeOf: gradeOf, gradeNameOf: gradeNameOf, myGrade: myGrade, postMinGrade: postMinGrade };
 })();

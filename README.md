@@ -33,8 +33,26 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   shows “이 사이트는 정재윤 (Jeong Jae Yun) 이 신뢰하지 않았습니다.” / “This site is not trusted by
   Jeong Jae Yun.” and only **그래도 이동 / Continue anyway** opens the URL in a new tab with
   `rel="noopener noreferrer"`.
-- **My Activity** (`내 활동`) with two sub-tabs: **Copied Codes** (with the side-by-side recovery
-  code or a red *Irreversible* badge) and **Viewed Posts** (marking share-link opens).
+- **Domains — AdGuard DNS-style Allow / Block rules (#17825, #17837, #17848)**: admin-managed rules
+  stored at `trustedDomains/main/hosts/{host}__{scope}` (`policy`: `trusted` = Allow / `blocked` =
+  Block; `scope`: `exact` = Host only, `subdomains_only` = `*.host` only (not the bare host),
+  `include_subdomains` = host + subdomains). Document ids are `<host>__<scope>` so the same host
+  can carry several scopes at once (e.g. Allow `example.com` exact + Block `*.example.com`).
+  Precedence: **exact match beats subdomain matches → longest matching parent host wins →
+  blocked beats trusted on a tie → otherwise the ordinary warning modal**. Match is on the
+  lowercase hostname (trailing dot stripped); wildcards, schemes and paths are rejected; subdomains
+  are never matched unless the scope includes them. Trusted exact hosts open immediately (no
+  modal, logged `redirectMode: direct`); blocked hosts show a “관리자에 의해 차단된 도메인입니다.” /
+  “This domain is blocked by the administrator.” modal with **no “Go anyway”** for users and
+  sub-admins (`redirectMode: blocked`) — **admin** alone gets **Blocked for regular users · Open
+  anyway (Admin)** (`redirectMode: admin_override`). Unlisted links keep the warning modal
+  (`redirectMode: confirmed`). Every attempt is recorded in `users/{uid}/activity_redirects` and
+  the audit log (`link.redirect` / `link.redirect_blocked`). The signed-in rule list loads in
+  real time with a fail-safe empty fallback (warn on everything if denied).
+- **My Activity** (`내 활동`) with three sub-tabs: **Copied Codes** (with the side-by-side recovery
+  code or a red *Irreversible* badge), **Viewed Posts** (marking share-link opens) and
+  **Redirects** (every external link redirect with a **Trusted · direct** / **Untrusted ·
+  confirmed** / **Blocked** / **Admin override** badge, URL, host, link label and source post).
 - **Share links** `/share?id=…`: atomic daily quota in `shareQuota/{uid}/days/{YYYY-MM-DD}`
   (capped at `siteControl/state.dailyShareLimit` for plain users; **admin and sub-admin are
   unlimited** and the UI shows `Unlimited / 무제한`), click counts, visitor tracking (cookie
@@ -43,7 +61,8 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   Delete, only for `admin`, and requires password re-authentication.
 - **Admin console** (`/admin/`, vertical left sidebar tabs): Overview, Users & Approvals,
   Permissions & Restrictions, Posts Moderation, Share Links & Quota, Site Control, **Activity**,
-  **Audit Logs**, Trash & Hard Delete, Seed & Export, Categories & Shells (JSON/CSV).
+  **Audit Logs**, Trash & Hard Delete, Seed & Export, Categories & Shells, Grades, **Domains**
+  (JSON/CSV).
   `subadmin` is limited to **exactly two tabs** — **Users & Approvals** and **Posts Moderation**:
   it may only change the `status` (`approved` / `rejected` / `pending`) of plain `user` accounts
   (never admin/sub-admin/self, never restrictions or permissions), and may soft-delete/restore
@@ -56,13 +75,25 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   forever** (locked in rules and marked `Admin · immutable` in the Users list, Excel edit mode
   and Permissions & Restrictions; Excel bulk save never writes admin restriction changes).
 - **Activity (admin-only, all users)** — one of two separate sidebar tabs (`#sec=activity`): all
-  users' `activity_codes` (copied codes + recovery code), `activity_views` (viewed posts) and
-  `shareVisits`, with no system audit logs mixed in. Filters: sub-tabs (All / Copied codes /
-  Viewed posts / Share visits), user dropdown (email · name · role, or All users), keyword search
-  (code, recovery code, post title/ID, share ID, user-agent) and from/to date range, plus Clear
-  filters, Refresh activity and a matching count. Per-row **Soft delete** / **Restore** (via
-  Show deleted) and **Hard delete** (password re-authentication), logged as
-  `admin.activity_soft_delete` / restore / `admin.activity_hard_delete`.
+  users' `activity_codes` (copied codes + recovery code), `activity_views` (viewed posts),
+  `shareVisits` and `activity_redirects` (link redirects), with no system audit logs mixed in.
+  Filters: sub-tabs (All / Copied codes / Viewed posts / Share visits / Redirects), user dropdown
+  (email · name · role, or All users), keyword search (code, recovery code, post title/ID, share
+  ID, user-agent, redirect URL/host/mode/rule) and from/to date range, plus Clear filters,
+  Refresh activity and a matching count. Per-row **Soft delete** / **Restore** (via Show deleted)
+  and **Hard delete** (password re-authentication), logged as `admin.activity_soft_delete` /
+  restore / `admin.activity_hard_delete` (`activity_redirect` for redirect rows).
+- **Domains (admin-only, `#sec=domains`)**: AdGuard DNS-style Allow / Block rules over
+  `trustedDomains/main/hosts/{host}__{scope}` — a **Rule tester** (paste any URL/hostname → matched
+  rule, outcome and why), an **Add rule** form (Domain or URL, Action Allow (Trusted) / Block,
+  Scope Host only (default) / Subdomains only / Host + subdomains, optional Note, live
+  AdGuard-style pattern preview `@@=example.com`, `*.example.com`, `||example.com^`), and the full
+  rule list with filter pills (All / Allow / Block, scope, Live / Deleted / All) + search, badges
+  **TRUSTED** / **BLOCKED**, policy switch, scope change (moves the rule to the new
+  `<host>__<scope>` doc), soft **Remove**, **Restore**, **Hard delete** (re-auth) and audit logs
+  `admin.domain_add` / `admin.domain_policy_update` / `admin.domain_soft_delete` /
+  `admin.domain_restore` / `admin.domain_hard_delete`. Sub-admins never see the tab, get Access
+  denied on `#sec=domains`, and rules deny every write.
 - **Audit Logs (admin-only)** — its own sidebar tab (`#sec=audit`) over the append-only `logs`
   collection only. Own search box (action, target, meta, actor, user-agent), action-category
   filter (All / Posts / Users / Shares / Activity / Settings / Auth / Security), actor dropdown
@@ -181,7 +212,9 @@ admin/subadmin, admin self-approve, Site Control save, Seed Official Posts).
 - Cloud Firestore only: `roles/{uid}` (Console-only admin/subadmin), `users/{uid}` (merged
   profile + `approvedBy`/`approvedAt`), `siteControl/state` (public read), `taxonomy/main/{categories|shells}/{id}`
   (public read — admin-managed categories & shells), `shareQuota/{uid}/days/{date}`,
-  `shareLinks/{shareId}`, `posts/{postId}`, `users/{uid}/activity_*`, `shareVisits`, `logs`
+  `shareLinks/{shareId}`, `posts/{postId}`, `users/{uid}/activity_*` (including
+  `activity_redirects`), `shareVisits`, `logs`, `gradeNames/main`,
+  `trustedDomains/main/hosts/{host}__{scope}` (Domains allow/block rules)
 
 ## Local checks
 

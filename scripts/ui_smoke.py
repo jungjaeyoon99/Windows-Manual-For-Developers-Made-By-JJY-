@@ -1020,7 +1020,7 @@ def run_admin(browser):
     C.check("subadmin row has NO Permissions → button", page.eval_on_selector_all("#adminContent [data-act='open-permissions']", "els => els.length") == 0)
     C.check("subadmin Users view has no restriction controls", page.eval_on_selector_all("#adminContent #permCanShare, #adminContent [data-xcol='canShare']", "els => els.length") == 0)
     # deep links to blocked admin sections show Access denied
-    for sec in ["permissions", "activity", "audit", "logs", "shares", "sitecontrol", "trash", "seed", "taxonomy", "grades", "overview"]:
+    for sec in ["permissions", "activity", "audit", "logs", "shares", "sitecontrol", "trash", "seed", "taxonomy", "grades", "domains", "overview"]:
         page.evaluate("(s) => { location.hash = '#sec=' + s; }", sec)
         page.wait_for_selector("#sectionDenied", state="visible")
         ok = page.is_visible("#sectionDenied") and "Access denied" in page.inner_text("#sectionDenied") and page.eval_on_selector_all("#adminContent table, #adminContent input, #adminContent select, #adminContent [data-act]", "els => els.length") == 0
@@ -1093,7 +1093,7 @@ def run_admin(browser):
     page.wait_for_selector("#adminApp", state="visible")
     page.wait_for_selector(".stat-grid .stat-card")
     nav_vis = page.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => !e.hidden).map(e => e.getAttribute('data-sec'))")
-    C.check("admin sees all 12 sidebar tabs (Activity/Audit split + Grades)", nav_vis == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy", "grades"], str(nav_vis))
+    C.check("admin sees all 13 sidebar tabs (Activity/Audit split + Grades + Domains)", nav_vis == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy", "grades", "domains"], str(nav_vis))
     fit = page.evaluate("""() => {
       const nav = document.getElementById('sideNav');
       const items = Array.from(document.querySelectorAll('#sideNav .side-item')).map(e => e.getBoundingClientRect());
@@ -1103,8 +1103,8 @@ def run_admin(browser):
         lastBottom: Math.max(...items.map(r => r.bottom)), footTop: foot.top, footBottom: foot.bottom,
         sideBottom: side.bottom, vh: window.innerHeight, navOverflow: getComputedStyle(nav).overflowY };
     }""")
-    C.check("sidebar 12 tabs fit 1280x800 without clipping (no scroll, last tab above the side-foot)",
-            fit["count"] == 12 and fit["navScroll"] <= fit["navClient"] + 1 and fit["lastBottom"] <= fit["footTop"] + 1 and fit["footBottom"] <= fit["vh"] + 1, json.dumps(fit))
+    C.check("sidebar 13 tabs fit 1280x800 without clipping (no scroll, last tab above the side-foot)",
+            fit["count"] == 13 and fit["navScroll"] <= fit["navClient"] + 1 and fit["lastBottom"] <= fit["footTop"] + 1 and fit["footBottom"] <= fit["vh"] + 1, json.dumps(fit))
     C.check("overview shows 8 stat cards", page.eval_on_selector_all(".stat-grid .stat-card", "els => els.length") == 8)
     page.wait_for_timeout(3000)
     page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin.png"))
@@ -1209,7 +1209,7 @@ def run_admin(browser):
             page.inner_text("#admSectionTitle").strip() == "Activity" and page.eval_on_selector_all("#auditTable, #auditSearch, #auditTypeTabs", "els => els.length") == 0)
     C.check("Activity tab: no system audit-log rows or Audit-logs sub-tab mixed in",
             page.eval_on_selector_all('#activityTable tr[data-act-row="log"]', "els => els.length") == 0 and
-            page.eval_on_selector_all('#actTypeTabs [data-type]', "els => els.map(e => e.getAttribute('data-type'))") == ["all", "code", "view", "visit"])
+            page.eval_on_selector_all('#actTypeTabs [data-type]', "els => els.map(e => e.getAttribute('data-type'))") == ["all", "code", "view", "visit", "redirect"])
     acts2 = page.eval_on_selector_all("#adminContent button", "els => els.map(e => e.getAttribute('data-act'))")
     C.check("Activity tab: only activity filter/delete/bulk controls",
             all(a in ("act-type", "act-clear", "refresh-activity", "act-soft", "act-restore", "act-hard", "act-sel-all", "act-sel-none", "act-bulk-soft", "act-bulk-restore", "act-bulk-hard", None) for a in acts2), str(acts2))
@@ -2057,7 +2057,7 @@ def run_admin_unrestricted_e2e(browser):
     C.check("activity viewer: section title is Activity", p5.inner_text("#admSectionTitle").strip() == "Activity", p5.inner_text("#admSectionTitle"))
     C.check("activity viewer: Activity feed has only activity rows (no log rows, no Audit logs sub-tab)",
             p5.eval_on_selector_all('#activityTable tr[data-act-row="log"]', "els => els.length") == 0 and
-            p5.eval_on_selector_all('#actTypeTabs [data-type]', "els => els.map(e => e.getAttribute('data-type'))") == ["all", "code", "view", "visit"])
+            p5.eval_on_selector_all('#actTypeTabs [data-type]', "els => els.map(e => e.getAttribute('data-type'))") == ["all", "code", "view", "visit", "redirect"])
     C.check("activity viewer: Audit Logs table/filters are not on the Activity tab",
             p5.eval_on_selector_all("#auditTable, #auditSearch, #auditTypeTabs", "els => els.length") == 0)
     C.check("activity viewer: feed lists all users' activity_codes, activity_views and shareVisits",
@@ -2351,9 +2351,9 @@ def run_admin_unrestricted_e2e(browser):
         count: items.length, secs: items.map(e => e.getAttribute('data-sec')), navH: nav.getBoundingClientRect().height,
         itemH: items[0].getBoundingClientRect().height, pageOverflow: document.documentElement.scrollWidth > window.innerWidth + 1 };
     }""")
-    C.check("mobile 390x844: admin sidebar becomes a full-width horizontal tab strip with all 12 tabs",
-            mob["sidebarW"] <= 390 and mob["dir"] == "row" and mob["ox"] == "auto" and mob["count"] == 12 and
-            mob["secs"] == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy", "grades"] and not mob["pageOverflow"], json.dumps(mob))
+    C.check("mobile 390x844: admin sidebar becomes a full-width horizontal tab strip with all 13 tabs",
+            mob["sidebarW"] <= 390 and mob["dir"] == "row" and mob["ox"] == "auto" and mob["count"] == 13 and
+            mob["secs"] == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy", "grades", "domains"] and not mob["pageOverflow"], json.dumps(mob))
     C.check("mobile 390x844: tab strip is one row of 44px+ tap targets, no vertical clipping",
             mob["itemH"] >= 44 and mob["navH"] <= 90, json.dumps(mob))
     p9.evaluate("() => { const b = document.querySelector('#sideNav [data-sec=\"audit\"]'); b.click(); }")
@@ -3134,6 +3134,634 @@ def run_bulk_activity_e2e(browser):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# #17825/#17837/#17848 — Trusted / Blocked domains (AdGuard-style scopes) +
+# redirect activity (My Activity + Admin Activity)
+# ═══════════════════════════════════════════════════════════════════════════
+DOMAIN_TOOLS = [
+    {"name": "Example exact tool", "url": "http://example.com/page", "desc_en": "exact host", "desc_ko": "정확 호스트"},
+    {"name": "Example sub tool", "url": "http://sub.example.com/page", "desc_en": "subdomain", "desc_ko": "서브도메인"},
+    {"name": "Example www tool", "url": "http://www.example.com/page", "desc_en": "www", "desc_ko": "www"},
+    {"name": "Other site tool", "url": "https://other.test/landing", "desc_en": "unlisted", "desc_ko": "미등록"},
+    {"name": "Sub of exact-only tool", "url": "https://sub.onlyexact.test/x", "desc_en": "sub of exact allow", "desc_ko": "정확 허용의 서브"},
+]
+
+
+def mk_domain_doc(host, scope, policy, uid="uid-admin", note="", deleted=False, now=None):
+    now = now or int(time.time() * 1000)
+    d = {"host": host, "policy": policy, "scope": scope, "note": note, "deleted": bool(deleted),
+         "addedAt": now, "addedBy": uid, "deletedAt": 0, "deletedBy": ""}
+    if deleted:
+        d["deletedAt"] = now
+        d["deletedBy"] = uid
+    return d
+
+
+def domain_path(host, scope):
+    return "trustedDomains/main/hosts/" + host + "__" + scope
+
+
+def build_domains_seed():
+    seed = build_seed()
+    now = int(time.time() * 1000)
+    fs = seed["fs"]
+    fs["posts/user-owned-post"]["toolLinks"] = json.loads(json.dumps(DOMAIN_TOOLS))
+    fs[domain_path("example.com", "exact")] = mk_domain_doc("example.com", "exact", "trusted", note="exact allow", now=now - 3600000)
+    fs[domain_path("example.com", "subdomains_only")] = mk_domain_doc("example.com", "subdomains_only", "blocked", note="block subdomains", now=now - 3600000)
+    fs[domain_path("www.example.com", "exact")] = mk_domain_doc("www.example.com", "exact", "blocked", note="block www", now=now - 3600000)
+    fs[domain_path("onlyexact.test", "exact")] = mk_domain_doc("onlyexact.test", "exact", "trusted", note="exact only", now=now - 3600000)
+    fs[domain_path("old.test", "include_subdomains")] = mk_domain_doc("old.test", "include_subdomains", "trusted", deleted=True, now=now - 3600000)
+    return seed
+
+
+def open_user_post(page):
+    page.wait_for_selector("#view-manual", state="visible")
+    page.wait_for_function("() => window.WM && window.WM._internals && Object.keys(window.WM._internals.state.trustedDomains || {}).length >= 5")
+    page.fill("#searchInput", "My test note")
+    page.wait_for_timeout(200)
+    page.click('#postGrid .post-card[data-id="user-owned-post"]')
+    page.wait_for_selector("#view-post", state="visible")
+
+
+def redirect_rows(page, uid=None):
+    out = []
+    for p, d in fs_dump(page).items():
+        if "/activity_redirects/" in p and p.startswith("users/") and (uid is None or p.startswith("users/" + uid + "/")):
+            out.append((p.split("/activity_redirects/")[1], d))
+    return out
+
+
+def run_domains_admin_e2e(browser):
+    C.set_group("admin:trusted_domains")
+    seed = build_domains_seed()
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector(".stat-grid .stat-card")
+    page.click('#sideNav [data-sec="domains"]')
+    page.wait_for_selector("#domainsTable")
+    page.wait_for_function("() => document.querySelectorAll('#domainsTable tr[data-domain-row]').length === 4")
+    C.check("Domains tab: section title is Domains", page.inner_text("#admSectionTitle").strip() == "Domains", page.inner_text("#admSectionTitle"))
+    hint = page.inner_text("#domainsHint")
+    C.check("Domains tab: hint explains scopes + precedence + admin-only",
+            "Host only" in hint and "Subdomains only" in hint and "Host + subdomains" in hint and "Precedence" in hint and "Admin only" in hint, hint[:220])
+    live_ids = sorted(page.eval_on_selector_all("#domainsTable tr[data-domain-row]", "els => els.map(e => e.getAttribute('data-domain-row'))"))
+    C.check("Domains tab: lists all 4 live rules (soft-deleted hidden by default)",
+            live_ids == ["example.com__exact", "example.com__subdomains_only", "onlyexact.test__exact", "www.example.com__exact"], str(live_ids))
+    row_txt = page.inner_text('#domainsTable tr[data-domain-row="example.com__exact"]')
+    C.check("table row shows pattern @@=example.com, TRUSTED badge, scope Host only, note, admin, Live",
+            "@@=example.com" in row_txt and "TRUSTED" in row_txt and "Host only" in row_txt and "exact allow" in row_txt and "admin@wm.test" in row_txt and "LIVE" in row_txt, row_txt[:220])
+    row_blk = page.inner_text('#domainsTable tr[data-domain-row="example.com__subdomains_only"]')
+    C.check("blocked subdomains_only row shows *.example.com + BLOCKED badge + Subdomains only",
+            "*.example.com" in row_blk and "BLOCKED" in row_blk and "Subdomains only" in row_blk, row_blk[:200])
+    C.check("Add form defaults: action = Allow (Trusted), scope = Host only (exact) (#17825 default)",
+            page.input_value("#domainPolicyInput") == "trusted" and page.input_value("#domainScopeInput") == "exact",
+            page.input_value("#domainPolicyInput") + "/" + page.input_value("#domainScopeInput"))
+
+    # ── Rule tester (precedence: exact beats subdomain; blocked wins only on ties) ──
+    def tester(val):
+        page.fill("#domainTestInput", val)
+        page.wait_for_timeout(80)
+        return page.get_attribute("#domainTestResult", "data-result") or "", page.inner_text("#domainTestResult"), page.get_attribute("#domainTestResult", "data-rule") or ""
+
+    r, t, rule = tester("https://example.com/abc")
+    C.check("tester: https://example.com/abc → trusted exact rule (direct redirect, no warning)",
+            r == "trusted" and "@@=example.com" in t and "Direct redirect" in t and rule == "example.com__exact", t)
+    r, t, rule = tester("sub.example.com")
+    C.check("tester: sub.example.com → blocked by subdomains_only rule (*.example.com) with subdomain reason",
+            r == "blocked" and "*.example.com" in t and "subdomain match on example.com" in t and "Blocked" in t, t)
+    r, t, rule = tester("a.b.example.com")
+    C.check("tester: nested subdomain a.b.example.com also blocked by *.example.com", r == "blocked" and rule == "example.com__subdomains_only", t)
+    r, t, rule = tester("onlyexact.test")
+    C.check("tester: onlyexact.test → trusted exact", r == "trusted" and rule == "onlyexact.test__exact", t)
+    r, t, rule = tester("sub.onlyexact.test")
+    C.check("tester: sub.onlyexact.test → NO match (exact scope does not trust subdomains) → warning popup",
+            r == "none" and "No rule matches sub.onlyexact.test" in t and "warning popup" in t, t)
+    r, t, rule = tester("other.test")
+    C.check("tester: other.test → no match → warning popup", r == "none" and "warning popup" in t, t)
+    r, t, rule = tester("https://www.example.com/x")
+    C.check("tester: www.example.com → blocked exact rule", r == "blocked" and rule == "www.example.com__exact", t)
+    r, t, rule = tester("not a host!!")
+    C.check("tester: invalid input shows clear message", r == "invalid" and "valid" in t.lower(), t)
+    page.fill("#domainTestInput", "")
+    page.wait_for_timeout(80)
+
+    # ── Add form validation: wildcard, invalid, empty, duplicate ──
+    page.fill("#domainHostInput", "*.wild.com")
+    page.click("#domainAddBtn")
+    page.wait_for_selector("#domainError", state="visible")
+    err = page.inner_text("#domainError")
+    C.check("wildcard *.wild.com rejected with exact-host message; no doc written",
+            "Wildcard" in err and fs_get(page, domain_path("wild.com", "exact")) is None, err)
+    page.fill("#domainHostInput", "not a host")
+    page.click("#domainAddBtn")
+    page.wait_for_timeout(80)
+    err = page.inner_text("#domainError")
+    C.check("invalid host rejected with clear message", "valid hostname" in err.lower(), err)
+    page.fill("#domainHostInput", "example.com")
+    page.click("#domainAddBtn")
+    page.wait_for_timeout(80)
+    err = page.inner_text("#domainError")
+    C.check("duplicate host+scope rejected (already exists message)", "already exists" in err.lower(), err)
+    # preview updates live with normalized host + AdGuard-style pattern
+    page.fill("#domainHostInput", "https://Docs.Example.COM/path?q=1")
+    page.select_option("#domainScopeInput", "include_subdomains")
+    page.wait_for_timeout(80)
+    prev = page.inner_text("#domainPatternPreview")
+    C.check("rule preview shows normalized host + AdGuard-style pattern ||docs.example.com^", "docs.example.com" in prev and "||docs.example.com^" in prev, prev)
+
+    # ── Add exact trusted rule from a pasted URL (normalization: https://Example.COM/path → example.com) ──
+    page.fill("#domainHostInput", "https://Docs.Example.COM/path?q=1")
+    page.select_option("#domainPolicyInput", "trusted")
+    page.select_option("#domainScopeInput", "exact")
+    page.fill("#domainNoteInput", "docs exact")
+    page.wait_for_timeout(80)
+    prev = page.inner_text("#domainPatternPreview")
+    C.check("rule preview for exact allow shows @@=docs.example.com", "@@=docs.example.com" in prev, prev)
+    page.click("#domainAddBtn")
+    page.wait_for_function("() => window.__mockFsGet('trustedDomains/main/hosts/docs.example.com__exact') !== null")
+    d = fs_get(page, domain_path("docs.example.com", "exact"))
+    C.check("add rule normalizes https://Docs.Example.COM/path → host docs.example.com, policy trusted, scope exact, deleted false, addedBy admin",
+            d.get("host") == "docs.example.com" and d.get("policy") == "trusted" and d.get("scope") == "exact" and d.get("deleted") is False
+            and d.get("addedBy") == "uid-admin" and d.get("note") == "docs exact" and d.get("deletedAt") == 0 and d.get("deletedBy") == "", str(d)[:260])
+    logs = fs_dump(page)
+    C.check("admin.domain_add logged with host/policy/scope/pattern",
+            any(x.get("action") == "admin.domain_add" and '"policy":"trusted"' in x.get("meta", "") and '"scope":"exact"' in x.get("meta", "") and '"host":"docs.example.com"' in x.get("meta", "") and '@@=docs.example.com' in x.get("meta", "") for p, x in logs.items() if p.startswith("logs/")), "")
+    page.wait_for_function("() => !!document.querySelector('#domainsTable tr[data-domain-row=\"docs.example.com__exact\"]')")
+    C.check("new rule row appears in table", "@@=docs.example.com" in page.inner_text('#domainsTable tr[data-domain-row="docs.example.com__exact"]'))
+
+    # ── Coexist: same host can carry exact + subdomains_only ──
+    page.fill("#domainHostInput", "both.test")
+    page.select_option("#domainPolicyInput", "trusted")
+    page.select_option("#domainScopeInput", "exact")
+    page.fill("#domainNoteInput", "")
+    page.click("#domainAddBtn")
+    page.wait_for_function("() => window.__mockFsGet('trustedDomains/main/hosts/both.test__exact') !== null")
+    page.fill("#domainHostInput", "both.test")
+    page.select_option("#domainPolicyInput", "blocked")
+    page.select_option("#domainScopeInput", "subdomains_only")
+    page.click("#domainAddBtn")
+    page.wait_for_function("() => window.__mockFsGet('trustedDomains/main/hosts/both.test__subdomains_only') !== null")
+    C.check("example.com/both.test exact + subdomains_only rules coexist as separate docs",
+            fs_get(page, domain_path("both.test", "exact")).get("policy") == "trusted" and fs_get(page, domain_path("both.test", "subdomains_only")).get("policy") == "blocked")
+
+    # ── longest parent host wins: docs.example.com exact trusted beats example.com subdomain block ──
+    r, t, rule = tester("docs.example.com")
+    C.check("precedence: docs.example.com exact trusted beats example.com subdomain block", r == "trusted" and rule == "docs.example.com__exact", t)
+    r, t, rule = tester("a.docs.example.com")
+    C.check("precedence: a.docs.example.com → not exact on docs.example.com, so example.com subdomain block applies",
+            r == "blocked" and rule == "example.com__subdomains_only", t)
+
+    # ── all 6 policy×scope combinations + precedence (AdGuard DNS-style) ──
+    page.fill("#domainHostInput", "bad.test")
+    page.select_option("#domainPolicyInput", "blocked")
+    page.select_option("#domainScopeInput", "include_subdomains")
+    page.click("#domainAddBtn")
+    page.wait_for_function("() => window.__mockFsGet('trustedDomains/main/hosts/bad.test__include_subdomains') !== null")
+    r, t, rule = tester("bad.test")
+    C.check("combo 6/6 Block · Host + subdomains: bare bad.test is blocked", r == "blocked" and rule == "bad.test__include_subdomains", t)
+    r, t, rule = tester("deep.bad.test")
+    C.check("Block · Host + subdomains also blocks deep.bad.test", r == "blocked" and rule == "bad.test__include_subdomains", t)
+    r, t, rule = tester("sub.example.com")
+    C.check("combo 3/6 Block · Subdomains only (before toggle): sub.example.com blocked via *.example.com", r == "blocked" and rule == "example.com__subdomains_only", t)
+
+    # ── toggle policy (update in place) ──
+    page.click('#domainsTable tr[data-domain-row="example.com__subdomains_only"] [data-act="domain-toggle-policy"]')
+    page.wait_for_function("() => (window.__mockFsGet('trustedDomains/main/hosts/example.com__subdomains_only') || {}).policy === 'trusted'")
+    C.check("toggle policy updates policy trusted; doc id/host/scope unchanged",
+            fs_get(page, domain_path("example.com", "subdomains_only")).get("host") == "example.com"
+            and fs_get(page, domain_path("example.com", "subdomains_only")).get("scope") == "subdomains_only")
+    C.check("admin.domain_policy_update logged (action toggle)",
+            any(x.get("action") == "admin.domain_policy_update" and '"from":"blocked"' in x.get("meta", "") and '"to":"trusted"' in x.get("meta", "") for p, x in fs_dump(page).items() if p.startswith("logs/")))
+    r, t, rule = tester("sub.example.com")
+    C.check("tester reflects policy change live: sub.example.com now trusted direct (combo 5/6 Allow · Subdomains only)", r == "trusted" and "@@*.example.com" in t, t)
+    page.click('#domainsTable tr[data-domain-row="example.com__subdomains_only"] [data-act="domain-toggle-policy"]')
+    page.wait_for_function("() => (window.__mockFsGet('trustedDomains/main/hosts/example.com__subdomains_only') || {}).policy === 'blocked'")
+
+    # ── change scope (moves to new doc id host__newScope; old doc removed) ──
+    page.select_option('select[data-domain-scope-id="docs.example.com__exact"]', "include_subdomains")
+    page.wait_for_function("() => window.__mockFsGet('trustedDomains/main/hosts/docs.example.com__exact') === null && window.__mockFsGet('trustedDomains/main/hosts/docs.example.com__include_subdomains') !== null")
+    moved = fs_get(page, domain_path("docs.example.com", "include_subdomains"))
+    C.check("scope change moves rule to docs.example.com__include_subdomains keeping policy/note",
+            moved.get("policy") == "trusted" and moved.get("scope") == "include_subdomains" and moved.get("note") == "docs exact" and moved.get("deleted") is False, str(moved)[:220])
+    C.check("admin.domain_policy_update logged (scope move: fromScope exact → include_subdomains)",
+            any(x.get("action") == "admin.domain_policy_update" and '"moved":true' in x.get("meta", "") and '"fromScope":"exact"' in x.get("meta", "") and '"scope":"include_subdomains"' in x.get("meta", "") for p, x in fs_dump(page).items() if p.startswith("logs/")))
+    r, t, rule = tester("a.docs.example.com")
+    C.check("after scope move, a.docs.example.com matches docs.example.com__include_subdomains (trusted)", r == "trusted" and rule == "docs.example.com__include_subdomains", t)
+
+    # ── soft delete / restore / hard delete (re-auth) ──
+    page.click('#domainsTable tr[data-domain-row="both.test__subdomains_only"] [data-act="domain-soft"]')
+    page.wait_for_function("() => (window.__mockFsGet('trustedDomains/main/hosts/both.test__subdomains_only') || {}).deleted === true")
+    sd = fs_get(page, domain_path("both.test", "subdomains_only"))
+    C.check("soft delete sets deleted=true, deletedAt>0, deletedBy admin uid",
+            sd.get("deleted") is True and isinstance(sd.get("deletedAt"), int) and sd.get("deletedAt") > T0 and sd.get("deletedBy") == "uid-admin", str({k: sd.get(k) for k in ("deleted", "deletedAt", "deletedBy")}))
+    C.check("admin.domain_soft_delete logged",
+            any(x.get("action") == "admin.domain_soft_delete" and x.get("targetId") == "both.test__subdomains_only" and '"policy":"blocked"' in x.get("meta", "") for p, x in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_function("() => !document.querySelector('#domainsTable tr[data-domain-row=\"both.test__subdomains_only\"]')")
+    C.check("soft-deleted rule hidden from default Live list", page.eval_on_selector_all('#domainsTable tr[data-domain-row="both.test__subdomains_only"]', "els => els.length") == 0)
+    page.click('#domainFilters [data-act="domain-status-filter"][data-status="deleted"]')
+    page.wait_for_selector('#domainsTable tr[data-domain-row="both.test__subdomains_only"]')
+    drow = page.inner_text('#domainsTable tr[data-domain-row="both.test__subdomains_only"]')
+    C.check("Deleted filter shows soft-deleted rules with Deleted badge + Restore button",
+            "DELETED" in drow and page.is_visible('#domainsTable tr[data-domain-row="both.test__subdomains_only"] [data-act="domain-restore"]'))
+    page.click('#domainsTable tr[data-domain-row="both.test__subdomains_only"] [data-act="domain-restore"]')
+    page.wait_for_function("() => (window.__mockFsGet('trustedDomains/main/hosts/both.test__subdomains_only') || {}).deleted === false")
+    rs = fs_get(page, domain_path("both.test", "subdomains_only"))
+    C.check("restore clears deleted/deletedAt/deletedBy + admin.domain_restore logged",
+            rs.get("deleted") is False and rs.get("deletedAt") == 0 and rs.get("deletedBy") == "" and
+            any(x.get("action") == "admin.domain_restore" and x.get("targetId") == "both.test__subdomains_only" for p, x in fs_dump(page).items() if p.startswith("logs/")))
+    page.click('#domainFilters [data-act="domain-status-filter"][data-status="live"]')
+    page.wait_for_selector('#domainsTable tr[data-domain-row="both.test__subdomains_only"]')
+    # hard delete requires re-auth
+    page.click('#domainsTable tr[data-domain-row="both.test__subdomains_only"] [data-act="domain-hard"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("hard delete: wrong password blocks deletion (doc still exists)", fs_get(page, domain_path("both.test", "subdomains_only")) is not None)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => window.__mockFsGet('trustedDomains/main/hosts/both.test__subdomains_only') === null")
+    C.check("hard delete: re-auth deletes the rule doc + admin.domain_hard_delete logged with policy/scope",
+            fs_get(page, domain_path("both.test", "subdomains_only")) is None and
+            any(x.get("action") == "admin.domain_hard_delete" and x.get("targetId") == "both.test__subdomains_only" and '"policy":"blocked"' in x.get("meta", "") and '"scope":"subdomains_only"' in x.get("meta", "") and '"permanent":true' in x.get("meta", "") for p, x in fs_dump(page).items() if p.startswith("logs/")))
+
+    # ── filters: action / scope / search / deleted-all / clear ──
+    page.click('#domainFilters [data-act="domain-policy-filter"][data-policy="blocked"]')
+    page.wait_for_timeout(120)
+    pols = page.eval_on_selector_all("#domainsTable tr[data-domain-row]", "els => els.map(e => e.getAttribute('data-domain-policy'))")
+    C.check("Block filter shows only blocked rules", len(pols) >= 2 and all(x == "blocked" for x in pols), str(pols))
+    page.click('#domainFilters [data-act="domain-policy-filter"][data-policy="all"]')
+    page.click('#domainFilters [data-act="domain-scope-filter"][data-scope="include_subdomains"]')
+    page.wait_for_timeout(120)
+    scs = page.eval_on_selector_all("#domainsTable tr[data-domain-row]", "els => els.map(e => e.getAttribute('data-domain-scope'))")
+    C.check("Scope filter (Host + subdomains) shows only include_subdomains rules", len(scs) >= 1 and all(x == "include_subdomains" for x in scs), str(scs))
+    page.click('#domainFilters [data-act="domain-scope-filter"][data-scope="all"]')
+    page.fill("#domainSearch", "onlyexact")
+    page.wait_for_timeout(150)
+    ids_s = page.eval_on_selector_all("#domainsTable tr[data-domain-row]", "els => els.map(e => e.getAttribute('data-domain-row'))")
+    C.check("Search finds a rule by host/note (onlyexact.test__exact)", ids_s == ["onlyexact.test__exact"], str(ids_s))
+    page.click('#domainFilters [data-act="domain-clear"]')
+    page.wait_for_timeout(150)
+    C.check("Clear filters resets search + filters (live rules all visible again)",
+            page.input_value("#domainSearch") == "" and page.eval_on_selector_all("#domainsTable tr[data-domain-row]", "els => els.length") >= 5, page.inner_text("#domainCount"))
+    deleted_all = page.eval_on_selector_all('#domainFilters [data-act="domain-status-filter"]', "els => els.map(e => e.getAttribute('data-status'))")
+    C.check("status filter has live/deleted/all pills", deleted_all == ["live", "deleted", "all"], str(deleted_all))
+    # screenshot with rule tester showing a trusted match
+    page.wait_for_timeout(2700)  # let earlier toasts expire so the capture is clean
+    page.fill("#domainTestInput", "https://docs.example.com/a")
+    page.wait_for_timeout(120)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    page.mouse.move(700, 24)
+    page.wait_for_timeout(350)
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-trusted-domains.png"))
+    C.check("zero console/page errors (admin domains)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+    # ── subadmin: no Domains tab, deep link denied, direct write denied by rules ──
+    ctx2 = make_context(browser, build_domains_seed(), {"width": 1280, "height": 800}, auth_uid="uid-sub")
+    errors2 = []
+    p2 = new_page(ctx2, errors2)
+    p2.goto(BASE + "/admin/")
+    p2.wait_for_selector("#adminApp", state="visible")
+    p2.wait_for_selector("#usersTable")
+    nav = p2.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => !e.hidden).map(e => e.getAttribute('data-sec'))")
+    C.check("subadmin sidebar shows exactly users + posts (no Domains)", nav == ["users", "posts"], str(nav))
+    p2.evaluate("() => { location.hash = '#sec=domains'; }")
+    p2.wait_for_selector("#sectionDenied", state="visible")
+    C.check("subadmin deep-link #sec=domains → Access denied (no domain controls)",
+            "Access denied" in p2.inner_text("#sectionDenied") and p2.eval_on_selector_all("#domainsTable, #domainAddBtn, #domainTestInput", "els => els.length") == 0)
+    res = p2.evaluate("""async () => { try { await firebase.firestore().collection('trustedDomains').doc('main').collection('hosts').doc('evil.test__exact').set({host:'evil.test',policy:'trusted',scope:'exact',note:'',deleted:false,addedAt:Date.now(),addedBy:'uid-sub',deletedAt:0,deletedBy:''}); return 'allowed'; } catch (e) { return String((e && e.code) || e); } }""")
+    C.check("subadmin direct domain write denied by Firestore rules", res == "permission-denied", res)
+    res2 = p2.evaluate("""async () => { try { await firebase.firestore().collection('trustedDomains').doc('main').collection('hosts').doc('example.com__exact').update({policy:'blocked'}); return 'allowed'; } catch (e) { return String((e && e.code) || e); } }""")
+    C.check("subadmin direct domain policy update denied by Firestore rules", res2 == "permission-denied", res2)
+    C.check("zero console/page errors (subadmin domains block)", len(errors2) == 0, str(errors2[:4]))
+    ctx2.close()
+
+
+def run_domains_user_redirects_e2e(browser):
+    C.set_group("user:redirect_trusted_exact")
+    seed = build_domains_seed()
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-user")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/desktop.html")
+    open_user_post(page)
+    C.check("post shows 5 external tool links", page.eval_on_selector_all("[data-tool-idx]", "els => els.length") == 5)
+
+    # 1) trusted exact → direct, NO modal, opens window, logs direct
+    ow0 = len(opened_windows(page))
+    page.click('[data-tool-idx="0"]')
+    page.wait_for_function("(n) => (window.__openedWindows || []).length === n + 1", arg=ow0)
+    page.wait_for_timeout(150)
+    C.check("trusted exact host (example.com) redirects with NO warning modal", page.eval_on_selector_all(".modal-backdrop", "els => els.length") == 0)
+    ow = opened_windows(page); last = ow[-1]
+    C.check("trusted exact opens target URL in new tab with noopener noreferrer",
+            last["url"] == "http://example.com/page" and last["target"] == "_blank" and "noopener" in last["features"] and "noreferrer" in last["features"], str(last))
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).filter(p => p.indexOf('users/uid-user/activity_redirects/') === 0).length === 1")
+    rr = redirect_rows(page, "uid-user"); r0 = rr[0][1]
+    C.check("trusted redirect logged: trusted=true blocked=false policy=trusted redirectMode=direct matchedRule=example.com__exact",
+            r0.get("trusted") is True and r0.get("blocked") is False and r0.get("policy") == "trusted" and r0.get("redirectMode") == "direct"
+            and r0.get("matchedRule") == "example.com__exact" and r0.get("host") == "example.com" and r0.get("url") == "http://example.com/page"
+            and r0.get("postId") == "user-owned-post" and r0.get("postTitle") == "My test note" and r0.get("linkKind") == "tool"
+            and r0.get("linkLabel") == "Example exact tool" and isinstance(r0.get("redirectedAt"), int) and len(r0.get("cookieId", "")) >= 8, str(r0)[:320])
+    dump = fs_dump(page)
+    C.check("audit log link.redirect recorded for trusted direct",
+            any(d.get("action") == "link.redirect" and d.get("targetType") == "link" and d.get("targetId") == "user-owned-post" and d.get("actorUid") == "uid-user" and '"redirectMode":"direct"' in d.get("meta", "") and '"host":"example.com"' in d.get("meta", "") for p, d in dump.items() if p.startswith("logs/")))
+
+    # 2) exact-only allow does NOT trust subdomains → warning modal, cancel logs nothing
+    page.click('[data-tool-idx="4"]')
+    page.wait_for_selector(".modal-backdrop")
+    C.check("sub.onlyexact.test (subdomain of exact-allow host) STILL shows warning modal with exact KO sentence + Continue anyway",
+            page.inner_text(".trust-text-ko").strip() == "이 사이트는 정재윤 (Jeong Jae Yun) 이 신뢰하지 않았습니다." and page.is_visible("#trustContinueBtn") and "sub.onlyexact.test/x" in page.inner_text(".trust-url"))
+    C.check("warning modal does not open the link before confirmation", len(opened_windows(page)) == ow0 + 1)
+    page.click(".modal-foot [data-close]")
+    page.wait_for_timeout(180)
+    C.check("canceling warning modal records no redirect row and opens nothing", len(redirect_rows(page, "uid-user")) == 1 and len(opened_windows(page)) == ow0 + 1)
+
+    # 3) unlisted host → warning → 그대로 이동 logs confirmed
+    page.click('[data-tool-idx="3"]')
+    page.wait_for_selector("#trustContinueBtn")
+    page.click("#trustContinueBtn")
+    page.wait_for_function("() => (window.__openedWindows || []).length === 2")
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).filter(p => p.indexOf('users/uid-user/activity_redirects/') === 0).length === 2")
+    conf = [d for _, d in redirect_rows(page, "uid-user") if d.get("redirectMode") == "confirmed"]
+    C.check("untrusted confirmed logs trusted=false blocked=false policy=unlisted redirectMode=confirmed matchedRule='' host=other.test",
+            len(conf) == 1 and conf[0].get("trusted") is False and conf[0].get("blocked") is False and conf[0].get("policy") == "unlisted"
+            and conf[0].get("matchedRule") == "" and conf[0].get("host") == "other.test" and conf[0].get("url") == "https://other.test/landing", str(conf)[:280])
+    C.check("confirmed redirect opens other.test in a new tab", opened_windows(page)[-1]["url"] == "https://other.test/landing")
+
+    # 4) blocked subdomain (example.com subdomains_only blocked) → blocked modal, no go-anyway, no override for regular user, logs blocked
+    ow_before_block = len(opened_windows(page))
+    page.click('[data-tool-idx="1"]')
+    page.wait_for_selector(".modal-body .trust-text-en")
+    bt = page.inner_text(".modal-body")
+    C.check("blocked subdomain shows KO+EN blocked message and matched pattern *.example.com",
+            "관리자에 의해 차단된 도메인입니다." in bt and "This domain is blocked by the administrator." in bt and "*.example.com" in bt, bt[:240])
+    C.check("blocked modal has NO '그래도 이동'/Continue button and NO admin override for regular user",
+            page.eval_on_selector_all("#trustContinueBtn, #blockedOverrideBtn", "els => els.length") == 0 and "그래도 이동" not in page.inner_text(".modal") and "Continue anyway" not in page.inner_text(".modal"))
+    C.check("blocked link never opens a window", len(opened_windows(page)) == ow_before_block)
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).filter(p => p.indexOf('users/uid-user/activity_redirects/') === 0).length === 3")
+    blk = [d for _, d in redirect_rows(page, "uid-user") if d.get("redirectMode") == "blocked"]
+    C.check("blocked attempt logged: trusted=false blocked=true policy=blocked redirectMode=blocked matchedRule=example.com__subdomains_only",
+            len(blk) == 1 and blk[0].get("trusted") is False and blk[0].get("blocked") is True and blk[0].get("policy") == "blocked"
+            and blk[0].get("redirectMode") == "blocked" and blk[0].get("matchedRule") == "example.com__subdomains_only" and blk[0].get("host") == "sub.example.com", str(blk)[:280])
+    C.check("audit log link.redirect_blocked recorded",
+            any(d.get("action") == "link.redirect_blocked" and d.get("actorUid") == "uid-user" and '"host":"sub.example.com"' in d.get("meta", "") and '"redirectMode":"blocked"' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.click(".modal-foot [data-close]")
+    page.wait_for_timeout(150)
+    C.check("closing blocked modal adds no row and opens nothing", len(redirect_rows(page, "uid-user")) == 3 and len(opened_windows(page)) == ow_before_block)
+
+    # 5) blocked exact www.example.com
+    page.click('[data-tool-idx="2"]')
+    page.wait_for_selector(".modal-body .trust-text-en")
+    C.check("blocked exact www.example.com modal shows pattern =www.example.com", "=www.example.com" in page.inner_text(".modal-body"))
+    C.check("blocked www never opens a window", len(opened_windows(page)) == ow_before_block)
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).filter(p => p.indexOf('users/uid-user/activity_redirects/') === 0).length === 4")
+    C.check("blocked www logged as blocked with matchedRule www.example.com__exact",
+            any(d.get("redirectMode") == "blocked" and d.get("host") == "www.example.com" and d.get("matchedRule") == "www.example.com__exact" for _, d in redirect_rows(page, "uid-user")))
+    page.click(".modal-foot [data-close]")
+    page.wait_for_timeout(120)
+
+    # 6) live rule update: switch example.com__subdomains_only to trusted → sub.example.com now redirects directly
+    page.evaluate("""() => { const p = 'trustedDomains/main/hosts/example.com__subdomains_only'; const d = window.__mockFsGet(p); d.policy = 'trusted'; window.__mockFsSet(p, d); }""")
+    page.wait_for_function("() => window.WM._internals.state.trustedDomains['example.com__subdomains_only'].policy === 'trusted'")
+    ow2 = len(opened_windows(page))
+    page.click('[data-tool-idx="1"]')
+    page.wait_for_function("(n) => (window.__openedWindows || []).length === n + 1", arg=ow2)
+    page.wait_for_timeout(150)
+    C.check("live rule change: subdomain now trusted → direct with NO modal", page.eval_on_selector_all(".modal-backdrop", "els => els.length") == 0 and opened_windows(page)[-1]["url"] == "http://sub.example.com/page")
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).filter(p => p.indexOf('users/uid-user/activity_redirects/') === 0).length === 5")
+    sub_direct = [d for _, d in redirect_rows(page, "uid-user") if d.get("host") == "sub.example.com" and d.get("redirectMode") == "direct"]
+    C.check("subdomain trusted direct logged matchedRule=example.com__subdomains_only policy=trusted trusted=true",
+            len(sub_direct) == 1 and sub_direct[0].get("matchedRule") == "example.com__subdomains_only" and sub_direct[0].get("trusted") is True and sub_direct[0].get("policy") == "trusted")
+
+    # 7) soft-deleted rule is ignored → warning modal again
+    page.evaluate("""() => { const p = 'trustedDomains/main/hosts/example.com__exact'; const d = window.__mockFsGet(p); d.deleted = true; d.deletedAt = Date.now(); d.deletedBy = 'uid-admin'; window.__mockFsSet(p, d); }""")
+    page.wait_for_function("() => window.WM._internals.state.trustedDomains['example.com__exact'].deleted === true")
+    page.click('[data-tool-idx="0"]')
+    page.wait_for_selector("#trustContinueBtn")
+    C.check("soft-deleted trusted rule is ignored → exact host falls back to warning modal", page.is_visible("#trustContinueBtn") and "이 사이트는 정재윤" in page.inner_text(".trust-text-ko"))
+    page.click(".modal-foot [data-close]")
+    page.wait_for_timeout(150)
+    C.check("cancel after soft-delete still records nothing (5 rows)", len(redirect_rows(page, "uid-user")) == 5)
+
+    # 8) My Activity → Redirects sub-tab shows badges/labels/url/host/source post
+    page.click('#mainTabs [data-tab="activity"]')
+    page.wait_for_selector("#view-activity", state="visible")
+    page.wait_for_selector('#activitySubtabs [data-acttab="redirects"]')
+    page.click('#activitySubtabs [data-acttab="redirects"]')
+    page.wait_for_selector("#activityRoot .activity-card")
+    page.wait_for_function("() => document.querySelectorAll('#activityRoot .activity-card').length === 5")
+    at = page.inner_text("#activityRoot")
+    C.check("My Activity Redirects lists all 5 redirects with distinct badges (Trusted · direct / Untrusted · confirmed / Blocked)",
+            "TRUSTED · DIRECT" in at.upper() and "UNTRUSTED · CONFIRMED" in at.upper() and "BLOCKED" in at.upper(), at[:320])
+    C.check("My Activity redirect cards show URL, host and source post",
+            "http://example.com/page" in at and "sub.example.com" in at and "My test note" in at and "other.test" in at, at[:320])
+    modes = page.eval_on_selector_all("#activityRoot .activity-card", "els => els.map(e => e.getAttribute('data-redirect-mode'))")
+    C.check("My Activity redirect cards carry modes direct×2, confirmed, blocked×2", sorted(modes) == ["blocked", "blocked", "confirmed", "direct", "direct"], str(modes))
+    page.wait_for_timeout(250)
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-my-activity-redirects.png"))
+    C.check("zero console/page errors (user redirects)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+
+def run_domains_roles_e2e(browser):
+    C.set_group("user:redirect_blocked_roles")
+    # ── admin: blocked modal offers "Open anyway (Admin)" → opens + logs admin_override ──
+    ctxA = make_context(browser, build_domains_seed(), {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errorsA = []
+    pA = new_page(ctxA, errorsA)
+    pA.goto(BASE + "/desktop.html")
+    open_user_post(pA)
+    pA.click('[data-tool-idx="1"]')
+    pA.wait_for_selector("#blockedOverrideBtn")
+    C.check("admin blocked modal shows admin override button labelled 'Blocked for regular users · Open anyway (Admin)' and no go-anyway",
+            "Open anyway (Admin)" in pA.inner_text("#blockedOverrideBtn") and pA.eval_on_selector_all("#trustContinueBtn", "els => els.length") == 0, pA.inner_text("#blockedOverrideBtn"))
+    C.check("admin blocked modal does not open automatically", len(opened_windows(pA)) == 0)
+    pA.wait_for_function("() => Object.keys(window.__mockFsDump()).filter(p => p.indexOf('users/uid-admin/activity_redirects/') === 0).length === 1")
+    C.check("admin blocked attempt still logged as redirectMode=blocked",
+            redirect_rows(pA, "uid-admin")[0][1].get("redirectMode") == "blocked" and redirect_rows(pA, "uid-admin")[0][1].get("blocked") is True)
+    pA.click("#blockedOverrideBtn")
+    pA.wait_for_function("() => (window.__openedWindows || []).length === 1")
+    C.check("admin override opens the blocked URL in a new tab", opened_windows(pA)[-1]["url"] == "http://sub.example.com/page")
+    pA.wait_for_function("() => Object.keys(window.__mockFsDump()).filter(p => p.indexOf('users/uid-admin/activity_redirects/') === 0).length === 2")
+    ovr = [d for _, d in redirect_rows(pA, "uid-admin") if d.get("redirectMode") == "admin_override"]
+    C.check("admin override logged: redirectMode=admin_override, blocked=true, trusted=false, policy=blocked, matchedRule=example.com__subdomains_only",
+            len(ovr) == 1 and ovr[0].get("blocked") is True and ovr[0].get("trusted") is False and ovr[0].get("policy") == "blocked"
+            and ovr[0].get("matchedRule") == "example.com__subdomains_only" and ovr[0].get("host") == "sub.example.com", str(ovr)[:280])
+    C.check("admin override audit log link.redirect with redirectMode admin_override",
+            any(d.get("action") == "link.redirect" and d.get("actorUid") == "uid-admin" and '"redirectMode":"admin_override"' in d.get("meta", "") for p, d in fs_dump(pA).items() if p.startswith("logs/")))
+    C.check("zero console/page errors (admin override)", len(errorsA) == 0, str(errorsA[:4]))
+    ctxA.close()
+
+    # ── subadmin: blocked modal has NO override; direct admin_override write denied by rules ──
+    ctxS = make_context(browser, build_domains_seed(), {"width": 1280, "height": 800}, auth_uid="uid-sub")
+    errorsS = []
+    pS = new_page(ctxS, errorsS)
+    pS.goto(BASE + "/desktop.html")
+    open_user_post(pS)
+    pS.click('[data-tool-idx="1"]')
+    pS.wait_for_selector(".modal-body .trust-text-en")
+    C.check("subadmin blocked modal has NO override / go-anyway button (just Close)",
+            pS.eval_on_selector_all("#blockedOverrideBtn, #trustContinueBtn", "els => els.length") == 0 and "관리자에 의해 차단된 도메인입니다." in pS.inner_text(".modal-body"))
+    C.check("subadmin blocked link never opens", len(opened_windows(pS)) == 0)
+    pS.wait_for_function("() => Object.keys(window.__mockFsDump()).filter(p => p.indexOf('users/uid-sub/activity_redirects/') === 0).length === 1")
+    C.check("subadmin blocked attempt logged as redirectMode=blocked",
+            redirect_rows(pS, "uid-sub")[0][1].get("redirectMode") == "blocked" and redirect_rows(pS, "uid-sub")[0][1].get("blocked") is True)
+    res = pS.evaluate("""async () => { try { await firebase.firestore().collection('users').doc('uid-sub').collection('activity_redirects').add({postId:'user-owned-post', postTitle:'My test note', url:'http://sub.example.com/page', host:'sub.example.com', linkKind:'tool', linkLabel:'x', trusted:false, blocked:true, policy:'blocked', redirectMode:'admin_override', matchedRule:'example.com__subdomains_only', redirectedAt:Date.now(), userAgent:'UA', cookieId:'cookie-sub-00001'}); return 'allowed'; } catch (e) { return String((e && e.code) || e); } }""")
+    C.check("subadmin direct admin_override activity write denied by Firestore rules", res == "permission-denied", res)
+    C.check("zero console/page errors (subadmin blocked)", len(errorsS) == 0, str(errorsS[:4]))
+    ctxS.close()
+
+
+def run_activity_redirects_admin_e2e(browser):
+    C.set_group("admin:activity_redirects")
+    seed = build_activity_seed()
+    now = int(time.time() * 1000)
+    fs = seed["fs"]
+    base = {"postId": "user-owned-post", "postTitle": "My test note", "url": "http://example.com/page", "host": "example.com",
+            "linkKind": "tool", "linkLabel": "Example exact tool", "redirectedAt": now - 1000,
+            "userAgent": "Mozilla/5.0 RedirUA", "cookieId": "cookie-redir-0001"}
+    def rrow(**kw):
+        d = dict(base); d.update(kw); return d
+    fs["users/uid-user/activity_redirects/redir-direct-1"] = rrow(trusted=True, blocked=False, policy="trusted", redirectMode="direct", matchedRule="example.com__exact")
+    fs["users/uid-user/activity_redirects/redir-confirmed-1"] = rrow(url="https://other.test/landing", host="other.test", linkKind="confer", linkLabel="Other ref", trusted=False, blocked=False, policy="unlisted", redirectMode="confirmed", matchedRule="", redirectedAt=now - 1500)
+    fs["users/uid-other/activity_redirects/redir-blocked-1"] = rrow(url="http://sub.example.com/page", host="sub.example.com", trusted=False, blocked=True, policy="blocked", redirectMode="blocked", matchedRule="example.com__subdomains_only", redirectedAt=now - 2000)
+    fs["users/uid-other/activity_redirects/redir-override-1"] = rrow(url="http://www.example.com/page", host="www.example.com", trusted=False, blocked=True, policy="blocked", redirectMode="admin_override", matchedRule="www.example.com__exact", redirectedAt=now - 2500)
+    fs["users/uid-user/activity_redirects/redir-deleted-1"] = rrow(url="https://docs.example.com/x", host="docs.example.com", trusted=True, blocked=False, policy="trusted", redirectMode="direct", matchedRule="docs.example.com__exact", deleted=True, deletedAt=now - 500, deletedBy="uid-admin", redirectedAt=now - 3000)
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector(".stat-grid .stat-card")
+    page.click('#sideNav [data-sec="activity"]')
+    page.wait_for_selector("#activityTable")
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row]').length === 9")
+    tabs = page.eval_on_selector_all('#actTypeTabs [data-type]', "els => els.map(e => e.getAttribute('data-type'))")
+    C.check("Activity type sub-tabs include Redirects (all/code/view/visit/redirect)", tabs == ["all", "code", "view", "visit", "redirect"], str(tabs))
+    C.check("activity count: Showing 9 of 10 entries (soft-deleted redirect hidden by default)", "Showing 9 of 10 entries" in page.inner_text("#actCount"), page.inner_text("#actCount"))
+    page.click('#actTypeTabs [data-type="redirect"]')
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row=\"redirect\"]').length === 4")
+    feed = page.inner_text("#activityTable")
+    C.check("Redirects tab lists all 4 live redirect rows with distinct mode badges",
+            "TRUSTED · DIRECT" in feed.upper() and "UNTRUSTED · CONFIRMED" in feed.upper() and "BLOCKED" in feed.upper() and "ADMIN OVERRIDE" in feed.upper(), feed[:320])
+    C.check("Redirect rows show URL, host, matched rule, source post and link kind",
+            "http://example.com/page" in feed and "sub.example.com" in feed and "example.com__exact" in feed and "My test note" in feed and "CONFER" in feed.upper(), feed[:400])
+    C.check("activity tab now shows 4 redirect rows only (no code/view/visit rows)", page.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.every(e => e.getAttribute('data-act-row') === 'redirect')"))
+    page.wait_for_timeout(250)
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-activity-redirects.png"))
+    # user filter
+    page.select_option("#actUserFilter", "uid-other")
+    page.wait_for_timeout(150)
+    ids_u = sorted(page.eval_on_selector_all('#activityTable tr[data-act-row="redirect"]', "els => els.map(e => e.getAttribute('data-act-id'))"))
+    C.check("user filter uid-other shows only its 2 redirect rows (blocked + override)", ids_u == ["redir-blocked-1", "redir-override-1"], str(ids_u))
+    page.select_option("#actUserFilter", "all")
+    page.wait_for_timeout(120)
+    # search by host / mode
+    page.fill("#actSearch", "sub.example.com")
+    page.wait_for_timeout(150)
+    C.check("search matches redirect host (only redir-blocked-1)",
+            page.eval_on_selector_all('#activityTable tr[data-act-row="redirect"]', "els => els.map(e => e.getAttribute('data-act-id'))") == ["redir-blocked-1"], page.inner_text("#actCount"))
+    page.fill("#actSearch", "admin_override")
+    page.wait_for_timeout(150)
+    C.check("search matches redirect mode (only redir-override-1)",
+            page.eval_on_selector_all('#activityTable tr[data-act-row="redirect"]', "els => els.map(e => e.getAttribute('data-act-id'))") == ["redir-override-1"], page.inner_text("#actCount"))
+    page.click('[data-act="act-clear"]')
+    page.wait_for_timeout(120)
+    page.click('#actTypeTabs [data-type="redirect"]')
+    page.wait_for_timeout(120)
+    # Show deleted shows the 5th (deleted) redirect
+    page.check("#actShowDeleted")
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row=\"redirect\"]').length === 5")
+    drow = page.inner_text('#activityTable tr[data-act-id="redir-deleted-1"]')
+    C.check("Show deleted reveals deleted redirect row with Deleted badge + Restore button",
+            "Deleted" in drow and page.is_visible('#activityTable tr[data-act-id="redir-deleted-1"] [data-act="act-restore"]'))
+    page.uncheck("#actShowDeleted")
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row=\"redirect\"]').length === 4")
+    # individual soft delete / restore
+    page.click('#activityTable tr[data-act-id="redir-direct-1"] [data-act="act-soft"]')
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-user/activity_redirects/redir-direct-1') || {}).deleted === true")
+    sd = fs_get(page, "users/uid-user/activity_redirects/redir-direct-1")
+    C.check("redirect row soft delete sets deleted/deletedAt/deletedBy admin + admin.activity_soft_delete (activity_redirect) logged",
+            sd.get("deleted") is True and sd.get("deletedBy") == "uid-admin" and
+            any(d.get("action") == "admin.activity_soft_delete" and d.get("targetType") == "activity_redirect" and d.get("targetId") == "redir-direct-1" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_function("() => !document.querySelector('#activityTable tr[data-act-id=\"redir-direct-1\"]')")
+    page.check("#actShowDeleted")
+    page.wait_for_selector('#activityTable tr[data-act-id="redir-direct-1"] [data-act="act-restore"]')
+    page.click('#activityTable tr[data-act-id="redir-direct-1"] [data-act="act-restore"]')
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-user/activity_redirects/redir-direct-1') || {}).deleted === false")
+    C.check("redirect row restore + admin.activity_restore (activity_redirect) logged",
+            any(d.get("action") == "admin.activity_restore" and d.get("targetType") == "activity_redirect" and d.get("targetId") == "redir-direct-1" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.uncheck("#actShowDeleted")
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row=\"redirect\"]').length === 4")
+    # individual hard delete with re-auth
+    page.click('#activityTable tr[data-act-id="redir-override-1"] [data-act="act-hard"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("redirect hard delete: wrong password leaves the doc", fs_get(page, "users/uid-other/activity_redirects/redir-override-1") is not None)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => window.__mockFsGet('users/uid-other/activity_redirects/redir-override-1') === null")
+    C.check("redirect hard delete: re-auth removes doc + admin.activity_hard_delete (activity_redirect) logged",
+            fs_get(page, "users/uid-other/activity_redirects/redir-override-1") is None and
+            any(d.get("action") == "admin.activity_hard_delete" and d.get("targetType") == "activity_redirect" and d.get("targetId") == "redir-override-1" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row=\"redirect\"]').length === 3")
+    # bulk select 2 redirect rows → soft delete (re-auth), restore (re-auth), hard delete (re-auth)
+    page.check('#activityTable tr[data-act-id="redir-confirmed-1"] [data-act-sel-key]')
+    page.check('#activityTable tr[data-act-id="redir-blocked-1"] [data-act-sel-key]')
+    C.check("bulk: individual redirect checkboxes select 2 rows", page.inner_text("#actSelCount").strip() == "2 selected", page.inner_text("#actSelCount"))
+    page.click('#adminContent [data-act="act-bulk-soft"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("bulk redirect soft delete: wrong password blocks (nothing changed)",
+            fs_get(page, "users/uid-user/activity_redirects/redir-confirmed-1").get("deleted") is not True and fs_get(page, "users/uid-other/activity_redirects/redir-blocked-1").get("deleted") is not True)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => { const a = window.__mockFsGet('users/uid-user/activity_redirects/redir-confirmed-1'); const b = window.__mockFsGet('users/uid-other/activity_redirects/redir-blocked-1'); return a && b && a.deleted === true && b.deleted === true; }")
+    C.check("bulk redirect soft delete soft-deletes both + admin.bulk_activity_soft_delete logged (count 2)",
+            any(d.get("action") == "admin.bulk_activity_soft_delete" and '"count":2' in d.get("meta", "") and "redirect|" in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row=\"redirect\"]').length === 1")
+    page.check("#actShowDeleted")
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row=\"redirect\"]').length === 4")
+    page.check('#activityTable tr[data-act-id="redir-confirmed-1"] [data-act-sel-key]')
+    page.check('#activityTable tr[data-act-id="redir-blocked-1"] [data-act-sel-key]')
+    page.click('#adminContent [data-act="act-bulk-restore"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => { const a = window.__mockFsGet('users/uid-user/activity_redirects/redir-confirmed-1'); const b = window.__mockFsGet('users/uid-other/activity_redirects/redir-blocked-1'); return a && b && a.deleted === false && b.deleted === false && a.deletedBy === '' && b.deletedBy === ''; }")
+    C.check("bulk redirect restore restores both + admin.bulk_activity_restore logged (count 2)",
+            any(d.get("action") == "admin.bulk_activity_restore" and '"count":2' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.uncheck("#actShowDeleted")
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row=\"redirect\"]').length === 3")
+    page.check('#activityTable tr[data-act-id="redir-confirmed-1"] [data-act-sel-key]')
+    page.check('#activityTable tr[data-act-id="redir-blocked-1"] [data-act-sel-key]')
+    page.click('#adminContent [data-act="act-bulk-hard"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("bulk redirect hard delete: wrong password blocks (both docs still exist)",
+            fs_get(page, "users/uid-user/activity_redirects/redir-confirmed-1") is not None and fs_get(page, "users/uid-other/activity_redirects/redir-blocked-1") is not None)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => window.__mockFsGet('users/uid-user/activity_redirects/redir-confirmed-1') === null && window.__mockFsGet('users/uid-other/activity_redirects/redir-blocked-1') === null")
+    C.check("bulk redirect hard delete removes both + admin.bulk_activity_hard_delete logged (permanent, count 2)",
+            any(d.get("action") == "admin.bulk_activity_hard_delete" and '"count":2' in d.get("meta", "") and '"permanent":true' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row=\"redirect\"]').length === 1")
+    C.check("after bulk hard delete only redir-direct-1 remains (1 redirect row)", page.eval_on_selector_all('#activityTable tr[data-act-row="redirect"]', "els => els.map(e => e.getAttribute('data-act-id'))") == ["redir-direct-1"])
+    C.check("zero console/page errors (admin activity redirects)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 # Query/list rule + race-condition + error-UI E2E (Firestore static analyzer simulation)
 # ═══════════════════════════════════════════════════════════════════════════
 def strict_index_init(indexes, extra=""):
@@ -3301,7 +3929,7 @@ def main():
     print("Serving repo at " + BASE)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block, run_grades_user_e2e, run_grades_editor_e2e, run_grades_names_e2e, run_grades_user_admin_e2e, run_bulk_users_e2e, run_bulk_posts_trash_e2e, run_bulk_activity_e2e, run_query_rules_e2e):
+        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block, run_grades_user_e2e, run_grades_editor_e2e, run_grades_names_e2e, run_grades_user_admin_e2e, run_bulk_users_e2e, run_bulk_posts_trash_e2e, run_bulk_activity_e2e, run_domains_admin_e2e, run_domains_user_redirects_e2e, run_domains_roles_e2e, run_activity_redirects_admin_e2e, run_query_rules_e2e):
             print("== " + fn.__name__ + " ==", flush=True)
             try:
                 fn(browser)

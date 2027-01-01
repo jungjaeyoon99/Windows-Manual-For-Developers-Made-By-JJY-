@@ -25,6 +25,8 @@ document below is a single source of truth.
 | `posts/{postId}` | Manual posts (bilingual content, code blocks with recovery options, tool links, `cf.` references, Q&A, view/copy counters, soft-delete fields, **`minGrade`** 1–10 = lowest grade that can read the post). |
 | `users/{uid}/activity_codes/{logId}` | Copy history (code, shell, recovery option/code, timestamp, user agent, cookie id). Client updates/deletes are denied; only `admin` may soft-delete/restore (`deleted`, `deletedAt`, `deletedBy`) or hard-delete. |
 | `users/{uid}/activity_views/{logId}` | View history (post, shareId, timestamp, user agent, cookie id). Same admin-only soft-delete/restore + hard-delete. |
+| `trustedDomains/main/hosts/{host}__{scope}` | **Domains — AdGuard DNS-style Allow / Block rules** (#17825/#17837/#17848): `{ host, policy: "trusted" \| "blocked", scope: "exact" \| "subdomains_only" \| "include_subdomains", note (≤200), deleted, addedAt, addedBy, deletedAt, deletedBy }`. Doc id is exactly `<host>__<scope>` (validated in rules) so the same host can carry several scopes (e.g. Allow `example.com` exact + Block `*.example.com`). Host is a normalized lowercase hostname (3–253 chars, at least one dot, `^[a-z0-9][a-z0-9.-]*[.][a-z0-9][a-z0-9.-]*[a-z0-9]$`, no `*`, no scheme/slash, no `..`). Signed-in read, admin-only validated create/update (`host`, `scope`, `addedAt`, `addedBy` immutable on update; soft-delete requires `deletedBy == auth.uid`), admin-only delete. |
+| `users/{uid}/activity_redirects/{logId}` | Redirect history: `postId`, `postTitle`, `url` (http/https only), `host`, `linkKind` (`tool` \| `confer` \| `external`), `linkLabel`, `trusted`, `blocked`, `policy` (`trusted` \| `blocked` \| `unlisted`), `redirectMode` (`direct` \| `confirmed` \| `blocked` \| `admin_override`), `matchedRule` (`host__scope` or `""`), `redirectedAt`, `userAgent`, `cookieId`. `validRedirectLog` requires trusted/blocked/policy/matchedRule to agree with the mode. Owner/admin read; owner create validated (users can **never** write `admin_override`); admin-only soft-delete/restore + hard-delete. |
 | `shareVisits/{visitId}` | Share-link visits (`visitorUid` `""` for anonymous visitors). Same admin-only soft-delete/restore + hard-delete. |
 | `logs/{logId}` | Append-only, immutable audit log (even admin cannot edit or delete entries). |
 
@@ -250,13 +252,18 @@ scripts/              local verification tooling (rules simulation + Playwright 
   Approve/Reject/Pending — subadmin sees grades read-only and no bulk controls),
   Permissions & Restrictions (reachable via the **Permissions →** button on each user row, deep
   link `#sec=permissions&uid=…`), Posts Moderation, Share Links & Quota, Site Control, **Activity**
-  (`#sec=activity` — all users' `activity_codes` + `activity_views` + `shareVisits` only, with
-  soft delete / restore / re-auth hard delete), **Audit Logs** (`#sec=audit` — the immutable
+  (`#sec=activity` — all users' `activity_codes` + `activity_views` + `shareVisits` +
+  `activity_redirects` only, with soft delete / restore / re-auth hard delete), **Audit Logs** (`#sec=audit` — the immutable
   append-only `logs` collection only, with action-category / actor / keyword / date filters and
   no delete controls; legacy `#sec=logs` redirects to Activity), Trash & Hard Delete, Seed &
   Export (**Seed Official Posts** + **Custom Seed Official Posts** picker), Categories & Shells
   (taxonomy editor: add / rename EN+KO / reorder / soft-remove / restore), **Grades** (EN/KO
-  names for grades 1–10 → `gradeNames/main`). **Bulk operations everywhere need admin re-auth
+  names for grades 1–10 → `gradeNames/main`), **Domains** (`#sec=domains` — AdGuard DNS-style
+  Allow / Block rules over `trustedDomains/main/hosts/{host}__{scope}` with a Rule tester, Add rule
+  form (Action Allow/Block, Scope Host only / Subdomains only / Host + subdomains), filter pills
+  All/Allow/Block + scope + Live/Deleted/All + search, policy switch, scope change, soft Remove /
+  Restore / re-auth Hard delete; logs `admin.domain_add`, `admin.domain_policy_update`,
+  `admin.domain_soft_delete`, `admin.domain_restore`, `admin.domain_hard_delete`). **Bulk operations everywhere need admin re-auth
   (#17618):** Users & Approvals (bulk grade/approve/reject/pending), Posts Moderation
   (checkbox column, per-row and bulk visibility grade 1–10, bulk soft delete, Backfill missing
   minGrade → 1), Trash & Hard Delete (bulk restore / visibility grade / hard delete) and
@@ -271,13 +278,46 @@ scripts/              local verification tooling (rules simulation + Playwright 
   checkboxes. Status can be set to Pending / Approved / Rejected; seeded posts are
   authored by the signed-in admin (`authorUid` = admin uid, `isSeed: true`). **`subadmin` sees
   exactly two tabs — Users & Approvals and Posts Moderation** — status-only on plain users, no
-  restrictions/permissions, no logs/shares/quota/site-control/trash/seed/taxonomy; blocked hash
+  restrictions/permissions, no logs/shares/quota/site-control/trash/seed/taxonomy/domains; blocked hash
   deep links render an Access denied panel.
 - **Admin self-approve**: an `admin` whose own `users/{uid}.status` is `pending` or `rejected`
   sees an **Approve my account (self-approve)** panel in Overview / Users & Approvals. It
   writes `status: "approved"`, `approvedBy = own uid`, `approvedAt`, and logs
   `admin.self_approve`. The Users table and Permissions panel show `Approved by` (with
   `(self)` when `approvedBy == uid`).
+
+### External link policy (Domains) + redirect activity (#17825/#17837/#17848)
+
+Every external tool link and `cf.` reference goes through the same client policy resolver before
+anything opens (`js/app.js` `openExternalLink`, shared logic mirrored in the admin Rule tester):
+
+1. Parse the URL — only `http:` / `https:` links are allowed. The host is the lowercase hostname
+   with trailing dots stripped. Wildcard/scheme/path input is rejected in the admin form and
+   normalized on the client (`https://Example.COM/path` → `example.com`).
+2. Match against the live `trustedDomains/main/hosts` snapshot (fail-safe: an empty/denied map
+   means no rules → warn on everything):
+   - `scope: exact` — `urlHost === ruleHost` only.
+   - `scope: subdomains_only` — `urlHost.endsWith('.' + ruleHost)` only (the bare host is NOT matched).
+   - `scope: include_subdomains` — both the host and its subdomains.
+   - Precedence: exact match beats subdomain matches → longest matching parent host wins →
+     `blocked` beats `trusted` on a tie → deterministic scope order / doc id.
+3. Outcome:
+   - `trusted` → open in a new tab (`noopener,noreferrer`) with **no modal**; log `redirectMode`
+     `direct`, `trusted: true`, `blocked: false`, `policy: "trusted"`, `matchedRule: "host__scope"`.
+   - `blocked` → never open for users/sub-admins; blocked modal with **no “Go anyway”**. The
+     attempt is logged `redirectMode: "blocked"`, `trusted: false`, `blocked: true`,
+     `policy: "blocked"` + audit `link.redirect_blocked`. **Admin** sees an extra
+     **Open anyway (Admin)** button; it opens the link and logs `redirectMode: "admin_override"`
+     (rules forbid non-admins from writing that mode).
+   - unmatched → existing warning modal (“이 사이트는 정재윤 (Jeong Jae Yun) 이 신뢰하지 않았습니다.” +
+     “그래도 이동 / Continue anyway”); clicking continue opens the link and logs
+     `redirectMode: "confirmed"`, `trusted: false`, `blocked: false`, `policy: "unlisted"`.
+     Canceling records nothing. The same row is mirrored to the audit log as `link.redirect`.
+
+Rows land in `users/{uid}/activity_redirects` and appear in **My Activity → Redirects** and
+**Admin → Activity → Redirects** (badges: Trusted · direct / Untrusted · confirmed / Blocked /
+Admin override; search, user/date filters, Show deleted, soft-delete/restore, re-auth hard delete
+and bulk soft-delete/restore/hard-delete with `admin.bulk_activity_*`).
 
 ---
 

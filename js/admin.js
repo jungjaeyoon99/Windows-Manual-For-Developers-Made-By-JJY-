@@ -52,7 +52,7 @@
       'adm.backToManual': '← Back to Manual', 'adm.deniedTitle': 'Access denied', 'adm.deniedText': 'This console is only available to administrators and sub-admins.',
       'adm.signOut': 'Sign Out', 'adm.refresh': '⟳ Refresh',
       'adm.nav.overview': 'Overview', 'adm.nav.users': 'Users & Approvals', 'adm.nav.permissions': 'Permissions & Restrictions', 'adm.nav.posts': 'Posts Moderation',
-      'adm.nav.shares': 'Share Links & Quota', 'adm.nav.sitecontrol': 'Site Control', 'adm.nav.activity': 'Activity', 'adm.nav.audit': 'Audit Logs', 'adm.nav.trash': 'Trash & Hard Delete', 'adm.nav.seed': 'Seed & Export', 'adm.nav.taxonomy': 'Categories & Shells',
+      'adm.nav.shares': 'Share Links & Quota', 'adm.nav.sitecontrol': 'Site Control', 'adm.nav.activity': 'Activity', 'adm.nav.audit': 'Audit Logs', 'adm.nav.trash': 'Trash & Hard Delete', 'adm.nav.seed': 'Seed & Export', 'adm.nav.taxonomy': 'Categories & Shells', 'adm.nav.domains': 'Domains',
       'adm.sectionDenied': 'Access denied — your role cannot open this section.',
       'adm.subadmin.usersOnly': 'Sub-admins can only review signups (Users & Approvals) and moderate posts (Posts Moderation).',
       'adm.stat.totalPosts': 'Total posts', 'adm.stat.livePosts': 'Live posts', 'adm.stat.totalUsers': 'Total users', 'adm.stat.pending': 'Pending approvals',
@@ -112,13 +112,15 @@
       'adm.adminImmutable': 'Admin · immutable', 'adm.locked': 'Locked',
       'adm.perm.adminLocked': 'Admin accounts are immutable — restrictions are locked in Firestore rules and cannot be changed by anyone (not even yourself or another admin).',
       'adm.shares.unlimited': 'Unlimited',
-      'adm.act.hint': 'Admin-only view of every user’s copied codes, viewed posts and share visits (activity only — system audit logs live in their own Audit Logs tab). Soft-deleted rows can be restored; hard delete requires re-authentication.',
-      'adm.act.tabAll': 'All', 'adm.act.tabCodes': 'Copied codes', 'adm.act.tabViews': 'Viewed posts', 'adm.act.tabVisits': 'Share visits',
+      'adm.act.hint': 'Admin-only view of every user’s copied codes, viewed posts, share visits and external link redirects (activity only — system audit logs live in their own Audit Logs tab). Soft-deleted rows can be restored; hard delete requires re-authentication.',
+      'adm.act.tabAll': 'All', 'adm.act.tabCodes': 'Copied codes', 'adm.act.tabViews': 'Viewed posts', 'adm.act.tabVisits': 'Share visits', 'adm.act.tabRedirects': 'Redirects',
       'adm.act.allUsers': 'All users', 'adm.act.search': 'Search code, recovery code, post title, post ID, share ID, user-agent, action…',
       'adm.act.from': 'From', 'adm.act.to': 'To', 'adm.act.clear': 'Clear filters', 'adm.act.showDeleted': 'Show deleted', 'adm.act.refresh': '⟳ Refresh activity',
       'adm.act.count': 'Showing {n} of {m} entries', 'adm.act.loading': 'Loading all users’ activity…', 'adm.act.empty': 'No activity matches the current filters.',
       'adm.act.colTime': 'Time', 'adm.act.colUser': 'User', 'adm.act.colType': 'Type', 'adm.act.colDetails': 'Details', 'adm.act.colActions': 'Actions',
-      'adm.act.kindCode': 'Copied code', 'adm.act.kindView': 'Viewed post', 'adm.act.kindVisit': 'Share visit', 'adm.act.kindLog': 'Audit log',
+      'adm.act.kindCode': 'Copied code', 'adm.act.kindView': 'Viewed post', 'adm.act.kindVisit': 'Share visit', 'adm.act.kindLog': 'Audit log', 'adm.act.kindRedirect': 'Link redirect',
+      'adm.act.redirTrusted': 'Trusted · direct', 'adm.act.redirConfirmed': 'Untrusted · confirmed', 'adm.act.redirBlocked': 'Blocked', 'adm.act.redirAdminOverride': 'Admin override',
+      'adm.act.redirRule': 'Matched rule', 'adm.act.redirHost': 'Host', 'adm.act.redirMode': 'Mode',
       'adm.act.deletedBadge': 'Deleted', 'adm.act.softDelete': 'Soft delete', 'adm.act.restore': 'Restore', 'adm.act.hardDelete': 'Hard delete', 'adm.act.immutable': 'Immutable',
       'adm.act.softDeleted': 'Activity entry soft-deleted (restorable with Show deleted).', 'adm.act.restored': 'Activity entry restored.',
       'adm.act.hardDeleted': 'Activity entry permanently deleted.', 'adm.act.otherUser': 'another user',
@@ -159,14 +161,38 @@
       'adm.act.bulkSoft': 'Soft delete selected', 'adm.act.bulkRestore': 'Restore selected', 'adm.act.bulkHard': 'Hard delete selected',
       'adm.act.bulkSoftDone': 'Soft-deleted {n} activity entries.', 'adm.act.bulkRestoreDone': 'Restored {n} activity entries.', 'adm.act.bulkHardDone': 'Permanently deleted {n} activity entries.',
       'adm.act.summarySoft': 'Soft delete · {n} activity entries', 'adm.act.summaryRestore': 'Restore · {n} activity entries', 'adm.act.summaryHard': 'PERMANENTLY DELETE · {n} activity entries',
-      'adm.excel.errGrade': 'Grade must be an integer from 1 to 8.'
+      'adm.excel.errGrade': 'Grade must be an integer from 1 to 8.',
+      'adm.dom.hint': 'AdGuard DNS-style allow / block rules for every external tool and reference link. Scopes: Host only = the exact hostname; Subdomains only = sub.example.com only (NOT example.com); Host + subdomains = both. Precedence: exact match beats subdomain matches → longest matching parent host wins → blocked beats trusted on a tie → otherwise the ordinary warning popup. Subdomains are never matched unless the rule scope includes them. Admin only.',
+      'adm.dom.testerTitle': 'Rule tester', 'adm.dom.testerPh': 'Paste a URL or hostname (e.g. https://docs.example.com/page)…',
+      'adm.dom.testerEmpty': 'Type a URL or hostname to see which rule matches and what happens.', 'adm.dom.testerInvalid': 'Enter a valid http(s) URL or hostname.',
+      'adm.dom.testerDirect': 'Direct redirect (no warning)', 'adm.dom.testerBlocked': 'Blocked (regular users cannot open; admin can override)', 'adm.dom.testerWarn': 'Warning popup (“Continue anyway”)',
+      'adm.dom.testerMatched': 'Matched rule {pattern} · {action} · {scope} ({why})', 'adm.dom.testerNoMatch': 'No rule matches {host} → warning popup.',
+      'adm.dom.testerWhyExact': 'exact host match', 'adm.dom.testerWhySub': 'subdomain match on {parent}',
+      'adm.dom.addTitle': 'Add rule', 'adm.dom.domain': 'Domain or URL', 'adm.dom.domainPh': 'example.com or https://example.com/path',
+      'adm.dom.action': 'Action', 'adm.dom.actionAllow': 'Allow (Trusted)', 'adm.dom.actionBlock': 'Block', 'adm.dom.scope': 'Scope',
+      'adm.dom.scopeExact': 'Host only', 'adm.dom.scopeSub': 'Subdomains only', 'adm.dom.scopeInc': 'Host + subdomains',
+      'adm.dom.note': 'Note (optional)', 'adm.dom.add': 'Add rule', 'adm.dom.preview': 'Rule preview',
+      'adm.dom.errWildcard': 'Wildcards are not supported — enter an exact hostname (e.g. example.com, not *.example.com) and choose a scope instead.',
+      'adm.dom.errInvalid': 'Enter a valid hostname such as example.com (lowercase letters, digits, dots and hyphens; no scheme or path).',
+      'adm.dom.errDup': 'A rule for {host} with scope “{scope}” already exists ({status}). Use the actions in the table instead.',
+      'adm.dom.errEmpty': 'Enter a domain or URL first.',
+      'adm.dom.added': 'Rule added: {pattern}', 'adm.dom.failed': 'Could not save the rule.',
+      'adm.dom.colPattern': 'Rule pattern', 'adm.dom.colHost': 'Host', 'adm.dom.colAction': 'Action', 'adm.dom.colScope': 'Scope', 'adm.dom.colNote': 'Note', 'adm.dom.colAddedBy': 'Added by', 'adm.dom.colDate': 'Date', 'adm.dom.colStatus': 'Status', 'adm.dom.colActions': 'Actions',
+      'adm.dom.badgeTrusted': 'TRUSTED', 'adm.dom.badgeBlocked': 'BLOCKED', 'adm.dom.live': 'Live', 'adm.dom.deleted': 'Deleted',
+      'adm.dom.all': 'All', 'adm.dom.statusLive': 'Live', 'adm.dom.statusDeleted': 'Deleted', 'adm.dom.statusAll': 'All', 'adm.dom.allScopes': 'All scopes', 'adm.dom.allActions': 'All actions',
+      'adm.dom.search': 'Search host, pattern, note…', 'adm.dom.count': 'Showing {n} of {m} rules', 'adm.dom.empty': 'No domain rules match the current filters.',
+      'adm.dom.switchToBlock': 'Block', 'adm.dom.switchToAllow': 'Allow', 'adm.dom.remove': 'Remove', 'adm.dom.restore': 'Restore', 'adm.dom.hardDelete': 'Hard delete',
+      'adm.dom.policyDone': 'Rule action changed: {pattern} → {action}.', 'adm.dom.softDeleted': 'Rule soft-deleted (restorable).', 'adm.dom.restored': 'Rule restored.',
+      'adm.dom.scopeChangeDone': 'Rule moved to scope “{scope}”: {pattern}', 'adm.dom.errTargetExists': 'A rule for {host} with scope “{scope}” already exists.',
+      'adm.dom.scopeChangeConfirm': 'Move this rule to scope “{scope}”? The old rule document is removed.',
+      'adm.dom.hardDeleted': 'Rule permanently deleted.',
     },
     ko: {
       'adm.title': '관리자 콘솔', 'adm.signinSub': '관리자 또는 부관리자 계정으로 로그인하세요.', 'adm.email': '이메일', 'adm.password': '비밀번호', 'adm.signIn': '로그인',
       'adm.backToManual': '← 매뉴얼로 돌아가기', 'adm.deniedTitle': '접근 거부', 'adm.deniedText': '이 콘솔은 관리자와 부관리자만 사용할 수 있습니다.',
       'adm.signOut': '로그아웃', 'adm.refresh': '⟳ 새로고침',
       'adm.nav.overview': '개요', 'adm.nav.users': '사용자 · 승인', 'adm.nav.permissions': '권한 · 제한', 'adm.nav.posts': '게시물 관리',
-      'adm.nav.shares': '공유 링크 · 할당량', 'adm.nav.sitecontrol': '사이트 제어', 'adm.nav.activity': '활동', 'adm.nav.audit': '감사 로그', 'adm.nav.trash': '휴지통 · 영구 삭제', 'adm.nav.seed': '시드 · 내보내기', 'adm.nav.taxonomy': '카테고리 · 셸',
+      'adm.nav.shares': '공유 링크 · 할당량', 'adm.nav.sitecontrol': '사이트 제어', 'adm.nav.activity': '활동', 'adm.nav.audit': '감사 로그', 'adm.nav.trash': '휴지통 · 영구 삭제', 'adm.nav.seed': '시드 · 내보내기', 'adm.nav.taxonomy': '카테고리 · 셸', 'adm.nav.domains': '도메인 관리',
       'adm.sectionDenied': '접근 거부 — 현재 역할로는 이 섹션을 열 수 없습니다.',
       'adm.subadmin.usersOnly': '부관리자는 가입 검토(사용자 · 승인)와 게시물 관리만 할 수 있습니다.',
       'adm.stat.totalPosts': '전체 게시물', 'adm.stat.livePosts': '게시 중', 'adm.stat.totalUsers': '전체 사용자', 'adm.stat.pending': '승인 대기',
@@ -225,13 +251,15 @@
       'adm.adminImmutable': '관리자 · 변경 불가', 'adm.locked': '잠금',
       'adm.perm.adminLocked': '관리자 계정은 변경할 수 없습니다 — 권한·제한은 Firestore rules에서 잠겨 있어 본인이나 다른 관리자도 바꿀 수 없습니다.',
       'adm.shares.unlimited': '무제한',
-      'adm.act.hint': '관리자 전용 전체 사용자 활동 보기 — 코드 복사, 게시물 열람, 공유 방문. 소프트 삭제한 항목은 복원할 수 있고 영구 삭제는 비밀번호 재인증이 필요합니다. 시스템 감사 로그는 별도의 감사 로그 탭에서 확인합니다.',
-      'adm.act.tabAll': '전체', 'adm.act.tabCodes': '코드 복사 기록', 'adm.act.tabViews': '열람한 게시물', 'adm.act.tabVisits': '공유 방문',
+      'adm.act.hint': '관리자 전용 전체 사용자 활동 보기 — 코드 복사, 게시물 열람, 공유 방문, 외부 링크 리다이렉트. 소프트 삭제한 항목은 복원할 수 있고 영구 삭제는 비밀번호 재인증이 필요합니다. 시스템 감사 로그는 별도의 감사 로그 탭에서 확인합니다.',
+      'adm.act.tabAll': '전체', 'adm.act.tabCodes': '코드 복사 기록', 'adm.act.tabViews': '열람한 게시물', 'adm.act.tabVisits': '공유 방문', 'adm.act.tabRedirects': '리다이렉트',
       'adm.act.allUsers': '전체 사용자', 'adm.act.search': '코드, 복구 코드, 게시물 제목, 게시물 ID, 공유 ID, user-agent, 동작 검색…',
       'adm.act.from': '시작일', 'adm.act.to': '종료일', 'adm.act.clear': '필터 지우기', 'adm.act.showDeleted': '삭제된 항목 표시', 'adm.act.refresh': '⟳ 활동 새로고침',
       'adm.act.count': '{m}개 중 {n}개 표시', 'adm.act.loading': '전체 사용자 활동을 불러오는 중…', 'adm.act.empty': '현재 필터와 일치하는 활동이 없습니다.',
       'adm.act.colTime': '시각', 'adm.act.colUser': '사용자', 'adm.act.colType': '유형', 'adm.act.colDetails': '내용', 'adm.act.colActions': '작업',
-      'adm.act.kindCode': '코드 복사', 'adm.act.kindView': '게시물 열람', 'adm.act.kindVisit': '공유 방문', 'adm.act.kindLog': '감사 로그',
+      'adm.act.kindCode': '코드 복사', 'adm.act.kindView': '게시물 열람', 'adm.act.kindVisit': '공유 방문', 'adm.act.kindLog': '감사 로그', 'adm.act.kindRedirect': '링크 리다이렉트',
+      'adm.act.redirTrusted': '신뢰 · 바로 이동', 'adm.act.redirConfirmed': '미신뢰 · 확인 후 이동', 'adm.act.redirBlocked': '차단됨', 'adm.act.redirAdminOverride': '관리자 예외',
+      'adm.act.redirRule': '일치한 규칙', 'adm.act.redirHost': '호스트', 'adm.act.redirMode': '모드',
       'adm.act.deletedBadge': '삭제됨', 'adm.act.softDelete': '소프트 삭제', 'adm.act.restore': '복원', 'adm.act.hardDelete': '영구 삭제', 'adm.act.immutable': '불변',
       'adm.act.softDeleted': '활동 기록을 소프트 삭제했습니다(삭제된 항목 표시로 복원 가능).', 'adm.act.restored': '활동 기록을 복원했습니다.',
       'adm.act.hardDeleted': '활동 기록을 영구 삭제했습니다.', 'adm.act.otherUser': '다른 사용자',
@@ -272,7 +300,31 @@
       'adm.act.bulkSoft': '선택 소프트 삭제', 'adm.act.bulkRestore': '선택 복원', 'adm.act.bulkHard': '선택 영구 삭제',
       'adm.act.bulkSoftDone': '활동 기록 {n}개를 소프트 삭제했습니다.', 'adm.act.bulkRestoreDone': '활동 기록 {n}개를 복원했습니다.', 'adm.act.bulkHardDone': '활동 기록 {n}개를 영구 삭제했습니다.',
       'adm.act.summarySoft': '소프트 삭제 · 활동 기록 {n}개', 'adm.act.summaryRestore': '복원 · 활동 기록 {n}개', 'adm.act.summaryHard': '영구 삭제 · 활동 기록 {n}개',
-      'adm.excel.errGrade': '등급은 1~8 사이의 정수여야 합니다.'
+      'adm.excel.errGrade': '등급은 1~8 사이의 정수여야 합니다.',
+      'adm.dom.hint': '모든 외부 도구·참고 자료 링크에 적용되는 AdGuard DNS 스타일 허용/차단 규칙입니다. 범위: 호스트만 = 정확히 그 호스트, 서브도메인만 = sub.example.com만(example.com은 아님), 호스트 + 서브도메인 = 둘 다. 우선순위: 정확 일치 > 서브도메인 일치 → 더 긴 상위 호스트 우선 → 동률이면 차단 우선 → 그 외에는 일반 경고 팝업. 규칙 범위에 서브도메인이 포함되지 않으면 서브도메인은 절대 일치하지 않습니다. 관리자 전용입니다.',
+      'adm.dom.testerTitle': '규칙 테스터', 'adm.dom.testerPh': 'URL 또는 호스트 입력 (예: https://docs.example.com/page)…',
+      'adm.dom.testerEmpty': 'URL 또는 호스트를 입력하면 어떤 규칙이 일치하고 어떻게 동작하는지 보여줍니다.', 'adm.dom.testerInvalid': '올바른 http(s) URL 또는 호스트를 입력하세요.',
+      'adm.dom.testerDirect': '바로 리다이렉트 (경고 없음)', 'adm.dom.testerBlocked': '차단됨 (일반 사용자는 열 수 없음, 관리자는 예외 가능)', 'adm.dom.testerWarn': '경고 팝업 (“그래도 이동”)',
+      'adm.dom.testerMatched': '일치한 규칙 {pattern} · {action} · {scope} ({why})', 'adm.dom.testerNoMatch': '{host}와 일치하는 규칙 없음 → 경고 팝업.',
+      'adm.dom.testerWhyExact': '호스트 정확 일치', 'adm.dom.testerWhySub': '{parent}의 서브도메인 일치',
+      'adm.dom.addTitle': '규칙 추가', 'adm.dom.domain': '도메인 또는 URL', 'adm.dom.domainPh': 'example.com 또는 https://example.com/path',
+      'adm.dom.action': '동작', 'adm.dom.actionAllow': '허용 (신뢰)', 'adm.dom.actionBlock': '차단', 'adm.dom.scope': '범위',
+      'adm.dom.scopeExact': '호스트만', 'adm.dom.scopeSub': '서브도메인만', 'adm.dom.scopeInc': '호스트 + 서브도메인',
+      'adm.dom.note': '메모 (선택)', 'adm.dom.add': '규칙 추가', 'adm.dom.preview': '규칙 미리보기',
+      'adm.dom.errWildcard': '와일드카드는 지원하지 않습니다 — 정확한 호스트(예: example.com, *.example.com 아님)를 입력하고 범위를 선택하세요.',
+      'adm.dom.errInvalid': 'example.com 같은 올바른 호스트를 입력하세요 (소문자·숫자·점·하이픈만, 스킴/경로 없음).',
+      'adm.dom.errDup': '{host}의 “{scope}” 범위 규칙이 이미 있습니다 ({status}). 표의 동작 버튼을 사용하세요.',
+      'adm.dom.errEmpty': '먼저 도메인 또는 URL을 입력하세요.',
+      'adm.dom.added': '규칙 추가됨: {pattern}', 'adm.dom.failed': '규칙을 저장하지 못했습니다.',
+      'adm.dom.colPattern': '규칙 패턴', 'adm.dom.colHost': '호스트', 'adm.dom.colAction': '동작', 'adm.dom.colScope': '범위', 'adm.dom.colNote': '메모', 'adm.dom.colAddedBy': '추가한 관리자', 'adm.dom.colDate': '날짜', 'adm.dom.colStatus': '상태', 'adm.dom.colActions': '작업',
+      'adm.dom.badgeTrusted': '신뢰', 'adm.dom.badgeBlocked': '차단', 'adm.dom.live': '사용 중', 'adm.dom.deleted': '삭제됨',
+      'adm.dom.all': '전체', 'adm.dom.statusLive': '사용 중', 'adm.dom.statusDeleted': '삭제됨', 'adm.dom.statusAll': '전체', 'adm.dom.allScopes': '전체 범위', 'adm.dom.allActions': '전체 동작',
+      'adm.dom.search': '호스트, 패턴, 메모 검색…', 'adm.dom.count': '규칙 {m}개 중 {n}개 표시', 'adm.dom.empty': '현재 필터와 일치하는 도메인 규칙이 없습니다.',
+      'adm.dom.switchToBlock': '차단', 'adm.dom.switchToAllow': '허용', 'adm.dom.remove': '제거', 'adm.dom.restore': '복구', 'adm.dom.hardDelete': '영구 삭제',
+      'adm.dom.policyDone': '규칙 동작 변경: {pattern} → {action}.', 'adm.dom.softDeleted': '규칙을 소프트 삭제했습니다 (복구 가능).', 'adm.dom.restored': '규칙을 복구했습니다.',
+      'adm.dom.scopeChangeDone': '규칙 범위를 “{scope}”(으)로 옮겼습니다: {pattern}', 'adm.dom.errTargetExists': '{host}의 “{scope}” 범위 규칙이 이미 있습니다.',
+      'adm.dom.scopeChangeConfirm': '이 규칙을 “{scope}” 범위로 옮길까요? 기존 규칙 문서는 삭제됩니다.',
+      'adm.dom.hardDeleted': '규칙을 영구 삭제했습니다.',
     }
   };
   function t(key, vars) {
@@ -292,12 +344,14 @@
     siteControl: { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' },
     taxonomy: { categories: {}, shells: {} },
     gradeNames: {},
+    domainHosts: {},
     users: {}, roles: {}, shareLinks: {}, shareQuotaToday: {},
     posts: [], logs: [], fsLoaded: false, seedTotal: null, seedTotalLoading: false,
-    activityData: { codes: [], views: [], visits: [], loaded: false }, activityLoading: false,
+    activityData: { codes: [], views: [], visits: [], redirects: [], loaded: false }, activityLoading: false,
     myProfile: null, dataUnsubs: [], roleUnsub: null, profileUnsub: null, quotaTimer: null,
     ui: { userFilter: 'all', userQuery: '', postFilter: 'live', postQuery: '', logQuery: '', logPrefix: 'all', permUid: '', usersView: 'list', excelEdits: {}, excelErrors: [], taxDraft: null, taxDirty: false, taxErrors: '',
       actType: 'all', actUser: 'all', actQuery: '', actFrom: '', actTo: '', actShowDeleted: false,
+      domainPolicyFilter: 'all', domainScopeFilter: 'all', domainStatusFilter: 'live', domainQuery: '',
       logActor: 'all', logFrom: '', logTo: '',
       gradeDraft: null, gradeDirty: false, gradeError: '',
       userSel: {}, userBulkGrade: 1, postSel: {}, postBulkGrade: 1, trashSel: {}, trashBulkGrade: 1, actSel: {} },
@@ -322,7 +376,7 @@
       { id: 'tool', en: 'Tool', ko: '도구' }
     ]
   };
-  const ALL_SECTIONS = ['overview', 'users', 'permissions', 'posts', 'shares', 'sitecontrol', 'activity', 'audit', 'trash', 'seed', 'taxonomy', 'grades'];
+  const ALL_SECTIONS = ['overview', 'users', 'permissions', 'posts', 'shares', 'sitecontrol', 'activity', 'audit', 'trash', 'seed', 'taxonomy', 'grades', 'domains'];
   const SUBADMIN_SECTIONS = ['users', 'posts'];
 
   /* ── taxonomy helpers (same merge rules as js/app.js) ── */
@@ -506,12 +560,13 @@
       detachDataListeners();
       state.user = null; state.role = 'none'; state.profile = null;
       state.users = {}; state.roles = {}; state.shareLinks = {}; state.shareQuotaToday = {}; state.posts = []; state.logs = [];
-      state.taxonomy = { categories: {}, shells: {} }; state.myProfile = null; state.gradeNames = {};
+      state.taxonomy = { categories: {}, shells: {} }; state.myProfile = null; state.gradeNames = {}; state.domainHosts = {};
       state.ui.gradeDraft = null; state.ui.gradeDirty = false; state.ui.gradeError = '';
       state.ui.userSel = {}; state.ui.postSel = {}; state.ui.trashSel = {}; state.ui.actSel = {};
-      state.activityData = { codes: [], views: [], visits: [], loaded: false }; state.activityLoading = false;
+      state.activityData = { codes: [], views: [], visits: [], redirects: [], loaded: false }; state.activityLoading = false;
       state.ui.excelEdits = {}; state.ui.excelErrors = []; state.ui.taxDraft = null; state.ui.taxDirty = false; state.ui.taxErrors = '';
       state.ui.actType = 'all'; state.ui.actUser = 'all'; state.ui.actQuery = ''; state.ui.actFrom = ''; state.ui.actTo = ''; state.ui.actShowDeleted = false;
+      state.ui.domainPolicyFilter = 'all'; state.ui.domainScopeFilter = 'all'; state.ui.domainStatusFilter = 'live'; state.ui.domainQuery = '';
       state.ui.logQuery = ''; state.ui.logPrefix = 'all'; state.ui.logActor = 'all'; state.ui.logFrom = ''; state.ui.logTo = '';
       showGate('adminAuth');
       return;
@@ -530,6 +585,7 @@
       state.ui.logQuery = ''; state.ui.logPrefix = 'all'; state.ui.logActor = 'all'; state.ui.logFrom = ''; state.ui.logTo = '';
       state.ui.gradeDraft = null; state.ui.gradeDirty = false; state.ui.gradeError = '';
       state.ui.userSel = {}; state.ui.postSel = {}; state.ui.trashSel = {}; state.ui.actSel = {};
+      state.ui.domainPolicyFilter = 'all'; state.ui.domainScopeFilter = 'all'; state.ui.domainStatusFilter = 'live'; state.ui.domainQuery = '';
       state.ui.userBulkGrade = 1; state.ui.postBulkGrade = 1; state.ui.trashBulkGrade = 1;
     }
     // role listener — roles/{uid} exists ONLY for admin / subadmin (Console-only); missing doc = regular user
@@ -619,6 +675,13 @@
       if (state.section === 'grades' && !state.ui.gradeDirty) state.ui.gradeDraft = null;
       renderSection();
     }, () => {}));
+    // trustedDomains/main/hosts — admin-managed allow / block rules (signed-in read)
+    state.dataUnsubs.push(fdb.collection('trustedDomains').doc('main').collection('hosts').onSnapshot((snap) => {
+      const map = {};
+      snap.docs.forEach((d) => { map[d.id] = d.data() || {}; });
+      state.domainHosts = map;
+      if (state.section === 'domains') renderSection();
+    }, () => { state.domainHosts = {}; }));
     if (isAdmin()) {
       state.dataUnsubs.push(fdb.collection('siteControl').doc('state').onSnapshot((snap) => {
         state.siteControl = Object.assign({}, DEFAULT_SC, snap.exists ? (snap.data() || {}) : {});
@@ -864,7 +927,11 @@
         } else if (kind === 'share') {
           await fdb.collection('shareLinks').doc(id).delete();
           logAction('admin.hard_delete_share', 'shareLink', id, { permanent: true });
-        } else if (kind === 'act_code' || kind === 'act_view' || kind === 'act_visit') {
+        } else if (kind === 'domain') {
+        const cur = (state.domainHosts || {})[id] || {};
+        await fdb.collection('trustedDomains').doc('main').collection('hosts').doc(id).delete();
+        logAction('admin.domain_hard_delete', 'trustedDomain', id, { permanent: true, host: cur.host || '', policy: cur.policy || '', scope: cur.scope || '' });
+      } else if (kind === 'act_code' || kind === 'act_view' || kind === 'act_visit' || kind === 'act_redirect') {
           const ak = kind.slice(4);
           if (ak === 'visit') {
             await fdb.collection('shareVisits').doc(id).delete();
@@ -873,8 +940,9 @@
             const sp = String(id).split('/');
             const ownerUid = sp[0];
             const docId = sp.slice(1).join('/');
-            await fdb.collection('users').doc(ownerUid).collection(ak === 'code' ? 'activity_codes' : 'activity_views').doc(docId).delete();
-            logAction('admin.activity_hard_delete', ak === 'code' ? 'activity_code' : 'activity_view', docId, { permanent: true, uid: ownerUid, kind: ak });
+            const colName = ak === 'code' ? 'activity_codes' : ak === 'view' ? 'activity_views' : 'activity_redirects';
+            await fdb.collection('users').doc(ownerUid).collection(colName).doc(docId).delete();
+            logAction('admin.activity_hard_delete', 'activity_' + ak, docId, { permanent: true, uid: ownerUid, kind: ak });
           }
           await loadAllActivity();
         }
@@ -1271,6 +1339,258 @@
     renderSection();
   }
 
+  /* ── Domains tab (#17825/#17837/#17848): AdGuard DNS-style allow / block rules ──
+     trustedDomains/main/hosts/{host}__{scope}: { host, policy: 'trusted'|'blocked',
+       scope: 'exact'|'subdomains_only'|'include_subdomains', note, deleted, addedAt, addedBy, deletedAt, deletedBy } */
+  function domainDocId(host, scope) { return host + '__' + scope; }
+  function scopeLabel(scope) {
+    return t(scope === 'exact' ? 'adm.dom.scopeExact' : scope === 'subdomains_only' ? 'adm.dom.scopeSub' : 'adm.dom.scopeInc');
+  }
+  function actionLabel(policy) { return t(policy === 'blocked' ? 'adm.dom.actionBlock' : 'adm.dom.actionAllow'); }
+  function domainRulePattern(policy, host, scope) {
+    const prefix = policy === 'trusted' ? '@@' : '';
+    if (scope === 'subdomains_only') return prefix + '*.' + host;
+    if (scope === 'include_subdomains') return prefix + '||' + host + '^';
+    return prefix + '=' + host;
+  }
+  function normalizeDomainInput(raw) {
+    let s = String(raw === undefined || raw === null ? '' : raw).trim();
+    if (!s) return { ok: false, code: 'empty' };
+    if (s.indexOf('*') >= 0) return { ok: false, code: 'wildcard' };
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(s)) {
+      try { s = new URL(s).hostname; } catch (e) { return { ok: false, code: 'invalid' }; }
+    } else {
+      s = s.split(/[\/?#]/)[0];
+      const at = s.lastIndexOf('@'); if (at >= 0) s = s.slice(at + 1);
+      s = s.replace(/:\d+$/, '');
+    }
+    s = s.trim().toLowerCase().replace(/\.+$/, '');
+    if (!s || s.indexOf('*') >= 0) return { ok: false, code: s.indexOf('*') >= 0 ? 'wildcard' : 'invalid' };
+    if (s.length < 3 || s.length > 253) return { ok: false, code: 'invalid' };
+    if (!/^[a-z0-9][a-z0-9.-]*[.][a-z0-9][a-z0-9.-]*[a-z0-9]$/.test(s)) return { ok: false, code: 'invalid' };
+    if (s.indexOf('..') >= 0) return { ok: false, code: 'invalid' };
+    return { ok: true, host: s };
+  }
+  function parseDomainTest(raw) {
+    let s = String(raw === undefined || raw === null ? '' : raw).trim();
+    if (!s) return null;
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(s)) {
+      try {
+        const u = new URL(s);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+        const host = String(u.hostname || '').toLowerCase().replace(/\.+$/, '');
+        return host ? { host: host } : null;
+      } catch (e) { return null; }
+    }
+    s = s.split(/[\/?#]/)[0].replace(/:\d+$/, '').toLowerCase().replace(/\.+$/, '');
+    if (!/^[a-z0-9][a-z0-9.-]*[.][a-z0-9][a-z0-9.-]*[a-z0-9]$/.test(s) || s.indexOf('..') >= 0) return null;
+    return { host: s };
+  }
+  // Same precedence as js/app.js resolveDomainRule(): exact > longer parent host > blocked on tie > scope order > id
+  function resolveDomainRuleFor(host) {
+    const rules = state.domainHosts || {};
+    const rank = { exact: 0, subdomains_only: 1, include_subdomains: 2 };
+    let best = null;
+    Object.keys(rules).forEach((id) => {
+      const r = rules[id] || {};
+      if (r.deleted === true) return;
+      const rh = String(r.host || '').toLowerCase();
+      const scopeC = r.scope || 'exact';
+      if (!rh) return;
+      let matchType = '';
+      if (host === rh) {
+        if (scopeC === 'exact' || scopeC === 'include_subdomains') matchType = 'exact';
+      } else if (host.length > rh.length && host.slice(-(rh.length + 1)) === ('.' + rh)) {
+        if (scopeC === 'subdomains_only' || scopeC === 'include_subdomains') matchType = 'subdomain';
+      }
+      if (!matchType) return;
+      const cand = { id: id, rule: r, matchType: matchType, hostLen: rh.length, policy: r.policy === 'blocked' ? 'blocked' : 'trusted', scope: scopeC };
+      if (!best) { best = cand; return; }
+      if (cand.matchType !== best.matchType) { if (cand.matchType === 'exact') best = cand; return; }
+      if (cand.hostLen !== best.hostLen) { if (cand.hostLen > best.hostLen) best = cand; return; }
+      if (cand.policy !== best.policy) { if (cand.policy === 'blocked') best = cand; return; }
+      const cr = rank[cand.scope] === undefined ? 9 : rank[cand.scope];
+      const br = rank[best.scope] === undefined ? 9 : rank[best.scope];
+      if (cr !== br) { if (cr < br) best = cand; return; }
+      if (cand.id < best.id) best = cand;
+    });
+    return best;
+  }
+  function computeDomainFormPreview() {
+    const raw = ($('#domainHostInput') || {}).value || '';
+    const policy = ($('#domainPolicyInput') || {}).value === 'blocked' ? 'blocked' : 'trusted';
+    const scope = ($('#domainScopeInput') || {}).value || 'exact';
+    const norm = normalizeDomainInput(raw);
+    const host = norm.ok ? norm.host : '<host>';
+    return t('adm.dom.preview') + ': ' + domainRulePattern(policy, host, scope);
+  }
+  function updateDomainFormPreview() {
+    const el = $('#domainPatternPreview'); if (el) el.textContent = computeDomainFormPreview();
+  }
+  function renderDomainTester() {
+    const el = $('#domainTestResult'); if (!el) return;
+    const raw = ($('#domainTestInput') || {}).value || '';
+    if (!String(raw).trim()) { el.textContent = t('adm.dom.testerEmpty'); el.setAttribute('data-result', 'empty'); el.removeAttribute('data-rule'); return; }
+    const info = parseDomainTest(raw);
+    if (!info) { el.textContent = t('adm.dom.testerInvalid'); el.setAttribute('data-result', 'invalid'); el.removeAttribute('data-rule'); return; }
+    const best = resolveDomainRuleFor(info.host);
+    if (!best) { el.textContent = t('adm.dom.testerNoMatch', { host: info.host }); el.setAttribute('data-result', 'none'); el.removeAttribute('data-rule'); return; }
+    const pattern = domainRulePattern(best.policy, best.rule.host, best.rule.scope);
+    const why = best.matchType === 'exact' ? t('adm.dom.testerWhyExact') : t('adm.dom.testerWhySub', { parent: best.rule.host });
+    const outcome = best.policy === 'blocked' ? t('adm.dom.testerBlocked') : t('adm.dom.testerDirect');
+    el.setAttribute('data-result', best.policy === 'blocked' ? 'blocked' : 'trusted');
+    el.setAttribute('data-rule', best.id);
+    el.textContent = outcome + ' — ' + t('adm.dom.testerMatched', { pattern: pattern, action: actionLabel(best.policy), scope: scopeLabel(best.rule.scope), why: why });
+  }
+  function scopeOptionsHtml(cur) {
+    return ['exact', 'subdomains_only', 'include_subdomains'].map((s) => '<option value="' + s + '"' + (cur === s ? ' selected' : '') + '>' + esc(scopeLabel(s)) + '</option>').join('');
+  }
+  function renderDomains() {
+    if (!isAdmin()) return '<div class="warn-box">' + esc(t('adm.action.denied')) + '</div>';
+    const f = state.ui;
+    const all = Object.keys(state.domainHosts || {}).map((id) => Object.assign({ id: id }, state.domainHosts[id] || {})).filter((r) => r.host && r.scope);
+    let h = '<div class="hint-box" id="domainsHint">' + esc(t('adm.dom.hint')) + '</div>';
+    h += '<div class="panel" id="domainTesterPanel"><h2>' + esc(t('adm.dom.testerTitle')) + '</h2>' +
+      '<div class="toolbar"><input type="search" id="domainTestInput" class="domain-test-input" placeholder="' + escAttr(t('adm.dom.testerPh')) + '" autocomplete="off"></div>' +
+      '<div id="domainTestResult" class="domain-test-result mono" data-result="empty">' + esc(t('adm.dom.testerEmpty')) + '</div></div>';
+    h += '<div class="panel" id="domainAddPanel"><h2>' + esc(t('adm.dom.addTitle')) + '</h2>' +
+      '<div class="toolbar domain-form">' +
+      '<input type="text" id="domainHostInput" placeholder="' + escAttr(t('adm.dom.domainPh')) + '" autocomplete="off" maxlength="400" aria-label="' + escAttr(t('adm.dom.domain')) + '">' +
+      '<select id="domainPolicyInput" aria-label="' + escAttr(t('adm.dom.action')) + '"><option value="trusted">' + esc(t('adm.dom.actionAllow')) + '</option><option value="blocked">' + esc(t('adm.dom.actionBlock')) + '</option></select>' +
+      '<select id="domainScopeInput" aria-label="' + escAttr(t('adm.dom.scope')) + '">' + scopeOptionsHtml('exact') + '</select>' +
+      '<input type="text" id="domainNoteInput" placeholder="' + escAttr(t('adm.dom.note')) + '" maxlength="200" autocomplete="off" aria-label="' + escAttr(t('adm.dom.note')) + '">' +
+      '<button class="btn primary" type="button" data-act="domain-add" id="domainAddBtn">' + esc(t('adm.dom.add')) + '</button></div>' +
+      '<div class="mono domain-pattern-preview" id="domainPatternPreview">' + esc(t('adm.dom.preview') + ': @@=<host>') + '</div>' +
+      '<div class="form-error" id="domainError" hidden></div></div>';
+    const polPills = [['all', t('adm.dom.allActions')], ['trusted', t('adm.dom.actionAllow')], ['blocked', t('adm.dom.actionBlock')]];
+    const stPills = [['live', t('adm.dom.statusLive')], ['deleted', t('adm.dom.statusDeleted')], ['all', t('adm.dom.statusAll')]];
+    const scPills = [['all', t('adm.dom.allScopes')], ['exact', t('adm.dom.scopeExact')], ['subdomains_only', t('adm.dom.scopeSub')], ['include_subdomains', t('adm.dom.scopeInc')]];
+    h += '<div class="toolbar domain-filters" id="domainFilters">' +
+      '<span class="mono filter-label">' + esc(t('adm.dom.colAction')) + '</span>' +
+      polPills.map(([k, lbl]) => '<button class="btn small' + (f.domainPolicyFilter === k ? ' primary' : '') + '" type="button" data-act="domain-policy-filter" data-policy="' + k + '">' + esc(lbl) + '</button>').join('') +
+      '<span class="mono filter-label">' + esc(t('adm.dom.colScope')) + '</span>' +
+      scPills.map(([k, lbl]) => '<button class="btn small' + (f.domainScopeFilter === k ? ' primary' : '') + '" type="button" data-act="domain-scope-filter" data-scope="' + k + '">' + esc(lbl) + '</button>').join('') +
+      '<span class="mono filter-label">' + esc(t('adm.dom.colStatus')) + '</span>' +
+      stPills.map(([k, lbl]) => '<button class="btn small' + (f.domainStatusFilter === k ? ' primary' : '') + '" type="button" data-act="domain-status-filter" data-status="' + k + '">' + esc(lbl) + '</button>').join('') +
+      '<input type="search" id="domainSearch" placeholder="' + escAttr(t('adm.dom.search')) + '" value="' + escAttr(f.domainQuery) + '">' +
+      '<button class="btn small" type="button" data-act="domain-clear">' + esc(t('adm.act.clear')) + '</button>' +
+      '</div>';
+    const q = String(f.domainQuery || '').trim().toLowerCase();
+    const rows = all.filter((r) => {
+      if (f.domainPolicyFilter !== 'all' && r.policy !== f.domainPolicyFilter) return false;
+      if (f.domainScopeFilter !== 'all' && r.scope !== f.domainScopeFilter) return false;
+      if (f.domainStatusFilter === 'live' && r.deleted === true) return false;
+      if (f.domainStatusFilter === 'deleted' && r.deleted !== true) return false;
+      if (q) {
+        const hay = [r.id, r.host, r.policy, r.scope, r.note, domainRulePattern(r.policy, r.host, r.scope), userName(r.addedBy || '')].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    }).sort((a, b) => (String(a.host).localeCompare(String(b.host))) || String(a.scope).localeCompare(String(b.scope)));
+    h += '<div class="act-summary"><span id="domainCount" class="mono">' + esc(t('adm.dom.count', { n: rows.length, m: all.length })) + '</span></div>';
+    h += '<div class="panel"><div class="tbl-wrap"><table class="tbl" id="domainsTable"><thead><tr>' +
+      '<th>' + esc(t('adm.dom.colPattern')) + '</th><th>' + esc(t('adm.dom.colHost')) + '</th><th>' + esc(t('adm.dom.colAction')) + '</th><th>' + esc(t('adm.dom.colScope')) + '</th><th>' + esc(t('adm.dom.colNote')) + '</th><th>' + esc(t('adm.dom.colAddedBy')) + '</th><th>' + esc(t('adm.dom.colDate')) + '</th><th>' + esc(t('adm.dom.colStatus')) + '</th><th>' + esc(t('adm.dom.colActions')) + '</th></tr></thead><tbody>';
+    if (!rows.length) h += '<tr><td colspan="9"><div class="empty-state" id="domainsEmpty">' + esc(t('adm.dom.empty')) + '</div></td></tr>';
+    rows.forEach((r) => {
+      const pattern = domainRulePattern(r.policy, r.host, r.scope);
+      const actions = '<div class="row-actions">' +
+        (r.deleted ? '' : '<button class="btn small" type="button" data-act="domain-toggle-policy" data-id="' + escAttr(r.id) + '">' + esc(t(r.policy === 'blocked' ? 'adm.dom.switchToAllow' : 'adm.dom.switchToBlock')) + '</button>') +
+        (r.deleted ? '' : '<select class="domain-scope-select" data-domain-scope-id="' + escAttr(r.id) + '" aria-label="' + escAttr(t('adm.dom.scope')) + '">' + scopeOptionsHtml(r.scope) + '</select>') +
+        (r.deleted
+          ? '<button class="btn small green" type="button" data-act="domain-restore" data-id="' + escAttr(r.id) + '">' + esc(t('adm.dom.restore')) + '</button>'
+          : '<button class="btn small danger" type="button" data-act="domain-soft" data-id="' + escAttr(r.id) + '">' + esc(t('adm.dom.remove')) + '</button>') +
+        '<button class="btn small danger" type="button" data-act="domain-hard" data-id="' + escAttr(r.id) + '">' + esc(t('adm.dom.hardDelete')) + '</button></div>';
+      h += '<tr data-domain-row="' + escAttr(r.id) + '" data-domain-policy="' + escAttr(r.policy) + '" data-domain-scope="' + escAttr(r.scope) + '"' + (r.deleted ? ' class="act-deleted"' : '') + '>' +
+        '<td class="mono">' + esc(pattern) + '</td><td class="mono">' + esc(r.host) + '</td>' +
+        '<td><span class="badge ' + (r.policy === 'blocked' ? 'deleted' : 'ok') + '">' + esc(t(r.policy === 'blocked' ? 'adm.dom.badgeBlocked' : 'adm.dom.badgeTrusted')) + '</span></td>' +
+        '<td>' + esc(scopeLabel(r.scope)) + '</td><td>' + esc(r.note || '—') + '</td>' +
+        '<td>' + esc(userName(r.addedBy || '') || '—') + '</td><td class="mono">' + esc(fmtDate(r.addedAt)) + '</td>' +
+        '<td>' + (r.deleted ? '<span class="badge deleted">' + esc(t('adm.dom.deleted')) + '</span>' : '<span class="badge ok">' + esc(t('adm.dom.live')) + '</span>') + '</td>' +
+        '<td>' + actions + '</td></tr>';
+    });
+    h += '</tbody></table></div></div>';
+    return h;
+  }
+  async function addDomainRule() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const errEl = $('#domainError');
+    const showErr = (m) => { if (errEl) { errEl.textContent = m; errEl.hidden = false; } };
+    if (errEl) errEl.hidden = true;
+    const rawHost = ($('#domainHostInput') || {}).value || '';
+    const policy = ($('#domainPolicyInput') || {}).value === 'blocked' ? 'blocked' : 'trusted';
+    const scopeV = ($('#domainScopeInput') || {}).value;
+    const scope = ['exact', 'subdomains_only', 'include_subdomains'].indexOf(scopeV) >= 0 ? scopeV : 'exact';
+    const note = String((($('#domainNoteInput') || {}).value) || '').trim().slice(0, 200);
+    if (!String(rawHost).trim()) { showErr(t('adm.dom.errEmpty')); return; }
+    const norm = normalizeDomainInput(rawHost);
+    if (!norm.ok) { showErr(norm.code === 'wildcard' ? t('adm.dom.errWildcard') : t('adm.dom.errInvalid')); return; }
+    const host = norm.host;
+    const id = domainDocId(host, scope);
+    const existing = (state.domainHosts || {})[id];
+    if (existing) { showErr(t('adm.dom.errDup', { host: host, scope: scopeLabel(scope), status: existing.deleted === true ? t('adm.dom.deleted') : t('adm.dom.live') })); return; }
+    const now = Date.now();
+    const doc = { host: host, policy: policy, scope: scope, note: note, deleted: false, addedAt: now, addedBy: state.user.uid, deletedAt: 0, deletedBy: '' };
+    try { await fdb.collection('trustedDomains').doc('main').collection('hosts').doc(id).set(doc); }
+    catch (e) { showErr(t('adm.dom.failed')); return; }
+    logAction('admin.domain_add', 'trustedDomain', id, { host: host, policy: policy, scope: scope, pattern: domainRulePattern(policy, host, scope) });
+    toast(t('adm.dom.added', { pattern: domainRulePattern(policy, host, scope) }), 'green');
+    renderSection();
+  }
+  async function toggleDomainPolicy(id) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const cur = (state.domainHosts || {})[id];
+    if (!cur) return;
+    const next = cur.policy === 'blocked' ? 'trusted' : 'blocked';
+    try { await fdb.collection('trustedDomains').doc('main').collection('hosts').doc(id).update({ policy: next }); }
+    catch (e) { toast(t('adm.action.failed'), 'red'); return; }
+    logAction('admin.domain_policy_update', 'trustedDomain', id, { host: cur.host, scope: cur.scope, from: cur.policy, to: next, policy: next, pattern: domainRulePattern(next, cur.host, cur.scope) });
+    toast(t('adm.dom.policyDone', { pattern: domainRulePattern(next, cur.host, cur.scope), action: actionLabel(next) }), 'green');
+  }
+  async function softDeleteDomain(id) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const cur = (state.domainHosts || {})[id];
+    if (!cur) return;
+    const now = Date.now();
+    try { await fdb.collection('trustedDomains').doc('main').collection('hosts').doc(id).update({ deleted: true, deletedAt: now, deletedBy: state.user.uid }); }
+    catch (e) { toast(t('adm.action.failed'), 'red'); return; }
+    logAction('admin.domain_soft_delete', 'trustedDomain', id, { host: cur.host, policy: cur.policy, scope: cur.scope, soft: true });
+    toast(t('adm.dom.softDeleted'), 'green');
+  }
+  async function restoreDomain(id) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const cur = (state.domainHosts || {})[id];
+    if (!cur) return;
+    try { await fdb.collection('trustedDomains').doc('main').collection('hosts').doc(id).update({ deleted: false, deletedAt: 0, deletedBy: '' }); }
+    catch (e) { toast(t('adm.action.failed'), 'red'); return; }
+    logAction('admin.domain_restore', 'trustedDomain', id, { host: cur.host, policy: cur.policy, scope: cur.scope, restored: true });
+    toast(t('adm.dom.restored'), 'green');
+  }
+  async function changeDomainScope(id, newScope) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const cur = (state.domainHosts || {})[id];
+    if (!cur || !cur.host) return;
+    if (newScope === cur.scope) return;
+    if (['exact', 'subdomains_only', 'include_subdomains'].indexOf(newScope) < 0) return;
+    const targetId = domainDocId(cur.host, newScope);
+    if ((state.domainHosts || {})[targetId]) {
+      toast(t('adm.dom.errTargetExists', { host: cur.host, scope: scopeLabel(newScope) }), 'red');
+      renderSection();
+      return;
+    }
+    let ok = true;
+    try { ok = window.confirm(t('adm.dom.scopeChangeConfirm', { scope: scopeLabel(newScope) })); } catch (e) { ok = false; }
+    if (!ok) { renderSection(); return; }
+    const now = Date.now();
+    const doc = { host: cur.host, policy: cur.policy, scope: newScope, note: cur.note || '', deleted: false, addedAt: now, addedBy: state.user.uid, deletedAt: 0, deletedBy: '' };
+    try {
+      await fdb.collection('trustedDomains').doc('main').collection('hosts').doc(targetId).set(doc);
+      await fdb.collection('trustedDomains').doc('main').collection('hosts').doc(id).delete();
+    } catch (e) { toast(t('adm.action.failed'), 'red'); renderSection(); return; }
+    logAction('admin.domain_policy_update', 'trustedDomain', targetId, { host: cur.host, policy: cur.policy, scope: newScope, fromScope: cur.scope, moved: true, pattern: domainRulePattern(cur.policy, cur.host, newScope) });
+    toast(t('adm.dom.scopeChangeDone', { scope: scopeLabel(newScope), pattern: domainRulePattern(cur.policy, cur.host, newScope) }), 'green');
+    renderSection();
+  }
+
   /* ── seed official posts (author = the signed-in admin, isSeed = true) ── */
   async function refreshPostsCache() {
     try {
@@ -1431,6 +1751,10 @@
           const vs = await fdb.collection('users').doc(uid).collection('activity_views').get();
           vs.docs.forEach((d) => { const v = d.data(); rows.push({ uid: uid, type: 'viewed_post', postId: v.postId, postTitle: v.postTitle, code: '', shell: '', recoveryOption: '', recoveryCode: '', at: v.viewedAt, shareId: v.shareId || '', cookieId: v.cookieId }); });
         } catch (e) {}
+        try {
+          const rs = await fdb.collection('users').doc(uid).collection('activity_redirects').get();
+          rs.docs.forEach((d) => { const v = d.data(); rows.push({ uid: uid, type: 'link_redirect', postId: v.postId, postTitle: v.postTitle, code: v.url || '', shell: v.host || '', recoveryOption: v.redirectMode || '', recoveryCode: v.matchedRule || '', at: v.redirectedAt, shareId: '', cookieId: v.cookieId }); });
+        } catch (e) {}
       }
       try {
         const ss = await fdb.collection('shareVisits').get();
@@ -1464,7 +1788,7 @@
     }
     const fn = {
       overview: renderOverview, users: renderUsers, permissions: renderPermissions, posts: renderPosts,
-      shares: renderShares, sitecontrol: renderSiteControl, activity: renderActivity, audit: renderAuditLogs, trash: renderTrash, seed: renderSeed, taxonomy: renderTaxonomy, grades: renderGrades
+      shares: renderShares, sitecontrol: renderSiteControl, activity: renderActivity, audit: renderAuditLogs, trash: renderTrash, seed: renderSeed, taxonomy: renderTaxonomy, grades: renderGrades, domains: renderDomains
     }[state.section];
     if (!fn) return;
     root.innerHTML = fn();
@@ -2039,19 +2363,23 @@
     return '<div class="toggle-row"><div class="tr-text"><b>' + esc(title) + '</b><span>' + esc(text) + '</span></div><label class="switch"><input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + '><span class="slider"></span></label></div>';
   }
 
-  /* ── Activity (#17091): admin-only viewer of ALL users' activity (codes / views / visits only) ── */
+  /* ── Activity (#17091): admin-only viewer of ALL users' activity (codes / views / visits / redirects only) ── */
   function activityCollection(kind, uid) {
     if (kind === 'code') return fdb.collection('users').doc(uid).collection('activity_codes');
     if (kind === 'view') return fdb.collection('users').doc(uid).collection('activity_views');
+    if (kind === 'redirect') return fdb.collection('users').doc(uid).collection('activity_redirects');
     if (kind === 'visit') return fdb.collection('shareVisits');
     return fdb.collection('logs');
+  }
+  function activityTargetType(kind) {
+    return kind === 'code' ? 'activity_code' : kind === 'view' ? 'activity_view' : kind === 'redirect' ? 'activity_redirect' : 'activity_visit';
   }
   async function loadAllActivity() {
     if (!isAdmin()) return;
     if (state.activityLoading) return;
     state.activityLoading = true;
     const uids = Object.keys(state.users || {});
-    const codes = [], views = [], visits = [];
+    const codes = [], views = [], visits = [], redirects = [];
     for (let i = 0; i < uids.length; i++) {
       const uid = uids[i];
       try {
@@ -2062,12 +2390,16 @@
         const vs = await fdb.collection('users').doc(uid).collection('activity_views').get();
         vs.docs.forEach((d) => { views.push(Object.assign({ id: d.id, uid: uid }, d.data())); });
       } catch (e) { console.warn('[WM Admin] activity_views list failed for ' + uid + ':', e); }
+      try {
+        const rs = await fdb.collection('users').doc(uid).collection('activity_redirects').get();
+        rs.docs.forEach((d) => { redirects.push(Object.assign({ id: d.id, uid: uid }, d.data())); });
+      } catch (e) { console.warn('[WM Admin] activity_redirects list failed for ' + uid + ':', e); }
     }
     try {
       const ss = await fdb.collection('shareVisits').get();
       ss.docs.forEach((d) => { visits.push(Object.assign({ id: d.id }, d.data())); });
     } catch (e) { console.error('[WM Admin] shareVisits list failed — check Firestore rules:', e); }
-    state.activityData = { codes: codes, views: views, visits: visits, loaded: true };
+    state.activityData = { codes: codes, views: views, visits: visits, redirects: redirects, loaded: true };
     state.activityLoading = false;
     if (state.section === 'activity') renderSection();
   }
@@ -2078,7 +2410,7 @@
   }
   function buildActivityRows() {
     const rows = [];
-    const ad = state.activityData || { codes: [], views: [], visits: [] };
+    const ad = state.activityData || { codes: [], views: [], visits: [], redirects: [] };
     (ad.codes || []).forEach((c) => {
       rows.push({
         kind: 'code', id: c.id, uid: c.uid, at: Number(c.copiedAt || 0),
@@ -2106,6 +2438,18 @@
         userAgent: sv.userAgent || '', cookieId: sv.cookieId || '', referrer: sv.referrer || '', action: ''
       });
     });
+    (ad.redirects || []).forEach((r) => {
+      rows.push({
+        kind: 'redirect', id: r.id, uid: r.uid, at: Number(r.redirectedAt || 0),
+        deleted: r.deleted === true, deletedAt: Number(r.deletedAt || 0), deletedBy: r.deletedBy || '',
+        title: r.postTitle || r.postId || '', postId: r.postId || '', shareId: '',
+        code: '', shell: '', recoveryOption: '', recoveryCode: '',
+        url: r.url || '', host: r.host || '', linkKind: r.linkKind || 'external', linkLabel: r.linkLabel || '',
+        trusted: r.trusted === true, blocked: r.blocked === true, policy: r.policy || 'unlisted',
+        redirectMode: r.redirectMode || 'confirmed', matchedRule: r.matchedRule || '',
+        userAgent: r.userAgent || '', cookieId: r.cookieId || '', action: ''
+      });
+    });
     return rows;
   }
   function activityMatchesRow(r, f) {
@@ -2127,6 +2471,7 @@
       const hay = [
         r.title, r.postId, r.shareId, r.code, r.recoveryCode, r.recoveryOption, r.shell, r.userAgent, r.cookieId,
         r.action, r.targetType, r.targetId, r.meta, r.actorEmail, r.actorRole, r.referrer,
+        r.url, r.host, r.linkKind, r.linkLabel, r.redirectMode, r.policy, r.matchedRule,
         user.email || '', user.displayName || '', r.uid || '',
         vuser.email || '', vuser.displayName || '', r.visitorUid || ''
       ].join(' ').toLowerCase();
@@ -2162,16 +2507,32 @@
       if (r.userAgent) s += '<div class="act-ua mono">' + esc(String(r.userAgent).slice(0, 120)) + '</div>';
       return s;
     }
+    if (r.kind === 'redirect') {
+      let s = '<div>' + redirectModeBadgeHtml(r) + ' <span class="badge">' + esc(r.linkKind) + '</span>' + (r.linkLabel ? ' <b>' + esc(String(r.linkLabel).slice(0, 120)) + '</b>' : '') + '</div>';
+      s += '<div class="act-snippet mono">' + esc(String(r.url || '').slice(0, 220)) + '</div>';
+      s += '<div class="act-snippet"><span class="mono">' + esc(t('adm.act.redirHost')) + ':</span> <span class="mono">' + esc(r.host || '') + '</span>' +
+        (r.matchedRule ? ' · <span class="mono">' + esc(t('adm.act.redirRule')) + ':</span> <span class="mono">' + esc(r.matchedRule) + '</span>' : '') + '</div>';
+      if (r.title || r.postId) s += '<div class="act-snippet">' + esc(r.title || r.postId) + '</div>';
+      if (r.userAgent) s += '<div class="act-ua mono">' + esc(String(r.userAgent).slice(0, 120)) + '</div>';
+      return s;
+    }
     return '<div class="mono">' + esc(r.action || '') + ' · ' + esc((r.targetType || '') + ':' + (r.targetId || '')) + '</div>' +
       '<div class="act-snippet mono">' + esc(String(r.meta || '').slice(0, 200)) + '</div>' +
       '<div class="act-ua mono">' + esc(String(r.userAgent || '').slice(0, 120)) + '</div>';
+  }
+  function redirectModeBadgeHtml(r) {
+    const mode = r.redirectMode || 'confirmed';
+    if (mode === 'direct') return '<span class="badge ok">' + esc(t('adm.act.redirTrusted')) + '</span>';
+    if (mode === 'blocked') return '<span class="badge deleted">' + esc(t('adm.act.redirBlocked')) + '</span>';
+    if (mode === 'admin_override') return '<span class="badge grade">' + esc(t('adm.act.redirAdminOverride')) + '</span>';
+    return '<span class="badge pending">' + esc(t('adm.act.redirConfirmed')) + '</span>';
   }
   async function softDeleteActivity(kind, uid, id) {
     if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
     const now = Date.now();
     try {
       await activityCollection(kind, uid).doc(id).update({ deleted: true, deletedAt: now, deletedBy: state.user.uid });
-      logAction('admin.activity_soft_delete', kind === 'code' ? 'activity_code' : kind === 'view' ? 'activity_view' : 'activity_visit', id, { uid: uid, kind: kind, soft: true });
+      logAction('admin.activity_soft_delete', activityTargetType(kind), id, { uid: uid, kind: kind, soft: true });
       toast(t('adm.act.softDeleted'), 'green');
       await loadAllActivity();
     } catch (e) { toast(t('adm.action.failed'), 'red'); }
@@ -2180,7 +2541,7 @@
     if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
     try {
       await activityCollection(kind, uid).doc(id).update({ deleted: false, deletedAt: 0, deletedBy: '' });
-      logAction('admin.activity_restore', kind === 'code' ? 'activity_code' : kind === 'view' ? 'activity_view' : 'activity_visit', id, { uid: uid, kind: kind, restored: true });
+      logAction('admin.activity_restore', activityTargetType(kind), id, { uid: uid, kind: kind, restored: true });
       toast(t('adm.act.restored'), 'green');
       await loadAllActivity();
     } catch (e) { toast(t('adm.action.failed'), 'red'); }
@@ -2196,14 +2557,14 @@
     const f = state.ui;
     const all = buildActivityRows();
     const rows = all.filter((r) => activityMatchesRow(r, f)).sort((a, b) => (b.at || 0) - (a.at || 0));
-    const counts = { all: 0, code: 0, view: 0, visit: 0 };
+    const counts = { all: 0, code: 0, view: 0, visit: 0, redirect: 0 };
     all.forEach((r) => {
       if (r.deleted && !f.actShowDeleted) return;
       counts.all++; counts[r.kind] = (counts[r.kind] || 0) + 1;
     });
     const uids = Object.keys(state.users || {}).sort((a, b) => String((state.users[a] || {}).email || '').localeCompare(String((state.users[b] || {}).email || '')));
     let h = '<div class="hint-box">' + esc(t('adm.act.hint')) + '</div>';
-    const typeTabs = [['all', t('adm.act.tabAll')], ['code', t('adm.act.tabCodes')], ['view', t('adm.act.tabViews')], ['visit', t('adm.act.tabVisits')]];
+    const typeTabs = [['all', t('adm.act.tabAll')], ['code', t('adm.act.tabCodes')], ['view', t('adm.act.tabViews')], ['visit', t('adm.act.tabVisits')], ['redirect', t('adm.act.tabRedirects')]];
     h += '<div class="toolbar act-tabs" id="actTypeTabs">' + typeTabs.map(([k, lbl]) =>
       '<button class="btn small' + (f.actType === k ? ' primary' : '') + '" type="button" data-act="act-type" data-type="' + k + '" data-acttab="' + k + '">' + esc(lbl) + ' <span class="mono">' + (counts[k] || 0) + '</span></button>').join('') + '</div>';
     h += '<div class="toolbar act-filters">' +
@@ -2241,8 +2602,9 @@
       '<th>' + esc(t('adm.act.colTime')) + '</th><th>' + esc(t('adm.act.colUser')) + '</th><th>' + esc(t('adm.act.colType')) + '</th><th>' + esc(t('adm.act.colDetails')) + '</th><th>' + esc(t('adm.act.colActions')) + '</th></tr></thead><tbody>';
     if (!rows.length) h += '<tr><td colspan="6"><div class="empty-state" id="actEmpty">' + esc(t('adm.act.empty')) + '</div></td></tr>';
     actVisibleRows(rows).forEach((r) => {
-      const kindLabel = r.kind === 'code' ? t('adm.act.kindCode') : r.kind === 'view' ? t('adm.act.kindView') : t('adm.act.kindVisit');
-      const badges = '<span class="badge ' + (r.kind === 'visit' ? 'subadmin' : r.kind === 'code' ? 'ok' : 'pending') + '">' + esc(kindLabel) + '</span>' + (r.deleted ? ' <span class="badge deleted">' + esc(t('adm.act.deletedBadge')) + '</span>' : '');
+      const kindLabel = r.kind === 'code' ? t('adm.act.kindCode') : r.kind === 'view' ? t('adm.act.kindView') : r.kind === 'redirect' ? t('adm.act.kindRedirect') : t('adm.act.kindVisit');
+      const kindCls = r.kind === 'visit' ? 'subadmin' : r.kind === 'code' ? 'ok' : r.kind === 'redirect' ? 'both' : 'pending';
+      const badges = '<span class="badge ' + kindCls + '">' + esc(kindLabel) + '</span>' + (r.deleted ? ' <span class="badge deleted">' + esc(t('adm.act.deletedBadge')) + '</span>' : '');
       const userCell = r.kind === 'visit'
         ? esc(actUserLabel(r.uid)) + (r.visitorUid ? '<div class="mono">→ ' + esc(actUserLabel(r.visitorUid)) + '</div>' : '')
         : esc(actUserLabel(r.uid)) + (r.uid ? '<div class="mono">' + esc(roleOfUid(r.uid)) + '</div>' : '');
@@ -2268,8 +2630,8 @@
     if (a.indexOf('admin.bulk_post') === 0 || a === 'admin.post_grade_update' || a === 'admin.backfill_min_grade' || a.indexOf('admin.bulk_trash') === 0) return 'post';
     if (a.indexOf('admin.user') === 0 || a.indexOf('admin.restrictions') === 0 || a === 'admin.self_approve') return 'user';
     if (a.indexOf('share.') === 0 || a.indexOf('admin.share') === 0 || a === 'admin.hard_delete_share' || a.indexOf('security.share') === 0) return 'share';
-    if (a.indexOf('admin.activity_') === 0 || a.indexOf('admin.bulk_activity') === 0 || a === 'code.copy' || a === 'admin.export') return 'activity';
-    if (a.indexOf('admin.site_control') === 0 || a === 'admin.daily_limit_update' || a === 'admin.taxonomy_update' || a === 'admin.grade_names_update') return 'settings';
+    if (a.indexOf('admin.activity_') === 0 || a.indexOf('admin.bulk_activity') === 0 || a.indexOf('link.') === 0 || a === 'code.copy' || a === 'admin.export') return 'activity';
+    if (a.indexOf('admin.site_control') === 0 || a === 'admin.daily_limit_update' || a === 'admin.taxonomy_update' || a === 'admin.grade_names_update' || a.indexOf('admin.domain_') === 0) return 'settings';
     if (a.indexOf('auth.') === 0) return 'auth';
     if (a.indexOf('security.') === 0) return 'security';
     return 'other';
@@ -2551,6 +2913,19 @@
   function onContentInput(e) {
     const el = e.target;
     if (!el || !el.getAttribute) return;
+    if (el.id === 'domainHostInput' || el.id === 'domainPolicyInput' || el.id === 'domainScopeInput' || el.id === 'domainNoteInput') {
+      updateDomainFormPreview();
+      if (el.id === 'domainHostInput') { const de = $('#domainError'); if (de) de.hidden = true; }
+      return;
+    }
+    if (el.id === 'domainTestInput') { renderDomainTester(); return; }
+    if (el.id === 'domainSearch') {
+      state.ui.domainQuery = el.value;
+      renderSection();
+      const s2 = $('#domainSearch');
+      if (s2) { s2.focus(); try { s2.setSelectionRange(s2.value.length, s2.value.length); } catch (err) {} }
+      return;
+    }
     const xcol = el.getAttribute('data-xcol');
     if (xcol && el.getAttribute('data-xuid')) {
       if (el.type === 'checkbox' || el.tagName === 'SELECT' || el.type === 'datetime-local') return;
@@ -2580,6 +2955,9 @@
   function onContentChange(e) {
     const el = e.target;
     if (!el || !el.getAttribute) return;
+    if (el.id === 'domainHostInput' || el.id === 'domainPolicyInput' || el.id === 'domainScopeInput' || el.id === 'domainNoteInput') { updateDomainFormPreview(); return; }
+    const dScopeId = el.getAttribute('data-domain-scope-id');
+    if (dScopeId) { changeDomainScope(dScopeId, el.value); return; }
     const xcol = el.getAttribute('data-xcol');
     if (xcol && el.getAttribute('data-xuid')) {
       const val = el.type === 'checkbox' ? !!el.checked : el.value;
@@ -2738,10 +3116,19 @@
     else if (act === 'tax-save') saveTaxonomy();
     else if (act === 'act-type') { state.ui.actType = btn.getAttribute('data-type') || 'all'; state.ui.actSel = {}; renderSection(); }
     else if (act === 'act-clear') { state.ui.actType = 'all'; state.ui.actUser = 'all'; state.ui.actQuery = ''; state.ui.actFrom = ''; state.ui.actTo = ''; state.ui.actShowDeleted = false; state.ui.actSel = {}; renderSection(); }
-    else if (act === 'refresh-activity') { state.activityData = { codes: [], views: [], visits: [], loaded: false }; refreshLogs(); loadAllActivity(); }
+    else if (act === 'refresh-activity') { state.activityData = { codes: [], views: [], visits: [], redirects: [], loaded: false }; refreshLogs(); loadAllActivity(); }
     else if (act === 'act-soft') softDeleteActivity(btn.getAttribute('data-kind'), btn.getAttribute('data-uid'), btn.getAttribute('data-id'));
     else if (act === 'act-restore') restoreActivity(btn.getAttribute('data-kind'), btn.getAttribute('data-uid'), btn.getAttribute('data-id'));
     else if (act === 'act-hard') openActivityHardDelete(btn.getAttribute('data-kind'), btn.getAttribute('data-uid'), btn.getAttribute('data-id'));
+    else if (act === 'domain-add') addDomainRule();
+    else if (act === 'domain-toggle-policy') toggleDomainPolicy(id);
+    else if (act === 'domain-soft') softDeleteDomain(id);
+    else if (act === 'domain-restore') restoreDomain(id);
+    else if (act === 'domain-hard') openReauthModal('domain', id);
+    else if (act === 'domain-policy-filter') { state.ui.domainPolicyFilter = btn.getAttribute('data-policy') || 'all'; renderSection(); }
+    else if (act === 'domain-scope-filter') { state.ui.domainScopeFilter = btn.getAttribute('data-scope') || 'all'; renderSection(); }
+    else if (act === 'domain-status-filter') { state.ui.domainStatusFilter = btn.getAttribute('data-status') || 'live'; renderSection(); }
+    else if (act === 'domain-clear') { state.ui.domainPolicyFilter = 'all'; state.ui.domainScopeFilter = 'all'; state.ui.domainStatusFilter = 'live'; state.ui.domainQuery = ''; renderSection(); }
   }
 
   /* ── boot ── */

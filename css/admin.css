@@ -50,12 +50,12 @@ button { font-family: inherit; cursor: pointer; }
 .side-brand img { border-radius: 10px; box-shadow: 0 0 0 1px rgba(88,166,255,.25), 0 0 14px rgba(88,166,255,.25); }
 .side-brand b { display: block; font-size: 14px; color: var(--text-strong); line-height: 1.2; }
 .side-brand small { color: var(--muted); font-size: 11px; }
-.side-nav { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: 1 1 auto; }
+.side-nav { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; flex: 1 1 auto; }
 .side-item {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   background: transparent; border: 1px solid transparent; color: var(--muted);
-  padding: 8px 11px; border-radius: 9px; font-size: 13px; font-weight: 600; transition: all .12s;
-  min-height: 36px;
+  padding: 6px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 600; transition: all .12s;
+  min-height: 32px;
 }
 .side-item:hover { color: var(--text-strong); background: var(--bg3); }
 .side-item.active { color: var(--text-strong); background: var(--accent-soft); border-color: rgba(88,166,255,.35); box-shadow: inset 3px 0 0 var(--accent); }
@@ -246,6 +246,20 @@ table.xl-tbl th, table.xl-tbl td { padding: 5px 4px; vertical-align: middle; }
 .locked-sel { opacity: .55; font-size: 12px; }
 .grade-select { width: auto; min-width: 128px; padding: 4px 7px; font-size: 12px; border-radius: 7px; }
 .badge.grade { background: rgba(188,140,255,.12); color: var(--purple); border-color: rgba(188,140,255,.4); }
+
+/* Domains tab (#17825/#17837/#17848) */
+.domain-test-input { flex: 1 1 320px; min-width: 220px; }
+.domain-test-result { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg3); border: 1px solid var(--border); font-size: 12.5px; color: var(--text); word-break: break-word; }
+.domain-test-result[data-result="trusted"] { border-color: rgba(63,185,80,.5); color: var(--green); }
+.domain-test-result[data-result="blocked"] { border-color: rgba(248,81,73,.5); color: #ff7b72; }
+.domain-test-result[data-result="none"] { border-color: rgba(210,153,34,.5); color: var(--amber); }
+.domain-test-result[data-result="invalid"] { border-color: rgba(248,81,73,.4); color: #ff7b72; }
+.domain-form input[type="text"] { min-width: 200px; }
+.domain-pattern-preview { margin-top: 8px; font-size: 12.5px; color: var(--accent); }
+.domain-filters { flex-wrap: wrap; }
+.domain-filters .filter-label { font-size: 11px; color: var(--muted); margin-left: 4px; }
+.domain-filters input[type="search"] { min-width: 200px; flex: 1 1 200px; }
+.domain-scope-select { padding: 4px 6px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg3); color: var(--text-strong); font-size: 12px; }
 .vis-cell { white-space: nowrap; }
 .vis-cell .grade-select { margin-left: 6px; }
 #gradesTable input[type="text"] { padding: 5px 8px; font-size: 12.5px; }

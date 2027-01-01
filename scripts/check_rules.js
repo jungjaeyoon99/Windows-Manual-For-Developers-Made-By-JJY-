@@ -267,9 +267,10 @@ function checkFirestoreGrammar(fsRaw) {
     (fsRaw.match(/staffShareCapBypass\(\)/g) || []).length >= 4);
   check('shareLinks create has an isAdmin() bypass branch before eligibility/quota gates',
     /match\s+\/shareLinks\/\{shareId\}\s*\{[\s\S]*?allow\s+create:[\s\S]{0,1400}\(isAdmin\(\)\s*\|\|\s*\(request\.resource\.data\.createdAt/.test(fsRaw));
-  check('admin-only activity soft delete: validActivitySoftDelete + update/delete rules on activity_codes, activity_views, shareVisits',
+  check('admin-only activity soft delete: validActivitySoftDelete + update/delete rules on activity_codes, activity_views, activity_redirects, shareVisits',
     /function\s+validActivitySoftDelete\(before, after\)/.test(fsRaw) &&
-    (fsRaw.match(/allow\s+update:\s*if\s+isAdmin\(\)\s*&&\s*validActivitySoftDelete\(resource\.data, request\.resource\.data\)/g) || []).length === 3 &&
+    (fsRaw.match(/allow\s+update:\s*if\s+isAdmin\(\)\s*&&\s*validActivitySoftDelete\(resource\.data, request\.resource\.data\)/g) || []).length === 4 &&
+    /match\s+\/users\/\{uid\}\/activity_redirects\/\{logId\}\s*\{[\s\S]*?allow\s+update:\s*if\s+isAdmin\(\)\s*&&\s*validActivitySoftDelete\(resource\.data, request\.resource\.data\)[\s\S]*?allow\s+delete:\s*if\s+isAdmin\(\);/.test(fsRaw) &&
     /match\s+\/shareVisits\/\{visitId\}[\s\S]*?allow\s+create:\s*if\s+\(isAdmin\(\)\s*\|\|\s*!lockdownOn\(\)\)[\s\S]*?allow\s+update:\s*if\s+isAdmin\(\)[\s\S]*?allow\s+delete:\s*if\s+isAdmin\(\);/.test(fsRaw));
   check('logs stay append-only immutable (allow update, delete: if false) even for admin',
     /match\s+\/logs\/\{logId\}\s*\{[\s\S]*?allow\s+update,\s+delete:\s*if\s+false/.test(fsRaw));
@@ -309,6 +310,34 @@ function checkFirestoreGrammar(fsRaw) {
       var m = fsRaw.match(re);
       return !!m && /isAdmin\(\)/.test(m[0]);
     }));
+
+  // ── 2027-01 #17825/#17837/#17848: trusted/blocked domains (AdGuard-style scopes) + redirect activity ──
+  check('trustedDomains/main/hosts/{hostId}: signed-in read, admin-only validated create/update, admin-only delete',
+    (function () {
+      const i = fsRaw.indexOf('match /trustedDomains/{docId}/hosts/{hostId}');
+      if (i < 0) return false;
+      const blk = fsRaw.slice(i, fsRaw.indexOf('\n    }', i));
+      return /allow get, list: if docId == 'main' && isSignedIn\(\);/.test(blk)
+        && /allow create: if docId == 'main'\s*&& isAdmin\(\)\s*&& validDomainRule\(hostId, request\.resource\.data\);/.test(blk)
+        && /allow update: if docId == 'main'\s*&& isAdmin\(\)\s*&& validDomainRule\(hostId, request\.resource\.data\)/.test(blk)
+        && /allow delete: if docId == 'main' && isAdmin\(\);/.test(blk);
+    })());
+  check('validDomainHostText: normalized lowercase hostname only (no wildcard, no scheme, no slash, no ..)',
+    fsRaw.indexOf('function validDomainHostText(h)') >= 0
+      && fsRaw.indexOf("h.matches('^[a-z0-9][a-z0-9.-]*[.][a-z0-9][a-z0-9.-]*[a-z0-9]$')") >= 0
+      && fsRaw.indexOf("!h.matches('.*[.][.].*')") >= 0);
+  check('trustedDomains update keeps host/scope/addedAt/addedBy immutable (identity pinned to docId)',
+    /request\.resource\.data\.host == resource\.data\.host[\s\S]{0,160}request\.resource\.data\.scope == resource\.data\.scope[\s\S]{0,200}request\.resource\.data\.addedAt == resource\.data\.addedAt[\s\S]{0,120}request\.resource\.data\.addedBy == resource\.data\.addedBy/.test(fsRaw));
+  check('activity_redirects: owner/admin read; owner create validated; non-admin cannot write admin_override; admin-only soft/hard delete',
+    /match\s+\/users\/\{uid\}\/activity_redirects\/\{logId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\);/.test(fsRaw) &&
+    /activity_redirects\/\{logId\}[\s\S]{0,700}request\.resource\.data\.redirectMode != 'admin_override'/.test(fsRaw));
+  check('validRedirectLog: redirectMode enum direct|confirmed|blocked|admin_override + trusted/blocked/policy consistency + https? url only',
+    /d\.redirectMode in \['direct', 'confirmed', 'blocked', 'admin_override'\]/.test(fsRaw) &&
+    fsRaw.indexOf("d.url.matches('^https?://')") >= 0 &&
+    /d\.redirectMode == 'direct'[\s\S]{0,120}d\.trusted == true && d\.blocked == false && d\.policy == 'trusted'/.test(fsRaw) &&
+    /d\.redirectMode == 'admin_override'[\s\S]{0,120}d\.trusted == false && d\.blocked == true && d\.policy == 'blocked'/.test(fsRaw));
+  check('logs action grammar allows link.redirect and link.redirect_blocked',
+    /d\.action\.matches\('\^\(auth\|post\|code\|share\|link\|admin\|security\)\[\.\]\[a-z_\.\]\+\$'\)/.test(fsRaw));
 
   check('query analyzer: zero resource.data.get(...) / != / negated resource conditions in ALL allow list (and read) rules',
     analyzeListRuleAst(engine.getRuleAst()).length === 0, JSON.stringify(analyzeListRuleAst(engine.getRuleAst()).slice(0, 5)));
@@ -1116,6 +1145,127 @@ function runFsSimulation(fsEngine) {
   expect('admin', 'admin restores soft-deleted shareVisits allowed', update('admin', 'shareVisits/v-u-1', edit(delVisit, { deleted: false, deletedAt: 0, deletedBy: '' }), visitSoftDocs), true);
   expect('admin', 'admin hard deletes shareVisits allowed', del('admin', 'shareVisits/v-u-1', actDocs), true);
   expect('admin', 'admin soft-delete activity_codes with extra changed field denied', update('admin', 'users/uid-user/activity_codes/c1', edit(delCode, { postId: 'p3-other' }), actDocs), false);
+
+  /* ══ #17825/#17837/#17848: trusted/blocked domain rules (AdGuard-style scopes) + redirect activity ══ */
+  setGroup('fs:domains_redirects');
+  const mkDomain = (host, scope, policy, extra) => Object.assign({
+    host: host, policy: policy, scope: scope, note: '', deleted: false,
+    addedAt: NOW2, addedBy: 'uid-admin', deletedAt: 0, deletedBy: '',
+  }, extra || {});
+  const domPath = (host, scope) => 'trustedDomains/main/hosts/' + host + '__' + scope;
+  const mkRedirect = (extra) => Object.assign({
+    postId: 'p1', postTitle: 'Title', url: 'https://example.com/page', host: 'example.com',
+    linkKind: 'tool', linkLabel: 'Example tool', trusted: true, blocked: false, policy: 'trusted',
+    redirectMode: 'direct', matchedRule: 'example.com__exact', redirectedAt: NOW2,
+    userAgent: 'Mozilla/5.0 Test', cookieId: 'cookie-abc-12345',
+  }, extra || {});
+  const D0 = (() => {
+    const dd = clone(D);
+    dd[domPath('example.com', 'exact')] = mkDomain('example.com', 'exact', 'trusted');
+    dd[domPath('example.com', 'subdomains_only')] = mkDomain('example.com', 'subdomains_only', 'blocked');
+    dd[domPath('blocked.test', 'include_subdomains')] = mkDomain('blocked.test', 'include_subdomains', 'blocked');
+    dd[domPath('docs.example.com', 'exact')] = mkDomain('docs.example.com', 'exact', 'trusted');
+    dd[domPath('gone.test', 'exact')] = mkDomain('gone.test', 'exact', 'trusted', { deleted: true, deletedAt: NOW2, deletedBy: 'uid-admin' });
+    dd['users/uid-user/activity_redirects/redir-user-1'] = mkRedirect();
+    dd['users/uid-other/activity_redirects/redir-other-1'] = mkRedirect({ redirectMode: 'confirmed', trusted: false, policy: 'unlisted', matchedRule: '', host: 'unknown.test', url: 'https://unknown.test/x' });
+    return dd;
+  })();
+  const dget = (roleKey, p) => get(roleKey, p, D0);
+  const dlist = (roleKey, col) => list(roleKey, col, D0);
+  const dcreate = (roleKey, p, data, docs) => create(roleKey, p, data, docs || D0);
+  const dupdate = (roleKey, p, after, docs) => update(roleKey, p, after, docs || D0);
+  const ddel = (roleKey, p, docs) => del(roleKey, p, docs || D0);
+  // read access: signed-in users read the rule list (fail-safe UI), anon denied, subadmin cannot write
+  expect('domains', 'anon get domain rule denied', dget('anon', domPath('example.com', 'exact')), false);
+  expect('domains', 'anon list domain rules denied', dlist('anon', 'trustedDomains/main/hosts'), false);
+  expect('domains', 'signed-in user get domain rule allowed', dget('user', domPath('example.com', 'exact')), true);
+  expect('domains', 'signed-in user list domain rules allowed', dlist('user', 'trustedDomains/main/hosts'), true);
+  expect('domains', 'pending signed-in list domain rules allowed', dlist('pending', 'trustedDomains/main/hosts'), true);
+  expect('domains', 'subadmin list domain rules allowed (read only)', dlist('subadmin', 'trustedDomains/main/hosts'), true);
+  expect('domains', 'admin list domain rules allowed', dlist('admin', 'trustedDomains/main/hosts'), true);
+  // create: admin only + validated + coexisting scopes
+  expect('domains', 'admin creates exact trusted rule allowed', dcreate('admin', domPath('learn.microsoft.com', 'exact'), mkDomain('learn.microsoft.com', 'exact', 'trusted')), true);
+  expect('domains', 'admin creates subdomains_only blocked rule for SAME host allowed (coexists as separate doc id)', dcreate('admin', domPath('learn.microsoft.com', 'subdomains_only'), mkDomain('learn.microsoft.com', 'subdomains_only', 'blocked')), true);
+  expect('domains', 'admin creates include_subdomains trusted rule allowed', dcreate('admin', domPath('github.com', 'include_subdomains'), mkDomain('github.com', 'include_subdomains', 'trusted')), true);
+  expect('domains', 'admin create wildcard host *.example.com denied', dcreate('admin', domPath('*.example.com', 'exact'), mkDomain('*.example.com', 'exact', 'trusted')), false);
+  expect('domains', 'admin create uppercase host denied', dcreate('admin', domPath('Example.com', 'exact'), mkDomain('Example.com', 'exact', 'trusted')), false);
+  expect('domains', 'admin create host with scheme denied', dcreate('admin', domPath('https://example.org', 'exact'), mkDomain('https://example.org', 'exact', 'trusted')), false);
+  expect('domains', 'admin create host with slash/path denied', dcreate('admin', domPath('example.org/path', 'exact'), mkDomain('example.org/path', 'exact', 'trusted')), false);
+  expect('domains', 'admin create host without dot denied', dcreate('admin', domPath('localhost', 'exact'), mkDomain('localhost', 'exact', 'trusted')), false);
+  expect('domains', 'admin create host with consecutive dots denied', dcreate('admin', domPath('a..b.com', 'exact'), mkDomain('a..b.com', 'exact', 'trusted')), false);
+  expect('domains', 'admin create docId not matching host__scope denied', dcreate('admin', domPath('example.org', 'exact'), mkDomain('example.org', 'subdomains_only', 'trusted')), false);
+  expect('domains', 'admin create bad policy allowed-value denied', dcreate('admin', domPath('example.org', 'exact'), mkDomain('example.org', 'exact', 'allow')), false);
+  expect('domains', 'admin create bad scope denied', dcreate('admin', domPath('example.org', 'wildcard'), mkDomain('example.org', 'wildcard', 'trusted')), false);
+  expect('domains', 'admin create note > 200 chars denied', dcreate('admin', domPath('example.org', 'exact'), mkDomain('example.org', 'exact', 'trusted', { note: 'x'.repeat(201) })), false);
+  expect('domains', 'admin create extra field denied', dcreate('admin', domPath('example.org', 'exact'), mkDomain('example.org', 'exact', 'trusted', { extra: 1 })), false);
+  expect('domains', 'admin create deleted=true with deletedAt 0 denied', dcreate('admin', domPath('example.org', 'exact'), mkDomain('example.org', 'exact', 'trusted', { deleted: true })), false);
+  expect('domains', 'admin create with spoofed addedBy empty denied', dcreate('admin', domPath('example.org', 'exact'), mkDomain('example.org', 'exact', 'trusted', { addedBy: '' })), false);
+  expect('domains', 'subadmin create domain rule denied', dcreate('subadmin', domPath('example.org', 'exact'), mkDomain('example.org', 'exact', 'trusted', { addedBy: 'uid-sub' })), false);
+  expect('domains', 'user create domain rule denied', dcreate('user', domPath('example.org', 'exact'), mkDomain('example.org', 'exact', 'trusted', { addedBy: 'uid-user' })), false);
+  expect('domains', 'pending create domain rule denied', dcreate('pending', domPath('example.org', 'exact'), mkDomain('example.org', 'exact', 'trusted', { addedBy: 'uid-pending' })), false);
+  expect('domains', 'anon create domain rule denied', dcreate('anon', domPath('example.org', 'exact'), mkDomain('example.org', 'exact', 'trusted')), false);
+  // update: policy toggle / note / soft delete / restore; identity immutable; non-admin denied
+  expect('domains', 'admin toggles policy trusted->blocked allowed', dupdate('admin', domPath('example.com', 'exact'), mkDomain('example.com', 'exact', 'blocked')), true);
+  expect('domains', 'admin edits note allowed', dupdate('admin', domPath('example.com', 'exact'), mkDomain('example.com', 'exact', 'trusted', { note: 'verified' })), true);
+  expect('domains', 'admin soft-deletes rule allowed', dupdate('admin', domPath('example.com', 'exact'), mkDomain('example.com', 'exact', 'trusted', { deleted: true, deletedAt: NOW2, deletedBy: 'uid-admin' })), true);
+  expect('domains', 'admin soft-delete with spoofed deletedBy denied', dupdate('admin', domPath('example.com', 'exact'), mkDomain('example.com', 'exact', 'trusted', { deleted: true, deletedAt: NOW2, deletedBy: 'uid-user' })), false);
+  expect('domains', 'admin restore soft-deleted rule allowed', dupdate('admin', domPath('gone.test', 'exact'), mkDomain('gone.test', 'exact', 'trusted', { deleted: false, deletedAt: 0, deletedBy: '' })), true);
+  expect('domains', 'admin changing host key denied (identity pinned)', dupdate('admin', domPath('example.com', 'exact'), mkDomain('other.com', 'exact', 'trusted')), false);
+  expect('domains', 'admin changing scope key denied (identity pinned)', dupdate('admin', domPath('example.com', 'exact'), mkDomain('example.com', 'subdomains_only', 'trusted')), false);
+  expect('domains', 'admin changing addedBy denied (identity pinned)', dupdate('admin', domPath('example.com', 'exact'), mkDomain('example.com', 'exact', 'trusted', { addedBy: 'uid-user' })), false);
+  expect('domains', 'admin update bad policy denied', dupdate('admin', domPath('example.com', 'exact'), mkDomain('example.com', 'exact', 'allow')), false);
+  expect('domains', 'subadmin update domain rule denied', dupdate('subadmin', domPath('example.com', 'exact'), mkDomain('example.com', 'exact', 'blocked')), false);
+  expect('domains', 'user update domain rule denied', dupdate('user', domPath('example.com', 'exact'), mkDomain('example.com', 'exact', 'blocked')), false);
+  expect('domains', 'anon update domain rule denied', dupdate('anon', domPath('example.com', 'exact'), mkDomain('example.com', 'exact', 'blocked')), false);
+  expect('domains', 'admin hard deletes domain rule allowed', ddel('admin', domPath('example.com', 'exact')), true);
+  expect('domains', 'subadmin delete domain rule denied', ddel('subadmin', domPath('example.com', 'exact')), false);
+  expect('domains', 'user delete domain rule denied', ddel('user', domPath('example.com', 'exact')), false);
+  expect('domains', 'anon delete domain rule denied', ddel('anon', domPath('example.com', 'exact')), false);
+  // activity_redirects read/create/update/delete
+  expect('redirects', 'owner reads own redirect activity allowed', dget('user', 'users/uid-user/activity_redirects/redir-user-1'), true);
+  expect('redirects', 'owner lists own redirect activity allowed', dlist('user', 'users/uid-user/activity_redirects'), true);
+  expect('redirects', 'user reads another users redirect activity denied', dget('user', 'users/uid-other/activity_redirects/redir-other-1'), false);
+  expect('redirects', 'user lists another users redirect activity denied', dlist('user', 'users/uid-other/activity_redirects'), false);
+  expect('redirects', 'subadmin cannot list another users redirect activity (not admin)', dlist('subadmin', 'users/uid-user/activity_redirects'), false);
+  expect('redirects', 'admin reads any redirect activity allowed', dget('admin', 'users/uid-user/activity_redirects/redir-user-1'), true);
+  expect('redirects', 'admin lists any users redirect activity allowed', dlist('admin', 'users/uid-user/activity_redirects'), true);
+  expect('redirects', 'anon reads redirect activity denied', dget('anon', 'users/uid-user/activity_redirects/redir-user-1'), false);
+  expect('redirects', 'anon lists redirect activity denied', dlist('anon', 'users/uid-user/activity_redirects'), false);
+  expect('redirects', 'owner creates direct (trusted) redirect row allowed', create('user', 'users/uid-user/activity_redirects/r-new-1', mkRedirect(), D0), true);
+  expect('redirects', 'owner creates confirmed (unlisted) redirect row allowed', create('user', 'users/uid-user/activity_redirects/r-new-2', mkRedirect({ redirectMode: 'confirmed', trusted: false, policy: 'unlisted', matchedRule: '', host: 'unknown.test', url: 'https://unknown.test/a' }), D0), true);
+  expect('redirects', 'owner creates blocked attempt row allowed', create('user', 'users/uid-user/activity_redirects/r-new-3', mkRedirect({ redirectMode: 'blocked', trusted: false, blocked: true, policy: 'blocked', matchedRule: 'example.com__subdomains_only' }), D0), true);
+  expect('redirects', 'user creating admin_override row denied', create('user', 'users/uid-user/activity_redirects/r-new-4', mkRedirect({ redirectMode: 'admin_override', trusted: false, blocked: true, policy: 'blocked', matchedRule: 'blocked.test__include_subdomains' }), D0), false);
+  expect('redirects', 'subadmin creating admin_override row denied', create('subadmin', 'users/uid-sub/activity_redirects/r-new-5', mkRedirect({ redirectMode: 'admin_override', trusted: false, blocked: true, policy: 'blocked', matchedRule: 'blocked.test__include_subdomains' }), D0), false);
+  expect('redirects', 'admin creates admin_override row for self allowed', create('admin', 'users/uid-admin/activity_redirects/r-new-6', mkRedirect({ redirectMode: 'admin_override', trusted: false, blocked: true, policy: 'blocked', matchedRule: 'blocked.test__include_subdomains' }), D0), true);
+  expect('redirects', 'admin creates redirect row for another user allowed', create('admin', 'users/uid-other/activity_redirects/r-new-7', mkRedirect(), D0), true);
+  expect('redirects', 'user creates redirect row for someone else denied', create('user', 'users/uid-other/activity_redirects/r-new-8', mkRedirect(), D0), false);
+  expect('redirects', 'anon creates redirect row denied', create('anon', 'users/uid-user/activity_redirects/r-new-9', mkRedirect(), D0), false);
+  expect('redirects', 'bad redirectMode denied', create('user', 'users/uid-user/activity_redirects/r-bad-1', mkRedirect({ redirectMode: 'auto' }), D0), false);
+  expect('redirects', 'direct mode with trusted=false denied (consistency)', create('user', 'users/uid-user/activity_redirects/r-bad-2', mkRedirect({ trusted: false }), D0), false);
+  expect('redirects', 'confirmed mode claiming policy trusted denied', create('user', 'users/uid-user/activity_redirects/r-bad-3', mkRedirect({ redirectMode: 'confirmed', trusted: false, policy: 'trusted' }), D0), false);
+  expect('redirects', 'blocked mode without blocked=true denied', create('user', 'users/uid-user/activity_redirects/r-bad-4', mkRedirect({ redirectMode: 'blocked', trusted: false, blocked: false, policy: 'blocked' }), D0), false);
+  expect('redirects', 'blocked mode without matchedRule denied', create('user', 'users/uid-user/activity_redirects/r-bad-5', mkRedirect({ redirectMode: 'blocked', trusted: false, blocked: true, policy: 'blocked', matchedRule: '' }), D0), false);
+  expect('redirects', 'javascript: url denied (scheme bypass blocked)', create('user', 'users/uid-user/activity_redirects/r-bad-6', mkRedirect({ url: 'javascript:alert(1)' }), D0), false);
+  expect('redirects', 'wildcard host denied', create('user', 'users/uid-user/activity_redirects/r-bad-7', mkRedirect({ host: '*.example.com' }), D0), false);
+  expect('redirects', 'extra field denied', create('user', 'users/uid-user/activity_redirects/r-bad-8', mkRedirect({ extra: true }), D0), false);
+  expect('redirects', 'missing field denied', create('user', 'users/uid-user/activity_redirects/r-bad-9', (() => { const r = mkRedirect(); delete r.linkKind; return r; })(), D0), false);
+  expect('redirects', 'too-old redirectedAt denied', create('user', 'users/uid-user/activity_redirects/r-bad-10', mkRedirect({ redirectedAt: NOW2 - 700000 }), D0), false);
+  expect('redirects', 'bad linkKind denied', create('user', 'users/uid-user/activity_redirects/r-bad-11', mkRedirect({ linkKind: 'banner' }), D0), false);
+  expect('redirects', 'user cannot soft-delete own redirect row', update('user', 'users/uid-user/activity_redirects/redir-user-1', edit(D0['users/uid-user/activity_redirects/redir-user-1'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-user' }), D0), false);
+  expect('redirects', 'user cannot hard-delete own redirect row', del('user', 'users/uid-user/activity_redirects/redir-user-1', D0), false);
+  expect('redirects', 'subadmin cannot soft-delete redirect row', update('subadmin', 'users/uid-user/activity_redirects/redir-user-1', edit(D0['users/uid-user/activity_redirects/redir-user-1'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' }), D0), false);
+  expect('redirects', 'admin soft-deletes redirect row allowed', update('admin', 'users/uid-user/activity_redirects/redir-user-1', edit(D0['users/uid-user/activity_redirects/redir-user-1'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-admin' }), D0), true);
+  const redirDel = edit(D0['users/uid-user/activity_redirects/redir-user-1'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-admin' });
+  const redirDocs = Object.assign(clone(D0), { 'users/uid-user/activity_redirects/redir-user-1': redirDel });
+  expect('redirects', 'admin restores redirect row allowed', update('admin', 'users/uid-user/activity_redirects/redir-user-1', edit(redirDel, { deleted: false, deletedAt: 0, deletedBy: '' }), redirDocs), true);
+  expect('redirects', 'admin redirect soft-delete with extra field change denied', update('admin', 'users/uid-user/activity_redirects/redir-user-1', edit(redirDel, { redirectMode: 'confirmed' }), redirDocs), false);
+  expect('redirects', 'admin hard-deletes redirect row allowed', del('admin', 'users/uid-user/activity_redirects/redir-user-1', D0), true);
+  expect('redirects', 'subadmin hard-delete redirect row denied', del('subadmin', 'users/uid-user/activity_redirects/redir-user-1', D0), false);
+  // logs grammar: link.redirect & link.redirect_blocked accepted, unknown prefixes still denied
+  expect('redirects', 'logged-in user writes link.redirect log allowed', create('user', 'logs/l-link-1', mkLog('uid-user', EMAILS['uid-user'], 'user', 'link.redirect'), D0), true);
+  expect('redirects', 'logged-in user writes link.redirect_blocked log allowed', create('user', 'logs/l-link-2', mkLog('uid-user', EMAILS['uid-user'], 'user', 'link.redirect_blocked'), D0), true);
+  expect('redirects', 'unknown log action prefix still denied', create('user', 'logs/l-link-3', mkLog('uid-user', EMAILS['uid-user'], 'user', 'evil.doSomething'), D0), false);
+  expect('redirects', 'admin writes admin.domain_add log allowed', create('admin', 'logs/l-link-4', mkLog('uid-admin', EMAILS['uid-admin'], 'admin', 'admin.domain_add'), D0), true);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -1511,6 +1661,10 @@ function runAdminAccessSweep(fsEngine) {
   D['taxonomy/main/categories/bcd'] = taxEntry('uid-admin');
   D['taxonomy/main/shells/cmd'] = taxEntry('uid-admin');
   D['gradeNames/main'] = gnames('uid-admin');
+  const mkDomainRule = (host, scope, policy, extra) => Object.assign({ host: host, policy: policy, scope: scope, note: '', deleted: false, addedAt: NOWA, addedBy: 'uid-admin', deletedAt: 0, deletedBy: '' }, extra || {});
+  const mkRedirectRow = (extra) => Object.assign({ postId: 'p1', postTitle: 'Title', url: 'https://example.com/page', host: 'example.com', linkKind: 'tool', linkLabel: 'Tool', trusted: true, blocked: false, policy: 'trusted', redirectMode: 'direct', matchedRule: 'example.com__exact', redirectedAt: NOWA, userAgent: 'UA', cookieId: 'cookie-abc-12345' }, extra || {});
+  D['trustedDomains/main/hosts/example.com__exact'] = mkDomainRule('example.com', 'exact', 'trusted');
+  D['users/uid-user/activity_redirects/a-redir'] = mkRedirectRow();
   D['shareQuota/uid-user/days/' + TODAYA] = { count: 5 };
   D['shareLinks/sh_active_0001'] = mkLink('uid-user', { clickCount: 3 });
 
@@ -1542,6 +1696,8 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin get logs/a-log allowed', aget('logs/a-log'), true);
   expect('admin get users/uid-user/activity_codes/a-code allowed', aget('users/uid-user/activity_codes/a-code'), true);
   expect('admin get users/uid-user/activity_views/a-view allowed', aget('users/uid-user/activity_views/a-view'), true);
+  expect('admin get trustedDomains/main/hosts/example.com__exact allowed', aget('trustedDomains/main/hosts/example.com__exact'), true);
+  expect('admin get users/uid-user/activity_redirects/a-redir allowed', aget('users/uid-user/activity_redirects/a-redir'), true);
 
   // ── LIST (query-proof): admin unfiltered list is provable on every list collection ──
   expect('admin list posts (no filter) allowed', alist('posts'), true);
@@ -1553,6 +1709,8 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin list logs allowed', alist('logs'), true);
   expect('admin list users/uid-user/activity_codes allowed', alist('users/uid-user/activity_codes'), true);
   expect('admin list users/uid-user/activity_views allowed', alist('users/uid-user/activity_views'), true);
+  expect('admin list trustedDomains/main/hosts allowed', alist('trustedDomains/main/hosts'), true);
+  expect('admin list users/uid-user/activity_redirects allowed', alist('users/uid-user/activity_redirects'), true);
   expect('admin list shareQuota/uid-user/days allowed', alist('shareQuota/uid-user/days'), true);
   expect('admin list taxonomy/main/categories allowed', alist('taxonomy/main/categories'), true);
   expect('admin list taxonomy/main/shells allowed', alist('taxonomy/main/shells'), true);
@@ -1566,6 +1724,8 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin create shareVisits (lockdown, visitorUid = admin uid) allowed', acreate('shareVisits/a-new-visit', mkVisit({ visitorUid: 'uid-admin' })), true);
   expect('admin create activity_codes for another user allowed', acreate('users/uid-other/activity_codes/a-new-code', mkCode()), true);
   expect('admin create activity_views for another user allowed', acreate('users/uid-other/activity_views/a-new-view', mkView()), true);
+  expect('admin create domain rule allowed (harsh state)', acreate('trustedDomains/main/hosts/new.test__exact', mkDomainRule('new.test', 'exact', 'blocked')), true);
+  expect('admin create redirect row for another user allowed', acreate('users/uid-other/activity_redirects/a-new-redir', mkRedirectRow()), true);
   expect('admin create taxonomy category allowed', acreate('taxonomy/main/categories/drivers2', taxEntry('uid-admin', { en: 'Drivers', ko: '드라이버', order: 6 })), true);
   expect('admin create taxonomy shell allowed', acreate('taxonomy/main/shells/zsh', taxEntry('uid-admin', { en: 'Zsh', ko: 'Zsh', order: 5 })), true);
   expect('admin create gradeNames/main allowed', acreate('gradeNames/main', gnames('uid-admin'), (() => { const dd = clone(D); delete dd['gradeNames/main']; return dd; })()), true);
@@ -1584,6 +1744,8 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin update shareVisits soft-delete allowed', aupdate('shareVisits/a-visit', edit(D['shareVisits/a-visit'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
   expect('admin update activity_codes soft-delete allowed', aupdate('users/uid-user/activity_codes/a-code', edit(D['users/uid-user/activity_codes/a-code'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
   expect('admin update activity_views soft-delete allowed', aupdate('users/uid-user/activity_views/a-view', edit(D['users/uid-user/activity_views/a-view'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
+  expect('admin update domain rule policy allowed', aupdate('trustedDomains/main/hosts/example.com__exact', mkDomainRule('example.com', 'exact', 'blocked')), true);
+  expect('admin update redirect row soft-delete allowed', aupdate('users/uid-user/activity_redirects/a-redir', edit(D['users/uid-user/activity_redirects/a-redir'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
 
   // ── DELETE: admin hard delete on every deletable collection ──
   expect('admin delete post allowed', adel('posts/a-g10-del'), true);
@@ -1596,6 +1758,8 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin delete shareVisits allowed', adel('shareVisits/a-visit'), true);
   expect('admin delete activity_codes allowed', adel('users/uid-user/activity_codes/a-code'), true);
   expect('admin delete activity_views allowed', adel('users/uid-user/activity_views/a-view'), true);
+  expect('admin delete domain rule allowed', adel('trustedDomains/main/hosts/example.com__exact'), true);
+  expect('admin delete redirect row allowed', adel('users/uid-user/activity_redirects/a-redir'), true);
 
   // ── documented immutable / Console-only exceptions (must stay closed even for admin) ──
   expect('EXCEPTION: roles remain Console-only (admin create denied)', acreate('roles/uid-user', { role: 'admin' }), false);
@@ -1615,6 +1779,11 @@ function runAdminAccessSweep(fsEngine) {
   check('harsh: user unfiltered users list DENIED', fsEngine.checkListQuery('users', [], ctx('g2')).allowed === false);
   check('harsh: subadmin unfiltered logs list DENIED', fsEngine.checkListQuery('logs', [], ctx('subadmin')).allowed === false);
   check('harsh: user update siteControl DENIED', fsEngine.checkUpdate('siteControl/state', D['siteControl/state'], ctl({ updatedBy: 'uid-g2' }), ctx('g2')).allowed === false);
+  check('harsh: subadmin create domain rule DENIED', fsEngine.checkCreate('trustedDomains/main/hosts/evil.test__exact', mkDomainRule('evil.test', 'exact', 'blocked', { addedBy: 'uid-sub' }), ctx('subadmin')).allowed === false);
+  check('harsh: subadmin update domain rule DENIED', fsEngine.checkUpdate('trustedDomains/main/hosts/example.com__exact', D['trustedDomains/main/hosts/example.com__exact'], mkDomainRule('example.com', 'exact', 'blocked'), ctx('subadmin')).allowed === false);
+  check('harsh: grade-2 user create admin_override redirect row DENIED', fsEngine.checkCreate('users/uid-g2/activity_redirects/x-override', mkRedirectRow({ redirectMode: 'admin_override', trusted: false, blocked: true, policy: 'blocked', matchedRule: 'example.com__exact' }), ctx('g2')).allowed === false);
+  check('harsh: subadmin reads user activity_redirects DENIED', fsEngine.checkListQuery('users/uid-g2/activity_redirects', [], ctx('subadmin')).allowed === false);
+  check('harsh: anon lists trustedDomains DENIED', fsEngine.checkListQuery('trustedDomains/main/hosts', [], { auth: null, now: NOWA, docs: D }).allowed === false);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
