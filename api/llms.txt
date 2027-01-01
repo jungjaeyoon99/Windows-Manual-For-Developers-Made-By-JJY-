@@ -1,0 +1,163 @@
+# Windows Manual For Developers — API
+
+> Windows Manual For Developers is a bilingual (English / 한국어) Windows command reference stored in Cloud Firestore (project `windows-manual-for-developers`). This API reads and updates that same live data with Firebase Authentication (REST) + Cloud Firestore (REST). There is no API server of ours: every request goes straight to Google's Firebase endpoints with the caller's own Firebase ID token, so the live Firestore security rules (approval, grade visibility, soft delete, lockdown / read-only, admin bypass) apply exactly as in the manual.
+
+Public documentation files (no data):
+- [Full reference](https://wm.jjy0205.site/api/docs.md): every endpoint, full post schema, permissions matrix, errors, AI-agent prompt
+- [OpenAPI 3.1](https://wm.jjy0205.site/api/openapi.json): machine-readable descriptor
+- [API portal](https://wm.jjy0205.site/api/): sign-in gated, with a live "Try it" console
+
+## Base URLs
+
+- Sign in (Identity Toolkit): `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU`
+- Refresh token (Secure Token): `https://securetoken.googleapis.com/v1/token?key=AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU`
+- Firestore REST v1 base: `https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents`
+- `AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU` is the project's public Firebase Web API key (already embedded in the manual's public JavaScript). It is not a user credential.
+
+## Authentication (login is required)
+
+1. Sign in with the user's Windows Manual email + password. The response has `localId` (uid), `idToken` (JWT, valid ~1 hour), `refreshToken`, `expiresIn` ("3600").
+
+```bash
+curl -s -X POST 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU' \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"YOUR_PASSWORD","returnSecureToken":true}'
+```
+
+2. Send `Authorization: Bearer <idToken>` on every Firestore request.
+3. Refresh when it expires (the refresh response uses snake_case: `id_token`, `refresh_token`, `expires_in`, `user_id`).
+
+```bash
+curl -s -X POST 'https://securetoken.googleapis.com/v1/token?key=AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU' \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data-urlencode 'grant_type=refresh_token' --data-urlencode 'refresh_token=YOUR_REFRESH_TOKEN'
+```
+
+Token expiry error: HTTP 401 `{"error":{"code":401,"status":"UNAUTHENTICATED"}}` -> refresh and retry.
+Wrong password: `error.message` is `EMAIL_NOT_FOUND` / `INVALID_PASSWORD` / `INVALID_LOGIN_CREDENTIALS`; `TOO_MANY_ATTEMPTS_TRY_LATER` -> wait.
+
+## Endpoints
+
+All Firestore URLs below are relative to the Firestore base URL above.
+
+### 1. List visible posts — POST `:runQuery`
+The `where` clause must match what the list rule proves for the caller's role.
+- Regular user (grade 1–8): `deleted == false AND minGrade <= <own grade>` (compositeFilter AND)
+- Sub-admin (grade 9): `minGrade <= 9` (includes soft-deleted)
+- Admin: no `where` clause (all posts, all grades, including soft-deleted)
+
+```bash
+# regular user, grade 2
+curl -s -X POST 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents:runQuery' \
+  -H 'Authorization: Bearer <ID_TOKEN>' -H 'Content-Type: application/json' \
+  -d '{"structuredQuery":{"from":[{"collectionId":"posts"}],"where":{"compositeFilter":{"op":"AND","filters":[{"fieldFilter":{"field":{"fieldPath":"deleted"},"op":"EQUAL","value":{"booleanValue":false}}},{"fieldFilter":{"field":{"fieldPath":"minGrade"},"op":"LESS_THAN_OR_EQUAL","value":{"integerValue":"2"}}}]}}}}'
+# sub-admin
+#   "where":{"fieldFilter":{"field":{"fieldPath":"minGrade"},"op":"LESS_THAN_OR_EQUAL","value":{"integerValue":"9"}}}
+# admin:   "structuredQuery":{"from":[{"collectionId":"posts"}]}
+```
+
+Response: array of `{"document": {name, fields, createTime, updateTime}, "readTime": ...}`; the last element may have only `readTime` — keep entries that have `document`. The post id is the last segment of `document.name`. Optional `"limit": N`.
+
+### 2. Get one post — GET `/posts/{postId}`
+
+```bash
+curl -s 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/user-owned-post' \
+  -H 'Authorization: Bearer <ID_TOKEN>'
+```
+
+### 3. Create a post — POST `/posts?documentId={postId}`
+Admin (any valid post) or an approved creator with `restrictions.canCreate: true` (authorUid = own uid, minGrade <= own grade, not readOnly/lockdown). Body is a Document resource `{"fields": {...}}` with ALL 24 post fields. Timestamps are epoch-millisecond integers; on create `createdAt == updatedAt`.
+
+```bash
+curl -s -X POST 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts?documentId=my-new-post' \
+  -H 'Authorization: Bearer <ID_TOKEN>' -H 'Content-Type: application/json' \
+  -d '{"fields":{"authorUid":{"stringValue":"<OWN_UID>"},"authorName":{"stringValue":"Your Name"},"category":{"stringValue":"system"},"shell":{"stringValue":"cmd"},"tags":{"arrayValue":{"values":[{"stringValue":"example"}]}},"title_en":{"stringValue":"Example command"},"title_ko":{"stringValue":"예시 명령"},"summary_en":{"stringValue":"Summary"},"summary_ko":{"stringValue":"요약"},"body_en":{"stringValue":"Body"},"body_ko":{"stringValue":"본문"},"codeBlocks":{"arrayValue":{"values":[{"mapValue":{"fields":{"id":{"stringValue":"cb1"},"label_en":{"stringValue":"Run it"},"label_ko":{"stringValue":"실행"},"shell":{"stringValue":"cmd"},"code":{"stringValue":"echo hello"},"recoveryOption":{"stringValue":"none"},"recoveryCode":{"stringValue":""}}}}]}},"toolLinks":{"arrayValue":{}},"confer":{"arrayValue":{}},"qa":{"arrayValue":{}},"viewCount":{"integerValue":"0"},"copyCount":{"integerValue":"0"},"deleted":{"booleanValue":false},"deletedAt":{"integerValue":"0"},"deletedBy":{"stringValue":""},"createdAt":{"integerValue":"<NOW_MS>"},"updatedAt":{"integerValue":"<NOW_MS>"},"isSeed":{"booleanValue":false},"minGrade":{"integerValue":"1"}}}'
+```
+
+### 4. Update / soft-delete / restore — PATCH `/posts/{postId}?updateMask.fieldPaths=...`
+
+```bash
+# edit fields (repeat updateMask.fieldPaths per field; always send the mask)
+curl -s -X PATCH 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/my-new-post?updateMask.fieldPaths=title_en&updateMask.fieldPaths=updatedAt' \
+  -H 'Authorization: Bearer <ID_TOKEN>' -H 'Content-Type: application/json' \
+  -d '{"fields":{"title_en":{"stringValue":"Revised"},"updatedAt":{"integerValue":"<NOW_MS>"}}}'
+
+# soft delete (author of the post, or sub-admin / admin) — only these 4 keys may change
+curl -s -X PATCH 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/my-new-post?updateMask.fieldPaths=deleted&updateMask.fieldPaths=deletedAt&updateMask.fieldPaths=deletedBy&updateMask.fieldPaths=updatedAt' \
+  -H 'Authorization: Bearer <ID_TOKEN>' -H 'Content-Type: application/json' \
+  -d '{"fields":{"deleted":{"booleanValue":true},"deletedAt":{"integerValue":"<NOW_MS>"},"deletedBy":{"stringValue":"<OWN_UID>"},"updatedAt":{"integerValue":"<NOW_MS>"}}}'
+
+# restore (sub-admin / admin only)
+#   deleted=false, deletedAt=0, deletedBy="" with the same 4-field mask
+# hard delete: DELETE /posts/{postId} — admin only
+```
+
+### 5. Site metadata
+- GET `/siteControl/state` — public. `readOnly, lockdown, autoApproveSignup, dailyShareLimit, maintenanceMessage, updatedAt, updatedBy`
+- GET `/gradeNames/main` — signed in. `names {"1".."10": {en, ko}}, updatedAt, updatedBy`
+- GET `/taxonomy/main/categories` and `/taxonomy/main/shells` — public collection lists; each entry `{en, ko, order, deleted, updatedAt, updatedBy}` (id = last segment of `name`)
+- GET `/trustedDomains/main/hosts` — signed in; doc id `<host>__<scope>`, fields `host, policy (trusted|blocked), scope (exact|subdomains_only|include_subdomains), note, deleted, addedAt, addedBy, deletedAt, deletedBy`
+- GET `/users/{uid}` — own document or staff: `email, displayName, status (pending|approved|rejected), lang, restrictions{canCreate,canShare,canEditOwn,banned,timeoutUntil}, grade (1–8; admin 10, sub-admin 9), createdAt, lastSeenAt, lastUserAgent, approvedBy, approvedAt`
+- GET `/roles/{uid}` — own document or staff. **404 is normal for a regular user** (missing = role `user`). `{"role": "admin" | "subadmin"}`
+
+### 6. Audit log and own activity
+- POST `/logs?documentId={logId}` — append-only; admin can read, nobody can edit/delete. Fields: `actorUid (=uid), actorEmail (=token email), actorRole (user|subadmin|admin), action (^(auth|post|code|share|link|admin|security)[.][a-z_.]+$), targetType, targetId, meta (string <=4000), userAgent, cookieId (8–64 chars), createdAt (within 10 min of now)`
+- GET `/users/{uid}/activity_codes`, `/users/{uid}/activity_views`, `/users/{uid}/activity_redirects` — owner or admin; list returns `{"documents": [...]}`
+
+### 7. Signed-out public reads
+- GET `/shareLinks/{shareId}` — public (no token). Also public: `siteControl/state`, `taxonomy/main/categories|shells`. Signed-out callers count as Grade 1 in rules, but sign in for anything else.
+
+## Firestore typed values (conversion)
+
+Every field is wrapped: `stringValue`, `integerValue` (a STRING holding an int64), `doubleValue`, `booleanValue`, `nullValue`, `timestampValue`, `arrayValue.values[]`, `mapValue.fields`, `referenceValue`. Empty array = `{"arrayValue": {}}`.
+
+```js
+function fromFsValue(v) {
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('booleanValue' in v) return Boolean(v.booleanValue);
+  if ('nullValue' in v) return null;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('arrayValue' in v) return ((v.arrayValue && v.arrayValue.values) || []).map(fromFsValue);
+  if ('mapValue' in v) return fromFsFields((v.mapValue && v.mapValue.fields) || {});
+  if ('referenceValue' in v) return v.referenceValue.split('/').pop();
+  return null;
+}
+function fromFsFields(fields) {
+  var out = {};
+  Object.keys(fields || {}).forEach(function (k) { out[k] = fromFsValue(fields[k]); });
+  return out;
+}
+```
+
+Plain -> typed: strings `{"stringValue": s}`, booleans `{"booleanValue": b}`, integers `{"integerValue": String(n)}`, arrays `{"arrayValue": {"values": [...]}}`, objects `{"mapValue": {"fields": {...}}}`.
+
+## Post data fields (`posts/{postId}` — all 24 required)
+
+`authorUid` (string, 1–64, your own uid), `authorName` (1–100), `category` (taxonomy id: ^[a-z0-9][a-z0-9_-]*$, active taxonomy/main/categories entry, or built-in bcd|recovery|system|tools|compare|general), `shell` (active taxonomy/main/shells entry or built-in cmd|powershell|both|tool), `tags` (list <=20), `title_en`, `title_ko` (1–200), `summary_en`, `summary_ko` (<=600), `body_en`, `body_ko` (<=20000, Markdown), `codeBlocks` (<=20) of `{id, label_en, label_ko, shell, code, recoveryOption: recoverable|irreversible|none, recoveryCode}` — recoveryOption is MANDATORY on every block and recoveryCode must be non-empty when recoverable, `toolLinks` (<=20) of `{name, url, desc_en, desc_ko}`, `confer` (<=20) of `{title, url, part_en, part_ko}`, `qa` (<=30) of `{q_en, q_ko, a_en, a_ko}`, `viewCount` (0 on create), `copyCount` (0 on create), `deleted` (false), `deletedAt` (0), `deletedBy` (""), `createdAt` (epoch ms, = updatedAt on create, within now-10min..now+5s), `updatedAt` (epoch ms, >= stored value on update, <= now+5s), `isSeed` (false for normal posts; true only for admin-authored official seed posts), `minGrade` (int 1–10; lowest grade that can read; non-admin may set <= own grade).
+
+## Roles and grades
+
+- `admin` — role doc `roles/{uid}.role == "admin"`; fixed grade 10; bypasses every gate, may write anything.
+- `subadmin` — `roles/{uid}.role == "subadmin"`; fixed grade 9; may list `minGrade <= 9` and soft-delete/restore posts, approve plain users' status; cannot edit content, read logs, or manage site settings.
+- `user` — no roles doc; grade = `users/{uid}.grade` (int 1–8, missing = 1); may read posts with `minGrade <= grade` (not deleted, not lockdown); approved users with `canCreate` may create their own posts; authors may edit/soft-delete their own live posts.
+- `pending` / `rejected` / `banned` / timed-out accounts and lockdown are gated in the manual UI and the API portal; rules additionally require `approved` (+ `canCreate` / `canShare`) for creating posts and share links.
+- Admin is unrestricted everywhere; only exceptions: `roles/{uid}` is Console-only and an admin account's `restrictions` map is immutable.
+
+## Errors (`{"error": {"code": <http>, "message": ..., "status": ...}}`)
+
+- 401 `UNAUTHENTICATED` — missing / expired / invalid ID token -> refresh with Secure Token.
+- 403 `PERMISSION_DENIED` — security rules rejected the request: wrong query shape for your role, grade < minGrade, soft-deleted post, lockdown, wrong role for the write, or a write body that does not match the rule's exact field set.
+- 400 `FAILED_PRECONDITION` — query needs a composite index (message has a Firebase Console link); use the documented query shape for your role.
+- 404 `NOT_FOUND` — no such document (`roles/{uid}` 404 = regular user).
+- 400 `INVALID_ARGUMENT` — malformed body (e.g. integerValue not a numeric string, missing `fields` wrapper).
+- 429 `RESOURCE_EXHAUSTED` — Firestore quota / rate limit; back off.
+
+## Limits
+
+No API server, no per-user API quota: requests count against the Firebase project's Firestore quota. Share-link creation is capped for plain users by `siteControl/state.dailyShareLimit` (admin / sub-admin unlimited). Use `"limit": N` in `structuredQuery` to bound result sets.
+
+## Example AI-agent prompt
+
+> You are using the Windows Manual For Developers API (https://wm.jjy0205.site/api/). Read https://wm.jjy0205.site/api/llms.txt first. Ask the user for their Windows Manual email and password, sign in with Firebase Identity Toolkit, keep the returned idToken in memory only, and send it as `Authorization: Bearer <idToken>` on every Firestore REST call. To list posts, use the `where` clause that matches the account's role and grade. Convert Firestore typed values to plain JSON before answering. Never print the password, idToken or refreshToken. If the user asks you to publish or edit a post, first confirm with them, then use the documented create (POST /posts?documentId=...) or PATCH (updateMask) requests with the full 24-field schema; a create or edit is live immediately.

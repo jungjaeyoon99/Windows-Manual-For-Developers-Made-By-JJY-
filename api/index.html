@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>API Portal — Windows Manual For Developers</title>
+<meta name="description" content="REST API portal for Windows Manual For Developers — Firebase Auth + Cloud Firestore REST endpoints, ready-to-copy requests and a live Try it console. Sign-in required.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com">
+<link rel="icon" href="../assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d1117; --bg2:#010409; --panel:#161b22; --panel2:#1c2128; --border:#30363d; --border-soft:#21262d;
+  --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --accent-soft:rgba(88,166,255,.14);
+  --green:#3fb950; --green-soft:rgba(63,185,80,.14); --red:#f85149; --red-soft:rgba(248,81,73,.14);
+  --amber:#d29922; --amber-soft:rgba(210,153,34,.14); --purple:#bc8cff; --purple-soft:rgba(188,140,255,.14);
+  --mono:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{scroll-behavior:smooth; scroll-padding-top:76px}
+html,body{margin:0; padding:0; max-width:100%}
+body{background:var(--bg); color:var(--text); font-family:var(--sans); font-size:15px; line-height:1.62; min-height:100vh; display:flex; flex-direction:column; -webkit-font-smoothing:antialiased; overflow-wrap:anywhere}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3,h4{line-height:1.3; margin:0 0 8px}
+code{font-family:var(--mono); font-size:.86em; background:rgba(110,118,129,.25); padding:1px 6px; border-radius:5px; overflow-wrap:anywhere}
+pre.code{background:var(--bg2); border:1px solid var(--border-soft); border-radius:10px; padding:13px 15px; overflow-x:auto; max-width:100%; font-family:var(--mono); font-size:12.5px; line-height:1.6; margin:8px 0 12px; white-space:pre; color:#d6e2f0; tab-size:2}
+pre.code code{background:none; padding:0; font-size:inherit; overflow-wrap:normal}
+
+/* ── top bar ── */
+.api-topbar{position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 22px; background:rgba(13,17,23,.94); backdrop-filter:blur(8px); border-bottom:1px solid var(--border-soft)}
+.brand{display:flex; align-items:center; gap:11px; color:var(--text); text-decoration:none; min-width:0}
+.brand:hover{text-decoration:none}
+.brand .logo{display:block; border-radius:9px; flex:0 0 auto}
+.brand-text{font-weight:700; font-size:16px; letter-spacing:-.01em; display:flex; flex-direction:column; line-height:1.15; white-space:nowrap}
+.brand-text small{font-weight:500; font-size:11.5px; color:var(--accent); letter-spacing:.04em; text-transform:uppercase}
+.topbar-right{display:flex; align-items:center; gap:10px; min-width:0}
+.who{font-size:12.5px; color:var(--muted); font-family:var(--mono); max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+/* ── buttons ── */
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:8px 15px; border-radius:9px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-family:var(--sans); font-size:13.5px; font-weight:600; cursor:pointer; text-decoration:none; transition:border-color .15s, background .15s, transform .08s; line-height:1.25}
+.btn:hover{border-color:#8b949e; text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.55; cursor:progress}
+.btn.primary{background:#238636; border-color:#2ea043; color:#fff}
+.btn.primary:hover{background:#2ea043}
+.btn.ghost{background:transparent}
+.btn.small{min-height:34px; padding:5px 11px; font-size:12.5px}
+.btn.block{display:flex; width:100%}
+.copy-btn{display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:4px 11px; border-radius:7px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-family:var(--mono); font-size:11.5px; font-weight:600; cursor:pointer; white-space:nowrap}
+.copy-btn:hover{border-color:#8b949e}
+
+/* ── layout ── */
+.api-shell{width:100%; max-width:1060px; margin:0 auto; padding:26px 22px 60px; flex:1 0 auto}
+.card{background:var(--panel); border:1px solid var(--border-soft); border-radius:14px; padding:22px 24px; margin-bottom:18px; max-width:100%}
+.card > :last-child{margin-bottom:0}
+.sub{color:var(--muted); font-size:13.5px; margin:0 0 12px}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+.kicker{font-size:11.5px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; color:var(--accent); margin:0 0 6px}
+
+/* ── gate ── */
+.gate-wrap{display:flex; justify-content:center; padding-top:18px}
+.gate-card{width:100%; max-width:430px; background:var(--panel); border:1px solid var(--border-soft); border-radius:16px; padding:30px 28px; text-align:center; margin:0 auto}
+.gate-logo{display:block; margin:0 auto 10px; border-radius:14px}
+.gate-card h1{font-size:21px; margin-bottom:6px}
+.gate-sub{color:var(--muted); font-size:13.5px; margin:0 0 18px}
+.gate-card form{text-align:left}
+.field{margin-bottom:14px}
+.field label{display:block; font-size:12.5px; font-weight:600; color:var(--muted); margin-bottom:6px}
+.field input{width:100%; min-height:44px; padding:10px 13px; border-radius:9px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-family:var(--sans); font-size:15px}
+.field input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
+.form-error{background:var(--red-soft); border:1px solid rgba(248,81,73,.35); color:#ff7b72; border-radius:9px; padding:9px 12px; font-size:13px; margin:0 0 12px}
+.gate-note{font-size:12px; color:var(--muted); margin:16px 0 0; line-height:1.55}
+.gate-icon{font-size:40px; margin-bottom:6px}
+.gate-actions{display:flex; justify-content:center; gap:10px; margin-top:16px; flex-wrap:wrap}
+
+/* ── hero ── */
+.hero h1{font-size:28px; letter-spacing:-.02em; margin-bottom:6px}
+.hero p{color:var(--muted); margin:0; max-width:760px}
+.toc{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
+.toc a{display:inline-flex; align-items:center; min-height:34px; padding:4px 12px; border-radius:999px; border:1px solid var(--border); background:var(--panel2); font-size:12.5px; font-weight:600; color:var(--text)}
+.toc a:hover{border-color:var(--accent); text-decoration:none}
+
+/* ── ai box ── */
+.ai-box{border-color:rgba(88,166,255,.35); background:linear-gradient(180deg, rgba(88,166,255,.09), rgba(22,27,34,.0) 70%), var(--panel)}
+.ai-head{font-weight:700; font-size:15.5px; margin-bottom:4px}
+.link-row{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+.pill{display:inline-flex; align-items:center; min-height:36px; padding:5px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); font-family:var(--mono); font-size:12.5px; color:var(--accent)}
+
+/* ── session ── */
+.session-card{border-color:rgba(63,185,80,.32)}
+.session-grid{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom:14px}
+.session-grid .k{display:block; font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:3px}
+.session-grid .v{font-size:14px; font-weight:600; overflow-wrap:anywhere}
+.badge{display:inline-block; font-family:var(--mono); font-size:12px; font-weight:600; padding:2px 9px; border-radius:999px; border:1px solid var(--border); background:var(--panel2)}
+.badge[data-role="admin"]{color:#ff7b72; border-color:rgba(248,81,73,.45); background:var(--red-soft)}
+.badge[data-role="subadmin"]{color:var(--amber); border-color:rgba(210,153,34,.45); background:var(--amber-soft)}
+.badge[data-role="user"]{color:var(--accent); border-color:rgba(88,166,255,.4); background:var(--accent-soft)}
+.session-actions{display:flex; flex-wrap:wrap; align-items:center; gap:9px}
+.token-box{font-size:13px; color:var(--muted); margin-right:auto}
+.token-box b{color:var(--green); font-size:14px}
+.token-box b.expired{color:var(--red)}
+.inline-msg{margin-top:10px; font-size:13px; padding:8px 12px; border-radius:9px; background:var(--accent-soft); border:1px solid rgba(88,166,255,.3); color:#9ecbff}
+.inline-msg.error{background:var(--red-soft); border-color:rgba(248,81,73,.35); color:#ff7b72}
+
+/* ── tables ── */
+.table-wrap{overflow-x:auto; max-width:100%; border:1px solid var(--border-soft); border-radius:10px}
+table.tbl{width:100%; border-collapse:collapse; font-size:13px; min-width:520px}
+table.tbl th, table.tbl td{padding:9px 12px; text-align:left; border-bottom:1px solid var(--border-soft); vertical-align:top}
+table.tbl th{background:var(--panel2); font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600}
+table.tbl tr:last-child td{border-bottom:none}
+table.tbl td code{white-space:nowrap}
+
+/* ── endpoints ── */
+.endpoint{background:var(--panel); border:1px solid var(--border-soft); border-radius:14px; padding:22px 24px; margin-bottom:18px; max-width:100%}
+.endpoint h3{font-size:18px; display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:4px}
+.m{display:inline-block; font-family:var(--mono); font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:6px; border:1px solid var(--border); letter-spacing:.03em; white-space:nowrap}
+.m-get{color:var(--green); border-color:rgba(63,185,80,.45); background:var(--green-soft)}
+.m-post{color:var(--accent); border-color:rgba(88,166,255,.45); background:var(--accent-soft)}
+.m-patch{color:var(--amber); border-color:rgba(210,153,34,.45); background:var(--amber-soft)}
+.m-del{color:var(--red); border-color:rgba(248,81,73,.4); background:var(--red-soft)}
+.url-line{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0 12px; padding:9px 12px; background:var(--bg2); border:1px solid var(--border-soft); border-radius:9px; max-width:100%}
+.url-line code{background:none; padding:0; font-size:12.5px; color:#d6e2f0; min-width:0; overflow-wrap:anywhere}
+.url-line .sp{flex:1 1 auto}
+.code-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 0 0}
+.code-label{font-size:11.5px; color:var(--muted); font-family:var(--mono); letter-spacing:.02em}
+.rules-note{font-size:13px; color:var(--muted); background:rgba(110,118,129,.09); border-left:3px solid var(--border); border-radius:0 8px 8px 0; padding:8px 12px; margin:10px 0 12px}
+.rules-note b{color:var(--text); font-weight:600}
+ul.plain{margin:6px 0 10px; padding-left:20px}
+ul.plain li{margin-bottom:4px}
+
+/* ── try it ── */
+.try-block{border:1px solid var(--border-soft); border-radius:11px; padding:14px 16px; margin-bottom:12px; background:rgba(1,4,9,.35)}
+.try-head{display:flex; flex-wrap:wrap; gap:9px; align-items:center}
+.try-head input{flex:1 1 240px; min-width:0; min-height:44px; padding:9px 12px; border-radius:9px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-family:var(--mono); font-size:13px}
+.try-head input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
+.try-result{background:var(--bg2); border:1px solid var(--border-soft); border-radius:9px; padding:11px 13px; margin-top:10px; font-family:var(--mono); font-size:12.5px; white-space:pre-wrap; overflow-wrap:anywhere; max-height:420px; overflow:auto}
+#tryListResult{margin-top:10px}
+.try-result.error{color:#ff7b72; border-color:rgba(248,81,73,.3)}
+.try-stat{font-weight:600; color:var(--green); margin-bottom:6px; font-family:var(--mono); font-size:12.5px}
+ol.try-titles{margin:4px 0 10px; padding-left:22px; font-family:var(--sans); font-size:13.5px}
+ol.try-titles li{margin-bottom:4px}
+ol.try-titles .tid{font-family:var(--mono); font-size:11.5px; color:var(--muted); margin-left:6px}
+details summary{cursor:pointer; font-size:12.5px; color:var(--accent); font-weight:600; min-height:32px; display:inline-flex; align-items:center}
+.try-code-wrap{margin-top:6px}
+
+/* ── footer ── */
+.site-footer{flex:0 0 auto; text-align:center; padding:22px 16px 28px; color:var(--muted); font-size:12.5px; border-top:1px solid var(--border-soft); background:rgba(13,17,23,.6)}
+
+@media (max-width:760px){
+  .api-topbar{padding:10px 14px}
+  .api-shell{padding:16px 14px 48px}
+  .card, .endpoint{padding:16px 15px}
+  .hero h1{font-size:22px}
+  .session-grid{grid-template-columns:repeat(2, minmax(0, 1fr))}
+  .btn{min-height:44px}
+  .btn.small{min-height:44px}
+  .copy-btn{min-height:44px; padding:6px 12px}
+  .toc a{min-height:44px}
+  .pill{min-height:44px}
+  .who{max-width:120px}
+  .gate-card{padding:24px 18px}
+  .session-actions .btn{flex:1 1 auto}
+  .token-box{flex:1 1 100%}
+  details summary{min-height:44px}
+}
+</style>
+</head>
+<body>
+
+<header class="api-topbar">
+  <a class="brand" id="brandLink" href="../" aria-label="Windows Manual home">
+    <img class="logo" src="../assets/logo.png" alt="Windows Manual logo" width="36" height="36">
+    <span class="brand-text">Windows Manual<small>API Portal</small></span>
+  </a>
+  <div class="topbar-right">
+    <span class="who" id="topUser" hidden></span>
+    <button type="button" class="btn small ghost" id="langBtn" aria-label="Toggle language">한국어</button>
+  </div>
+</header>
+
+<main class="api-shell">
+
+  <!-- ── Sign-in gate ────────────────────────────────────────────── -->
+  <section id="apiGate" class="gate-wrap" aria-labelledby="gateTitle">
+    <div class="gate-card">
+      <img src="../assets/logo.png" alt="" class="gate-logo" width="60" height="60">
+      <h1 id="gateTitle" data-i18n="gate.title">API Portal — Sign in</h1>
+      <p class="gate-sub" data-i18n="gate.sub">Sign in with your Windows Manual account. The API reference and the Try it console open after you sign in, because every Firestore request runs with your own Firebase ID token.</p>
+      <form id="apiSigninForm" novalidate>
+        <div class="field">
+          <label for="apiEmail" data-i18n="gate.email">Email</label>
+          <input id="apiEmail" type="email" maxlength="254" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="apiPassword" data-i18n="gate.password">Password</label>
+          <input id="apiPassword" type="password" maxlength="128" autocomplete="current-password" required>
+        </div>
+        <div id="apiSigninError" class="form-error" role="alert" hidden></div>
+        <button type="submit" class="btn primary block" id="apiSigninBtn" data-i18n="gate.signIn">Sign In</button>
+      </form>
+      <p class="gate-note" data-i18n="gate.note">Your ID token stays in this page's memory only — it is never written to localStorage or cookies, and it disappears when you reload or sign out. The documentation files (llms.txt, docs.md, openapi.json) are public; the live requests need this sign-in.</p>
+    </div>
+  </section>
+
+  <!-- ── Maintenance / lockdown gate ─────────────────────────────── -->
+  <section id="apiMaintenance" class="gate-wrap" hidden>
+    <div class="gate-card">
+      <div class="gate-icon">🛠</div>
+      <h1 data-i18n="maint.title">Under maintenance</h1>
+      <p class="gate-sub" id="apiMaintMsg"></p>
+      <div class="gate-actions">
+        <button type="button" class="btn ghost" id="apiMaintSignOut" data-i18n="access.signOut">Sign out / switch account</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Account status gate (pending / rejected / banned / timeout) ── -->
+  <section id="apiAccessGate" class="gate-wrap" hidden>
+    <div class="gate-card">
+      <div class="gate-icon" id="apiAccessIcon">⏳</div>
+      <h1 id="apiAccessTitle"></h1>
+      <p class="gate-sub" id="apiAccessText"></p>
+      <div class="gate-actions">
+        <button type="button" class="btn ghost" id="apiAccessSignOut" data-i18n="access.signOut">Sign out / switch account</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Docs (only shown after a successful, allowed sign-in) ───── -->
+  <div id="apiDocs" hidden>
+
+    <section class="card hero">
+      <p class="kicker">Windows Manual For Developers · REST API v1</p>
+      <h1 data-i18n="hero.title">Windows Manual API</h1>
+      <p data-i18n="hero.text">Everything here runs on Firebase Authentication (REST) and Cloud Firestore (REST) — no server of ours in between. Every request carries your own Firebase ID token, so the live Firestore security rules (approval status, grade visibility, soft-delete, lockdown / read-only mode, admin bypass) apply exactly as they do in the manual.</p>
+      <nav class="toc" aria-label="Sections">
+        <a href="#sec-ai" data-i18n="toc.ai">AI files</a>
+        <a href="#sec-session" data-i18n="toc.session">Your session</a>
+        <a href="#sec-base" data-i18n="toc.base">Base URLs</a>
+        <a href="#sec-auth" data-i18n="toc.auth">Auth flow</a>
+        <a href="#ep-list" data-i18n="toc.list">List posts</a>
+        <a href="#ep-get" data-i18n="toc.get">Get post</a>
+        <a href="#ep-create" data-i18n="toc.create">Create post</a>
+        <a href="#ep-update" data-i18n="toc.update">Update / delete</a>
+        <a href="#ep-meta" data-i18n="toc.meta">Site metadata</a>
+        <a href="#ep-logs" data-i18n="toc.logs">Logs &amp; activity</a>
+        <a href="#tryIt" data-i18n="toc.try">Try it</a>
+        <a href="#sec-errors" data-i18n="toc.errors">Errors</a>
+      </nav>
+    </section>
+
+    <!-- AI agent instructions -->
+    <section class="card ai-box" id="sec-ai">
+      <div class="ai-head">🤖 <span data-i18n="ai.title">Using an AI assistant? Give it /api/llms.txt first.</span></div>
+      <p class="sub" data-i18n="ai.text">/api/llms.txt is a compact plain-text guide to every endpoint and field. /api/docs.md is the full human + AI reference, and /api/openapi.json is a machine-readable OpenAPI 3.1 descriptor. All three files are public and contain no data.</p>
+      <div class="link-row" id="docsLinks">
+        <a class="pill" href="llms.txt" target="_blank" rel="noopener">/api/llms.txt</a>
+        <a class="pill" href="openapi.json" target="_blank" rel="noopener">/api/openapi.json</a>
+        <a class="pill" href="docs.md" target="_blank" rel="noopener">/api/docs.md</a>
+      </div>
+    </section>
+
+    <!-- Session card -->
+    <section class="card session-card" id="sec-session" aria-live="polite">
+      <p class="kicker" data-i18n="session.kicker">Your session</p>
+      <div class="session-grid">
+        <div><span class="k" data-i18n="session.email">Signed in as</span><span class="v" id="sessionEmail">—</span></div>
+        <div><span class="k" data-i18n="session.role">Role</span><span class="v"><span class="badge" id="sessionRole" data-role="user">user</span></span></div>
+        <div><span class="k" data-i18n="session.grade">Grade</span><span class="v" id="sessionGrade">—</span></div>
+        <div><span class="k" data-i18n="session.uid">UID</span><span class="v mono" id="sessionUid" style="font-size:12px">—</span></div>
+      </div>
+      <div class="session-actions">
+        <span class="token-box"><span data-i18n="session.token">ID token expires in</span> <b id="tokenCountdown" class="mono">—</b></span>
+        <button type="button" class="btn" id="copyTokenBtn" data-i18n="session.copyToken">Copy my ID token</button>
+        <button type="button" class="btn" id="refreshTokenBtn" data-i18n="session.refresh">Refresh token</button>
+        <button type="button" class="btn ghost" id="apiSignOutBtn" data-i18n="session.signOut">Sign out</button>
+      </div>
+      <div id="sessionMsg" class="inline-msg" hidden></div>
+    </section>
+
+    <!-- Base URLs -->
+    <section class="card" id="sec-base">
+      <p class="kicker" data-i18n="base.kicker">Reference</p>
+      <h2 data-i18n="base.title">Base URLs</h2>
+      <p class="sub" data-i18n="base.sub">One public Firebase Web API key identifies the project (it is already embedded in the manual's public JavaScript — it is not a user credential). Every data call also needs <code>Authorization: Bearer &lt;ID token&gt;</code>.</p>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th data-i18n="base.thWhat">What</th><th>URL</th></tr></thead>
+          <tbody>
+            <tr><td><b>Firebase Auth</b><br><span class="muted">sign in (Identity Toolkit)</span></td><td><code id="u-auth">https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU</code> <button type="button" class="copy-btn" data-copy="u-auth" data-i18n="btn.copy">Copy</button></td></tr>
+            <tr><td><b>Secure Token</b><br><span class="muted">refresh ID token</span></td><td><code id="u-token">https://securetoken.googleapis.com/v1/token?key=AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU</code> <button type="button" class="copy-btn" data-copy="u-token" data-i18n="btn.copy">Copy</button></td></tr>
+            <tr><td><b>Firestore REST v1</b><br><span class="muted">all data reads &amp; writes</span></td><td><code id="u-fs">https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents</code> <button type="button" class="copy-btn" data-copy="u-fs" data-i18n="btn.copy">Copy</button></td></tr>
+            <tr><td><b>API key</b></td><td><code>AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU</code></td></tr>
+            <tr><td><b>Project ID</b></td><td><code>windows-manual-for-developers</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Auth flow -->
+    <section class="card" id="sec-auth">
+      <p class="kicker">Authentication</p>
+      <h2 data-i18n="auth.title">Auth flow — get an ID token</h2>
+      <p class="sub" data-i18n="auth.sub">Sign in with the same email and password you use on the manual. The response carries an <code>idToken</code> (a JWT, valid about 1 hour), your <code>localId</code> (= your uid) and a <code>refreshToken</code>.</p>
+
+      <div class="code-head"><span class="code-label">1 · Sign in — POST accounts:signInWithPassword</span><button type="button" class="copy-btn" data-copy="c-signin" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-signin">curl -s -X POST 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU' \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"YOUR_PASSWORD","returnSecureToken":true}'</pre>
+
+      <div class="code-head"><span class="code-label">Response · 200</span><button type="button" class="copy-btn" data-copy="c-signin-res" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-signin-res">{
+  "kind": "identitytoolkit#VerifyPasswordResponse",
+  "localId": "&lt;your uid&gt;",
+  "email": "you@example.com",
+  "displayName": "Your Name",
+  "idToken": "&lt;JWT — valid ~1 hour&gt;",
+  "registered": true,
+  "refreshToken": "&lt;long-lived refresh token&gt;",
+  "expiresIn": "3600"
+}</pre>
+
+      <div class="code-head"><span class="code-label">2 · Refresh — POST securetoken.googleapis.com/v1/token</span><button type="button" class="copy-btn" data-copy="c-refresh" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-refresh">curl -s -X POST 'https://securetoken.googleapis.com/v1/token?key=AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU' \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data-urlencode 'grant_type=refresh_token' \
+  --data-urlencode 'refresh_token=YOUR_REFRESH_TOKEN'</pre>
+      <p class="sub" data-i18n="auth.refreshRes">The refresh response uses snake_case: read <code>id_token</code> (the new JWT), <code>refresh_token</code>, <code>expires_in</code> (seconds) and <code>user_id</code>.</p>
+
+      <div class="code-head"><span class="code-label">3 · Call Firestore — send the token as a Bearer header</span><button type="button" class="copy-btn" data-copy="c-bearer" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-bearer">Authorization: Bearer &lt;idToken&gt;
+Content-Type: application/json</pre>
+
+      <div class="table-wrap" style="margin-top:14px">
+        <table class="tbl">
+          <thead><tr><th>Identity Toolkit <code>error.message</code></th><th data-i18n="auth.thMean">Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>EMAIL_NOT_FOUND</code> / <code>INVALID_PASSWORD</code> / <code>INVALID_LOGIN_CREDENTIALS</code></td><td data-i18n="auth.e-wrong">Wrong email or password.</td></tr>
+            <tr><td><code>TOO_MANY_ATTEMPTS_TRY_LATER</code></td><td data-i18n="auth.e-many">Too many attempts — wait and retry.</td></tr>
+            <tr><td><code>USER_DISABLED</code></td><td data-i18n="auth.e-disabled">The account is disabled.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="rules-note" data-i18n="auth.note"><b>Account gate.</b> This portal mirrors the manual's gate: pending / rejected / banned / timed-out accounts and lockdown mode are shown a gate card instead of the docs, and admins bypass every gate. Those gates are UI-level; the Firestore rules additionally require an <code>approved</code> account to create posts and share links.</p>
+    </section>
+
+    <h2 id="sec-endpoints" style="font-size:22px; margin:30px 0 4px" data-i18n="sec.endpoints">Endpoints</h2>
+    <p class="sub" data-i18n="sec.endpointsSub">All data endpoints sit under the Firestore REST base URL above. Request and response bodies use Firestore's typed-value wrapper (<code>{"stringValue": …}</code>, <code>{"integerValue": "42"}</code>, …).</p>
+
+    <!-- 1. List visible posts -->
+    <section class="endpoint" id="ep-list">
+      <h3><span class="m m-post">POST</span> 1 · List visible posts — <code>:runQuery</code></h3>
+      <p class="sub" data-i18n="ep.list.sub">Returns every post your account is allowed to list. The <code>where</code> clause must match the shape the Firestore list rule can prove for your role — that is why the query differs by role.</p>
+      <div class="url-line"><span class="m m-post">POST</span><code>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents:runQuery</code><span class="sp"></span><button type="button" class="copy-btn" data-copy="u-runquery" data-i18n="btn.copy">Copy</button></div>
+      <pre class="code" id="u-runquery" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents:runQuery</pre>
+
+      <div class="rules-note" data-i18n="ep.list.rules"><b>What the rules allow:</b> a regular user may list only where <code>deleted == false</code> <b>and</b> <code>minGrade &lt;= grade</code> while the site is not in lockdown (grade 1–8 from <code>users/{uid}.grade</code>; missing = 1). A sub-admin (grade 9) may list where <code>minGrade &lt;= 9</code> — soft-deleted posts included. An admin may query without any filter and sees every post, including soft-deleted ones and every grade.</div>
+
+      <div class="code-head"><span class="code-label" data-i18n="ep.list.lblUser">A · Regular user (grade 1–8) — deleted == false AND minGrade &lt;= your grade</span><button type="button" class="copy-btn" data-copy="c-q-user" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-q-user">{
+  "structuredQuery": {
+    "from": [{ "collectionId": "posts" }],
+    "where": {
+      "compositeFilter": {
+        "op": "AND",
+        "filters": [
+          { "fieldFilter": { "field": { "fieldPath": "deleted" }, "op": "EQUAL", "value": { "booleanValue": false } } },
+          { "fieldFilter": { "field": { "fieldPath": "minGrade" }, "op": "LESS_THAN_OR_EQUAL", "value": { "integerValue": "&lt;your grade&gt;" } } }
+        ]
+      }
+    }
+  }
+}</pre>
+
+      <div class="code-head"><span class="code-label" data-i18n="ep.list.lblSub">B · Sub-admin — minGrade &lt;= 9 (includes soft-deleted)</span><button type="button" class="copy-btn" data-copy="c-q-sub" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-q-sub">{
+  "structuredQuery": {
+    "from": [{ "collectionId": "posts" }],
+    "where": {
+      "fieldFilter": { "field": { "fieldPath": "minGrade" }, "op": "LESS_THAN_OR_EQUAL", "value": { "integerValue": "9" } }
+    }
+  }
+}</pre>
+
+      <div class="code-head"><span class="code-label" data-i18n="ep.list.lblAdmin">C · Admin — no where clause (everything, including soft-deleted)</span><button type="button" class="copy-btn" data-copy="c-q-admin" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-q-admin">{
+  "structuredQuery": {
+    "from": [{ "collectionId": "posts" }]
+  }
+}</pre>
+
+      <div class="code-head"><span class="code-label">curl · regular user (grade 2)</span><button type="button" class="copy-btn" data-copy="c-q-curl" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-q-curl">curl -s -X POST 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents:runQuery' \
+  -H 'Authorization: Bearer &lt;ID_TOKEN&gt;' \
+  -H 'Content-Type: application/json' \
+  -d '{"structuredQuery":{"from":[{"collectionId":"posts"}],"where":{"compositeFilter":{"op":"AND","filters":[{"fieldFilter":{"field":{"fieldPath":"deleted"},"op":"EQUAL","value":{"booleanValue":false}}},{"fieldFilter":{"field":{"fieldPath":"minGrade"},"op":"LESS_THAN_OR_EQUAL","value":{"integerValue":"2"}}}]}}}}'</pre>
+
+      <p class="sub" data-i18n="ep.list.resSub">Response — an array of <code>RunQueryResponse</code>. Each hit has a <code>document</code>; the last element is usually just <code>{"readTime": …}</code>, so filter for entries that carry <code>document</code>. The document id is the last segment of <code>document.name</code>.</p>
+      <div class="code-head"><span class="code-label">Response · 200</span><button type="button" class="copy-btn" data-copy="c-q-res" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-q-res">[
+  {
+    "document": {
+      "name": "projects/windows-manual-for-developers/databases/(default)/documents/posts/bcdedit-safeboot-minimal-network",
+      "fields": {
+        "title_en": { "stringValue": "bcdedit safeboot minimal / network — Force Windows into Safe Mode" },
+        "minGrade": { "integerValue": "1" },
+        "deleted": { "booleanValue": false },
+        "tags": { "arrayValue": { "values": [ { "stringValue": "bcdedit" } ] } },
+        "codeBlocks": { "arrayValue": { "values": [ { "mapValue": { "fields": { "code": { "stringValue": "bcdedit /set {current} safeboot minimal" } } } } ] } }
+      },
+      "createTime": "2027-01-01T00:00:00Z",
+      "updateTime": "2027-01-01T00:00:00Z"
+    },
+    "readTime": "2027-01-01T23:59:59.000Z"
+  }
+]</pre>
+      <p class="rules-note" data-i18n="ep.list.typed"><b>Firestore typed values.</b> Every field is wrapped: <code>stringValue</code>, <code>integerValue</code> (a string containing an int64), <code>doubleValue</code>, <code>booleanValue</code>, <code>nullValue</code>, <code>timestampValue</code>, <code>arrayValue.values[]</code>, <code>mapValue.fields</code>, <code>referenceValue</code>, <code>bytesValue</code>, <code>geoPointValue</code>. <code>integerValue</code> is a string so int64 values never lose precision. Convert with the helper below.</p>
+
+      <div class="code-head"><span class="code-label">JavaScript · typed values → plain JSON</span><button type="button" class="copy-btn" data-copy="c-js-conv" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-js-conv">function fromFsValue(v) {
+  if (!v || typeof v !== 'object') return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('booleanValue' in v) return Boolean(v.booleanValue);
+  if ('nullValue' in v) return null;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('arrayValue' in v) return ((v.arrayValue &amp;&amp; v.arrayValue.values) || []).map(fromFsValue);
+  if ('mapValue' in v) return fromFsFields((v.mapValue &amp;&amp; v.mapValue.fields) || {});
+  if ('referenceValue' in v) return String(v.referenceValue).split('/').pop();
+  if ('geoPointValue' in v) return { latitude: v.geoPointValue.latitude, longitude: v.geoPointValue.longitude };
+  return null;
+}
+function fromFsFields(fields) {
+  const out = {};
+  Object.keys(fields || {}).forEach(function (k) { out[k] = fromFsValue(fields[k]); });
+  return out;
+}
+function runRowsToPosts(rows) {
+  return rows.filter(function (r) { return r &amp;&amp; r.document; }).map(function (r) {
+    const post = fromFsFields(r.document.fields || {});
+    post.id = String(r.document.name).split('/').pop();
+    return post;
+  });
+}
+// const posts = runRowsToPosts(await res.json());</pre>
+
+      <div class="code-head"><span class="code-label">Python · typed values → plain dict</span><button type="button" class="copy-btn" data-copy="c-py-conv" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-py-conv">def from_fs_value(v):
+    if not isinstance(v, dict):
+        return None
+    if 'stringValue' in v: return v['stringValue']
+    if 'integerValue' in v: return int(v['integerValue'])
+    if 'doubleValue' in v: return float(v['doubleValue'])
+    if 'booleanValue' in v: return bool(v['booleanValue'])
+    if 'nullValue' in v: return None
+    if 'timestampValue' in v: return v['timestampValue']
+    if 'arrayValue' in v: return [from_fs_value(x) for x in v['arrayValue'].get('values', [])]
+    if 'mapValue' in v: return from_fs_fields(v['mapValue'].get('fields', {}))
+    if 'referenceValue' in v: return v['referenceValue'].rsplit('/', 1)[-1]
+    return None
+
+def from_fs_fields(fields):
+    return {k: from_fs_value(v) for k, v in (fields or {}).items()}
+
+def run_rows_to_posts(rows):
+    posts = []
+    for r in rows:
+        doc = (r or {}).get('document')
+        if not doc:
+            continue
+        post = from_fs_fields(doc.get('fields', {}))
+        post['id'] = doc['name'].rsplit('/', 1)[-1]
+        posts.append(post)
+    return posts</pre>
+    </section>
+
+    <!-- 2. Get one post -->
+    <section class="endpoint" id="ep-get">
+      <h3><span class="m m-get">GET</span> 2 · Get one post</h3>
+      <p class="sub" data-i18n="ep.get.sub">Reads a single document. Unlike <code>:runQuery</code> the response is the Document resource itself (not an array), still with the <code>fields</code> wrapper.</p>
+      <div class="url-line"><span class="m m-get">GET</span><code>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/{postId}</code><span class="sp"></span><button type="button" class="copy-btn" data-copy="u-getpost" data-i18n="btn.copy">Copy</button></div>
+      <pre class="code" id="u-getpost" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/{postId}</pre>
+      <pre class="code">curl -s 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/user-owned-post' \
+  -H 'Authorization: Bearer &lt;ID_TOKEN&gt;'</pre>
+      <div class="code-head"><span class="code-label">Response · 200</span><button type="button" class="copy-btn" data-copy="c-get-res" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-get-res">{
+  "name": "projects/windows-manual-for-developers/databases/(default)/documents/posts/user-owned-post",
+  "fields": {
+    "title_en": { "stringValue": "My test note" },
+    "title_ko": { "stringValue": "내 테스트 노트" },
+    "category": { "stringValue": "system" },
+    "shell": { "stringValue": "cmd" },
+    "minGrade": { "integerValue": "1" },
+    "deleted": { "booleanValue": false }
+  },
+  "createTime": "2027-01-01T00:00:00Z",
+  "updateTime": "2027-01-01T00:00:00Z"
+}</pre>
+      <div class="rules-note" data-i18n="ep.get.rules"><b>What the rules allow:</b> <code>admin</code> always; everyone else while the site is not in lockdown, the post is not soft-deleted, and your grade ≥ <code>minGrade</code>. A missing post returns <code>404 NOT_FOUND</code>; a denied read returns <code>403 PERMISSION_DENIED</code> (the API does not reveal which of the gates rejected you).</div>
+    </section>
+
+    <!-- 3. Create a manual post -->
+    <section class="endpoint" id="ep-create">
+      <h3><span class="m m-post">POST</span> 3 · Create a manual post (real-time publish)</h3>
+      <p class="sub" data-i18n="ep.create.sub">Creates <code>posts/{postId}</code> with the full 24-field schema the manual uses. The document id comes from the <code>documentId</code> query parameter (1–128 characters, no <code>/</code>; the manual uses lowercase slugs or auto ids). The body is a Document resource: <code>{"fields": { … }}</code>.</p>
+      <div class="url-line"><span class="m m-post">POST</span><code>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts?documentId={postId}</code><span class="sp"></span><button type="button" class="copy-btn" data-copy="u-createpost" data-i18n="btn.copy">Copy</button></div>
+      <pre class="code" id="u-createpost" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts?documentId={postId}</pre>
+      <div class="rules-note" data-i18n="ep.create.rules"><b>Who may create:</b> <b>admin</b> (any valid post; set <code>authorUid</code> to your own uid and <code>isSeed:true</code> only for official seeded posts — those also need <code>authorUid == your uid</code> and the admin role). An approved creator with <code>restrictions.canCreate: true</code> may also create while the site is not read-only or in lockdown — with <code>authorUid</code> = your uid, <code>minGrade</code> ≤ your grade, <code>viewCount</code>/<code>copyCount</code> 0, <code>deleted:false</code>, <code>deletedAt:0</code>, <code>deletedBy:""</code> and <code>createdAt == updatedAt</code> within 10 minutes of now.</div>
+      <div class="code-head"><span class="code-label">Request body · every one of the 24 post fields</span><button type="button" class="copy-btn" data-copy="c-create-body" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-create-body">{
+  "fields": {
+    "authorUid":   { "stringValue": "&lt;your uid&gt;" },
+    "authorName":  { "stringValue": "Your Name" },
+    "category":    { "stringValue": "system" },
+    "shell":       { "stringValue": "cmd" },
+    "tags":        { "arrayValue": { "values": [ { "stringValue": "example" }, { "stringValue": "예시" } ] } },
+    "title_en":    { "stringValue": "Example command — what it does" },
+    "title_ko":    { "stringValue": "예시 명령 — 하는 일" },
+    "summary_en":  { "stringValue": "One-paragraph summary in English." },
+    "summary_ko":  { "stringValue": "한국어 요약 한 단락." },
+    "body_en":     { "stringValue": "**What it does.** Markdown body in English." },
+    "body_ko":     { "stringValue": "**무엇을 하나요?** 한국어 본문." },
+    "codeBlocks":  { "arrayValue": { "values": [ { "mapValue": { "fields": {
+        "id":             { "stringValue": "cb1" },
+        "label_en":       { "stringValue": "Run it" },
+        "label_ko":       { "stringValue": "실행" },
+        "shell":          { "stringValue": "cmd" },
+        "code":           { "stringValue": "echo hello" },
+        "recoveryOption": { "stringValue": "none" },
+        "recoveryCode":   { "stringValue": "" }
+    } } } ] } },
+    "toolLinks":   { "arrayValue": {} },
+    "confer":      { "arrayValue": {} },
+    "qa":          { "arrayValue": {} },
+    "viewCount":   { "integerValue": "0" },
+    "copyCount":   { "integerValue": "0" },
+    "deleted":     { "booleanValue": false },
+    "deletedAt":   { "integerValue": "0" },
+    "deletedBy":   { "stringValue": "" },
+    "createdAt":   { "integerValue": "1767268800000" },
+    "updatedAt":   { "integerValue": "1767268800000" },
+    "isSeed":      { "booleanValue": false },
+    "minGrade":    { "integerValue": "1" }
+  }
+}</pre>
+      <p class="sub" data-i18n="ep.create.ts">Set <code>createdAt</code> and <code>updatedAt</code> to the same current epoch-millisecond timestamp (integers, e.g. <code>Date.now()</code>). An <code>arrayValue</code> with no items is <code>{"arrayValue": {}}</code>. Non-empty arrays go in <code>{"arrayValue": {"values": [ … ]}}</code>.</p>
+
+      <div class="table-wrap" style="margin-top:6px">
+        <table class="tbl">
+          <thead><tr><th data-i18n="ep.create.thField">Field</th><th data-i18n="ep.create.thType">Type / limit</th><th data-i18n="ep.create.thNote">Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>authorUid</code></td><td>string, 1–64</td><td data-i18n="f.authorUid">Your own uid (admin included).</td></tr>
+            <tr><td><code>authorName</code></td><td>string, 1–100</td><td data-i18n="f.authorName">Display name shown on the post.</td></tr>
+            <tr><td><code>category</code></td><td>taxonomy id</td><td data-i18n="f.category"><code>^[a-z0-9][a-z0-9_-]*$</code>, ≤ 30 chars; an active <code>taxonomy/main/categories/{id}</code> (deleted ≠ true) or built-in bcd, recovery, system, tools, compare, general while no doc exists.</td></tr>
+            <tr><td><code>shell</code></td><td>taxonomy id</td><td data-i18n="f.shell">An active <code>taxonomy/main/shells/{id}</code> or built-in cmd, powershell, both, tool.</td></tr>
+            <tr><td><code>tags</code></td><td>list, ≤ 20</td><td data-i18n="f.tags">Strings (EN + KO tags in the seed posts).</td></tr>
+            <tr><td><code>title_en</code>, <code>title_ko</code></td><td>string, 1–200</td><td data-i18n="f.title">Both are required.</td></tr>
+            <tr><td><code>summary_en</code>, <code>summary_ko</code></td><td>string, ≤ 600</td><td></td></tr>
+            <tr><td><code>body_en</code>, <code>body_ko</code></td><td>string, ≤ 20000</td><td data-i18n="f.body">Markdown body.</td></tr>
+            <tr><td><code>codeBlocks</code></td><td>list, ≤ 20</td><td data-i18n="f.codeBlocks"><code>{ id, label_en, label_ko, shell, code, recoveryOption, recoveryCode }</code> — <b>every block needs <code>recoveryOption</code></b>: <code>recoverable</code> (then <code>recoveryCode</code> must be non-empty), <code>irreversible</code> or <code>none</code>.</td></tr>
+            <tr><td><code>toolLinks</code></td><td>list, ≤ 20</td><td data-i18n="f.toolLinks"><code>{ name, url, desc_en, desc_ko }</code> (http/https URLs).</td></tr>
+            <tr><td><code>confer</code></td><td>list, ≤ 20</td><td data-i18n="f.confer"><code>{ title, url, part_en, part_ko }</code> — the <code>cf.</code> references.</td></tr>
+            <tr><td><code>qa</code></td><td>list, ≤ 30</td><td data-i18n="f.qa"><code>{ q_en, q_ko, a_en, a_ko }</code>.</td></tr>
+            <tr><td><code>viewCount</code>, <code>copyCount</code></td><td>number, 0–100000000</td><td data-i18n="f.counts">0 on create.</td></tr>
+            <tr><td><code>deleted</code></td><td>bool</td><td data-i18n="f.deleted"><code>false</code> on create.</td></tr>
+            <tr><td><code>deletedAt</code></td><td>number ≥ 0</td><td data-i18n="f.deletedAt"><code>0</code> on create.</td></tr>
+            <tr><td><code>deletedBy</code></td><td>string, ≤ 128</td><td data-i18n="f.deletedBy"><code>""</code> on create.</td></tr>
+            <tr><td><code>createdAt</code></td><td>epoch ms int &gt; 0</td><td data-i18n="f.createdAt">On create it must equal <code>updatedAt</code> and be within [now − 10 min, now + 5 s].</td></tr>
+            <tr><td><code>updatedAt</code></td><td>epoch ms int &gt; 0</td><td data-i18n="f.updatedAt">On update: ≥ the stored value and ≤ now + 5 s.</td></tr>
+            <tr><td><code>isSeed</code></td><td>bool</td><td data-i18n="f.isSeed"><code>true</code> = official seeded post (admin only, <code>authorUid</code> must be your uid). Use <code>false</code> for normal posts.</td></tr>
+            <tr><td><code>minGrade</code></td><td>int, 1–10</td><td data-i18n="f.minGrade">Lowest grade that may read the post (10 = admin only). Non-admins may only set ≤ their own grade.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sub" style="margin-top:10px" data-i18n="ep.create.note">The rules check the top-level shape and these limits; per-block requirements such as the mandatory <code>recoveryOption</code> are enforced by the manual's editor (and per copy record in <code>activity_codes</code>). An admin bypasses the field validation in rules, but keep the exact 24-key schema so the manual UI can display and edit the post.</p>
+
+      <div class="code-head"><span class="code-label">JavaScript · plain object → Firestore fields wrapper</span><button type="button" class="copy-btn" data-copy="c-to-fs" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-to-fs">function toFsValue(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'string') return { stringValue: v };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: v.length ? { values: v.map(toFsValue) } : {} };
+  if (typeof v === 'object') return { mapValue: { fields: toFsFields(v) } };
+  return { nullValue: null };
+}
+function toFsFields(obj) {
+  const fields = {};
+  Object.keys(obj).forEach(function (k) { if (obj[k] !== undefined) fields[k] = toFsValue(obj[k]); });
+  return fields;
+}
+// const res = await fetch(FS_BASE + '/posts?documentId=' + id, {
+//   method: 'POST',
+//   headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+//   body: JSON.stringify({ fields: toFsFields(post) })
+// });</pre>
+
+      <div class="code-head"><span class="code-label">curl · create (same JSON body as above)</span><button type="button" class="copy-btn" data-copy="c-create-curl" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-create-curl">curl -s -X POST 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts?documentId=my-new-manual-post' \
+  -H 'Authorization: Bearer &lt;ID_TOKEN&gt;' \
+  -H 'Content-Type: application/json' \
+  -d '{"fields":{"authorUid":{"stringValue":"&lt;your uid&gt;"},"authorName":{"stringValue":"Your Name"},"category":{"stringValue":"system"},"shell":{"stringValue":"cmd"},"tags":{"arrayValue":{}},"title_en":{"stringValue":"Example command"},"title_ko":{"stringValue":"예시 명령"},"summary_en":{"stringValue":"Summary"},"summary_ko":{"stringValue":"요약"},"body_en":{"stringValue":"Body"},"body_ko":{"stringValue":"본문"},"codeBlocks":{"arrayValue":{"values":[{"mapValue":{"fields":{"id":{"stringValue":"cb1"},"label_en":{"stringValue":"Run it"},"label_ko":{"stringValue":"실행"},"shell":{"stringValue":"cmd"},"code":{"stringValue":"echo hello"},"recoveryOption":{"stringValue":"none"},"recoveryCode":{"stringValue":""}}}}]}},"toolLinks":{"arrayValue":{}},"confer":{"arrayValue":{}},"qa":{"arrayValue":{}},"viewCount":{"integerValue":"0"},"copyCount":{"integerValue":"0"},"deleted":{"booleanValue":false},"deletedAt":{"integerValue":"0"},"deletedBy":{"stringValue":""},"createdAt":{"integerValue":"1767268800000"},"updatedAt":{"integerValue":"1767268800000"},"isSeed":{"booleanValue":false},"minGrade":{"integerValue":"1"}}}'</pre>
+      <p class="sub" data-i18n="ep.create.res">Response · 200 — the created Document resource (<code>name</code> ends in <code>/posts/my-new-manual-post</code>). It is live immediately: the manual's Manual tab and any AI query see it as soon as the write returns.</p>
+    </section>
+
+    <!-- 4. Update / soft-delete / restore -->
+    <section class="endpoint" id="ep-update">
+      <h3><span class="m m-patch">PATCH</span> 4 · Update, soft-delete or restore a post</h3>
+      <p class="sub" data-i18n="ep.update.sub"><code>PATCH …/documents/posts/{postId}</code> merges the fields named in <code>updateMask.fieldPaths</code> (repeat the parameter for each field). Fields that are not in the mask stay untouched. A PATCH <b>without</b> an update mask replaces the whole document, so always send the mask.</p>
+
+      <div class="rules-note" data-i18n="ep.update.rules"><b>What the rules allow:</b> an <b>admin</b> may update anything. The post's <b>author</b> may edit their own live post (must keep <code>authorUid</code>, <code>createdAt</code>, <code>viewCount</code>, <code>copyCount</code> unchanged, keep the full 24-key schema, and send <code>updatedAt</code> ≥ the stored value and ≤ now + 5 s) or soft-delete it. A <b>sub-admin</b> (and an author for their own post) may only change the four moderation keys <code>deleted</code>, <code>deletedAt</code>, <code>deletedBy</code>, <code>updatedAt</code>: soft-delete sets <code>deleted:true</code>, <code>deletedAt</code> &gt; 0, <code>deletedBy</code> = your uid. <b>Restore</b> (<code>deleted:false</code>, <code>deletedAt:0</code>, <code>deletedBy:""</code>) is staff-only (sub-admin / admin).</div>
+
+      <div class="code-head"><span class="code-label">A · Edit fields — PATCH with updateMask (all 24 fields = full content update)</span><button type="button" class="copy-btn" data-copy="c-patch" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-patch">curl -s -X PATCH 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/my-new-manual-post?updateMask.fieldPaths=title_en&amp;updateMask.fieldPaths=title_ko&amp;updateMask.fieldPaths=updatedAt' \
+  -H 'Authorization: Bearer &lt;ID_TOKEN&gt;' \
+  -H 'Content-Type: application/json' \
+  -d '{"fields":{"title_en":{"stringValue":"Example command — revised"},"title_ko":{"stringValue":"예시 명령 — 수정"},"updatedAt":{"integerValue":"&lt;now_ms&gt;"}}}'
+
+# Full content edit (what the manual editor sends): list every changed field in the mask,
+# or all 24 post fields (authorUid, authorName, category, shell, tags, title_en, title_ko,
+# summary_en, summary_ko, body_en, body_ko, codeBlocks, toolLinks, confer, qa, viewCount,
+# copyCount, deleted, deletedAt, deletedBy, createdAt, updatedAt, isSeed, minGrade) with the
+# complete {"fields": { … }} body from the create example.</pre>
+
+      <div class="code-head"><span class="code-label">B · Soft-delete (author or staff) — only the 4 moderation keys</span><button type="button" class="copy-btn" data-copy="c-softdel" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-softdel">curl -s -X PATCH 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/my-new-manual-post?updateMask.fieldPaths=deleted&amp;updateMask.fieldPaths=deletedAt&amp;updateMask.fieldPaths=deletedBy&amp;updateMask.fieldPaths=updatedAt' \
+  -H 'Authorization: Bearer &lt;ID_TOKEN&gt;' \
+  -H 'Content-Type: application/json' \
+  -d '{"fields":{"deleted":{"booleanValue":true},"deletedAt":{"integerValue":"&lt;now_ms&gt;"},"deletedBy":{"stringValue":"&lt;your uid&gt;"},"updatedAt":{"integerValue":"&lt;now_ms&gt;"}}}'</pre>
+
+      <div class="code-head"><span class="code-label">C · Restore (sub-admin / admin only)</span><button type="button" class="copy-btn" data-copy="c-restore" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-restore">curl -s -X PATCH 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/my-new-manual-post?updateMask.fieldPaths=deleted&amp;updateMask.fieldPaths=deletedAt&amp;updateMask.fieldPaths=deletedBy&amp;updateMask.fieldPaths=updatedAt' \
+  -H 'Authorization: Bearer &lt;ID_TOKEN&gt;' \
+  -H 'Content-Type: application/json' \
+  -d '{"fields":{"deleted":{"booleanValue":false},"deletedAt":{"integerValue":"0"},"deletedBy":{"stringValue":""},"updatedAt":{"integerValue":"&lt;now_ms&gt;"}}}'</pre>
+      <p class="sub" data-i18n="ep.update.del">A permanent hard delete is <code>DELETE …/documents/posts/{postId}</code> — admin only (<code>allow delete: if isAdmin()</code>). The manual's admin console performs it only after a password re-authentication and audits it; prefer the soft-delete above.</p>
+    </section>
+
+    <!-- 5. Site metadata -->
+    <section class="endpoint" id="ep-meta">
+      <h3><span class="m m-get">GET</span> 5 · Site metadata and taxonomy</h3>
+      <p class="sub" data-i18n="ep.meta.sub">Small read-only documents that describe the site's current state. Collection GETs return <code>{"documents": [ {name, fields, …} ]}</code>; the <code>documents</code> key is omitted when the collection is empty.</p>
+
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>Document / collection URL (after the Firestore base)</th><th data-i18n="ep.meta.thWho">Who may read</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET …/documents/siteControl/state</code> <button type="button" class="copy-btn" data-copy="u-meta1" data-i18n="btn.copy">Copy</button></td><td data-i18n="ep.meta.pub">Public (no token needed)</td></tr>
+            <tr><td><code>GET …/documents/gradeNames/main</code> <button type="button" class="copy-btn" data-copy="u-meta2" data-i18n="btn.copy">Copy</button></td><td data-i18n="ep.meta.signed">Any signed-in user</td></tr>
+            <tr><td><code>GET …/documents/taxonomy/main/categories</code> <button type="button" class="copy-btn" data-copy="u-meta3" data-i18n="btn.copy">Copy</button></td><td data-i18n="ep.meta.pub">Public (no token needed)</td></tr>
+            <tr><td><code>GET …/documents/taxonomy/main/shells</code> <button type="button" class="copy-btn" data-copy="u-meta4" data-i18n="btn.copy">Copy</button></td><td data-i18n="ep.meta.pub">Public (no token needed)</td></tr>
+            <tr><td><code>GET …/documents/trustedDomains/main/hosts</code> <button type="button" class="copy-btn" data-copy="u-meta5" data-i18n="btn.copy">Copy</button></td><td data-i18n="ep.meta.signed">Any signed-in user</td></tr>
+            <tr><td><code>GET …/documents/users/{uid}</code> <button type="button" class="copy-btn" data-copy="u-meta6" data-i18n="btn.copy">Copy</button></td><td data-i18n="ep.meta.self">Own document, or staff</td></tr>
+            <tr><td><code>GET …/documents/roles/{uid}</code> <button type="button" class="copy-btn" data-copy="u-meta7" data-i18n="btn.copy">Copy</button></td><td data-i18n="ep.meta.self">Own document, or staff · <b>404 is normal</b> for a regular user (missing = <code>user</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <pre class="code" id="u-meta1" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/siteControl/state</pre>
+      <pre class="code" id="u-meta2" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/gradeNames/main</pre>
+      <pre class="code" id="u-meta3" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/taxonomy/main/categories</pre>
+      <pre class="code" id="u-meta4" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/taxonomy/main/shells</pre>
+      <pre class="code" id="u-meta5" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/trustedDomains/main/hosts</pre>
+      <pre class="code" id="u-meta6" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/users/{uid}</pre>
+      <pre class="code" id="u-meta7" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/roles/{uid}</pre>
+
+      <div class="code-head"><span class="code-label">siteControl/state — response · 200</span><button type="button" class="copy-btn" data-copy="c-meta-res" data-i18n="btn.copy">Copy</button></div>
+<pre class="code" id="c-meta-res">{
+  "name": "projects/windows-manual-for-developers/databases/(default)/documents/siteControl/state",
+  "fields": {
+    "readOnly": { "booleanValue": false },
+    "lockdown": { "booleanValue": false },
+    "autoApproveSignup": { "booleanValue": false },
+    "dailyShareLimit": { "integerValue": "3" },
+    "maintenanceMessage": { "stringValue": "" },
+    "updatedAt": { "integerValue": "1767268800000" },
+    "updatedBy": { "stringValue": "&lt;admin uid&gt;" }
+  }
+}</pre>
+
+      <ul class="plain sub">
+        <li><b>siteControl/state</b> — <code>readOnly</code>, <code>lockdown</code>, <code>autoApproveSignup</code> (bool), <code>dailyShareLimit</code> (0–100), <code>maintenanceMessage</code> (≤ 500 chars), <code>updatedAt</code>, <code>updatedBy</code>. Admin-only write.</li>
+        <li><b>gradeNames/main</b> — <code>names</code> map with keys "1"…"10", each <code>{ en, ko }</code> (≤ 40 chars), plus <code>updatedAt</code>, <code>updatedBy</code>. Defaults: Grade N / N등급 (admin / sub-admin for 10 / 9).</li>
+        <li><b>taxonomy/main/categories/{id}</b> and <b>…/shells/{id}</b> — <code>{ en, ko, order (0–100), deleted, updatedAt, updatedBy }</code>. A post's <code>category</code>/<code>shell</code> must be an active entry (or a built-in default while no doc exists).</li>
+        <li><b>trustedDomains/main/hosts/{host}__{scope}</b> — doc id is exactly <code>&lt;host&gt;__&lt;scope&gt;</code>; fields <code>host</code>, <code>policy</code> (<code>trusted</code> | <code>blocked</code>), <code>scope</code> (<code>exact</code> | <code>subdomains_only</code> | <code>include_subdomains</code>), <code>note</code>, <code>deleted</code>, <code>addedAt</code>, <code>addedBy</code>, <code>deletedAt</code>, <code>deletedBy</code>.</li>
+        <li><b>users/{uid}</b> — profile + approval: <code>email</code>, <code>displayName</code>, <code>status</code> (<code>pending</code> | <code>approved</code> | <code>rejected</code>), <code>lang</code>, <code>restrictions</code> <code>{canCreate, canShare, canEditOwn, banned, timeoutUntil}</code>, <code>grade</code> (1–8, admins 10 / sub-admins 9), <code>createdAt</code>, <code>lastSeenAt</code>, <code>lastUserAgent</code>, <code>approvedBy</code>, <code>approvedAt</code>.</li>
+      </ul>
+    </section>
+
+    <!-- 6. Logs & activity -->
+    <section class="endpoint" id="ep-logs">
+      <h3><span class="m m-post">POST</span> 6 · Audit log &amp; your own activity</h3>
+      <p class="sub" data-i18n="ep.logs.sub"><b>Append an audit log</b> — <code>logs/{logId}</code> is append-only and immutable: nobody, not even an admin, can update or delete an entry, and only admins can read the collection. A signed-in caller must write their own identity.</p>
+      <div class="url-line"><span class="m m-post">POST</span><code>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/logs?documentId={logId}</code><span class="sp"></span><button type="button" class="copy-btn" data-copy="u-logs" data-i18n="btn.copy">Copy</button></div>
+      <pre class="code" id="u-logs" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/logs?documentId={logId}</pre>
+<pre class="code">{
+  "fields": {
+    "actorUid":   { "stringValue": "&lt;your uid&gt;" },
+    "actorEmail": { "stringValue": "&lt;the email in your ID token&gt;" },
+    "actorRole":  { "stringValue": "user" },
+    "action":     { "stringValue": "post.view" },
+    "targetType": { "stringValue": "post" },
+    "targetId":   { "stringValue": "user-owned-post" },
+    "meta":       { "stringValue": "{}" },
+    "userAgent":  { "stringValue": "your-client/1.0" },
+    "cookieId":   { "stringValue": "abcdefgh12345678" },
+    "createdAt":  { "integerValue": "1767268800000" }
+  }
+}</pre>
+      <div class="rules-note" data-i18n="ep.logs.rules"><b>Rules:</b> <code>actorUid</code> = your uid, <code>actorEmail</code> = your token's email, <code>actorRole</code> = your role (<code>user</code> | <code>subadmin</code> | <code>admin</code>, admins write <code>admin</code>); <code>action</code> matches <code>^(auth|post|code|share|link|admin|security)[.][a-z_.]+$</code> (3–60 chars; the manual uses e.g. <code>post.view</code>, <code>post.create</code>, <code>code.copy</code>); <code>meta</code> is a string ≤ 4000 chars; <code>cookieId</code> 8–64 chars; <code>createdAt</code> within 10 minutes of now. Anonymous callers may only append <code>auth.signin_failed</code> with empty actor fields and <code>actorRole: "anon"</code>.</div>
+
+      <p class="sub" style="margin-top:14px" data-i18n="ep.logs.act"><b>Read your own activity</b> — three subcollections under your user document (owner or admin):</p>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>GET collection</th><th data-i18n="ep.logs.thFields">Entry fields</th></tr></thead>
+          <tbody>
+            <tr><td><code>…/documents/users/{uid}/activity_codes</code> <button type="button" class="copy-btn" data-copy="u-act1" data-i18n="btn.copy">Copy</button></td><td><code>postId, postTitle, code, shell, recoveryOption, recoveryCode, copiedAt, userAgent, cookieId</code></td></tr>
+            <tr><td><code>…/documents/users/{uid}/activity_views</code> <button type="button" class="copy-btn" data-copy="u-act2" data-i18n="btn.copy">Copy</button></td><td><code>postId, postTitle, shareId, viewedAt, userAgent, cookieId</code></td></tr>
+            <tr><td><code>…/documents/users/{uid}/activity_redirects</code> <button type="button" class="copy-btn" data-copy="u-act3" data-i18n="btn.copy">Copy</button></td><td><code>postId, postTitle, url, host, linkKind, linkLabel, trusted, blocked, policy, redirectMode, matchedRule, redirectedAt, userAgent, cookieId</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <pre class="code" id="u-act1" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/users/{uid}/activity_codes</pre>
+      <pre class="code" id="u-act2" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/users/{uid}/activity_views</pre>
+      <pre class="code" id="u-act3" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/users/{uid}/activity_redirects</pre>
+      <pre class="code">curl -s 'https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/users/&lt;your uid&gt;/activity_views' \
+  -H 'Authorization: Bearer &lt;ID_TOKEN&gt;'</pre>
+      <p class="rules-note" data-i18n="ep.logs.actRules"><b>Activity rules:</b> a user creates and reads only their own entries; admins may read everyone's. Clients can never update or delete an activity row (admin-only soft delete / hard delete). <code>redirectMode: "admin_override"</code> can only be written by an admin. Each create validates its fields, including <code>cookieId</code> (8–64 chars) and a timestamp within 10 minutes of now.</p>
+    </section>
+
+    <!-- 7. Signed-out public read -->
+    <section class="endpoint" id="ep-public">
+      <h3><span class="m m-get">GET</span> 7 · Signed-out public reads</h3>
+      <p class="sub" data-i18n="ep.pub.sub">A few reads work without a token. <code>shareLinks/{shareId}</code> is public so <code>/share?id=…</code> can resolve for signed-out visitors:</p>
+      <div class="url-line"><span class="m m-get">GET</span><code>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/shareLinks/{shareId}</code><span class="sp"></span><button type="button" class="copy-btn" data-copy="u-pub" data-i18n="btn.copy">Copy</button></div>
+      <pre class="code" id="u-pub" hidden>https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/shareLinks/{shareId}</pre>
+      <p class="sub" data-i18n="ep.pub.list">Also public: <code>siteControl/state</code> and the <code>taxonomy/main/categories</code> / <code>shells</code> lists. In the rules a signed-out caller counts as Grade 1, so <code>posts</code> reads limited to grade-1, non-deleted posts also pass the rule while the site is not in lockdown — but the manual's own pages and this portal put sign-in first, so use a token for anything else. Everything else (users, roles, gradeNames, trustedDomains, logs, activity) requires a signed-in, permitted account.</p>
+    </section>
+
+    <!-- Try it console -->
+    <section class="card" id="tryIt">
+      <p class="kicker" data-i18n="try.kicker">Live</p>
+      <h2 data-i18n="try.title">Try it — live console</h2>
+      <p class="sub" data-i18n="try.note">Each button sends one real request to Cloud Firestore with your ID token. Nothing runs until you click. The exact <code>fetch()</code> code that was sent is shown at the bottom so you can copy it into your own script (your live token is never printed).</p>
+
+      <div class="try-block" id="tryListBlock">
+        <div class="try-head">
+          <button type="button" class="btn primary" id="tryListBtn" data-i18n="try.listBtn">List my visible posts</button>
+          <button type="button" class="btn ghost" id="tryListDownload" hidden data-i18n="try.download">Download JSON</button>
+        </div>
+        <div id="tryListError" class="inline-msg error" role="alert" hidden></div>
+        <div id="tryListResult" hidden>
+          <div class="try-stat" id="tryListCount"></div>
+          <ol class="try-titles" id="tryListTitles"></ol>
+          <details id="tryListJsonDetails">
+            <summary data-i18n="try.fullJson">Full JSON</summary>
+            <pre class="code" id="tryListJson"></pre>
+          </details>
+        </div>
+      </div>
+
+      <div class="try-block">
+        <div class="try-head">
+          <input type="text" id="tryPostId" class="mono" placeholder="post id — e.g. bcdedit-safeboot-minimal-network" aria-label="Post id" data-i18n-ph="try.postIdPh" spellcheck="false" autocomplete="off">
+          <button type="button" class="btn primary" id="tryGetBtn" data-i18n="try.getBtn">Get post by id</button>
+        </div>
+        <div id="tryGetResult" class="try-result" hidden></div>
+      </div>
+
+      <div class="try-block">
+        <div class="try-head">
+          <button type="button" class="btn primary" id="tryMetaBtn" data-i18n="try.metaBtn">Load siteControl / gradeNames</button>
+        </div>
+        <div id="tryMetaResult" class="try-result" hidden></div>
+      </div>
+
+      <div class="try-code-wrap">
+        <div class="code-head" style="margin-top:4px">
+          <span class="code-label" data-i18n="try.codeTitle">The exact fetch() code the last button ran</span>
+          <button type="button" class="copy-btn" data-copy="tryCode" data-i18n="btn.copy">Copy</button>
+        </div>
+        <pre class="code" id="tryCode">—</pre>
+      </div>
+    </section>
+
+    <!-- Errors -->
+    <section class="card" id="sec-errors">
+      <p class="kicker">Troubleshooting</p>
+      <h2 data-i18n="err.title">Errors</h2>
+      <p class="sub" data-i18n="err.sub">Firestore REST errors look like <code>{"error": {"code": 403, "message": "Missing or insufficient permissions.", "status": "PERMISSION_DENIED"}}</code> — read <code>error.status</code> first, then <code>error.message</code>.</p>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>HTTP</th><th><code>error.status</code></th><th data-i18n="err.thMean">Meaning &amp; fix</th></tr></thead>
+          <tbody>
+            <tr><td>401</td><td><code>UNAUTHENTICATED</code></td><td data-i18n="err.unauth">Missing, expired or invalid ID token. Refresh with Secure Token and retry.</td></tr>
+            <tr><td>403</td><td><code>PERMISSION_DENIED</code></td><td data-i18n="err.denied">The security rules rejected the request. Common causes: wrong query shape for your role (see the <code>where</code> clauses in endpoint 1); your grade is below <code>minGrade</code>; the post is soft-deleted; lockdown is on; you are not the author / admin / sub-admin this write needs; a write body does not have the exact field set or values the rule requires.</td></tr>
+            <tr><td>400</td><td><code>FAILED_PRECONDITION</code></td><td data-i18n="err.index">The query needs a composite index (message includes a Firebase Console link) — e.g. you added an extra filter or an <code>orderBy</code> the documented queries do not have. Use the exact query shape for your role.</td></tr>
+            <tr><td>404</td><td><code>NOT_FOUND</code></td><td data-i18n="err.notfound">No such document. <code>roles/{uid}</code> returning 404 simply means a regular user. Check <code>postId</code> for posts.</td></tr>
+            <tr><td>400</td><td><code>INVALID_ARGUMENT</code></td><td data-i18n="err.invalid">Malformed body — typically <code>integerValue</code> not given as a string of digits, or a missing <code>fields</code> wrapper.</td></tr>
+            <tr><td>429</td><td><code>RESOURCE_EXHAUSTED</code></td><td data-i18n="err.quota">Firestore quota or rate limit hit — back off and retry.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="rules-note" style="margin-top:12px" data-i18n="err.note"><b>Limits.</b> This portal is static — there is no API server or API key of ours to rotate. Requests go straight to Google's Firebase Auth and Cloud Firestore REST services and count against the project's Firestore quota. There is no per-user API quota; share-link creation is capped by <code>siteControl/state.dailyShareLimit</code> for plain users (admin and sub-admin are unlimited). Keep <code>runQuery</code> result sets bounded with <code>"limit": N</code> when you only need a few posts.</p>
+    </section>
+
+  </div><!-- /#apiDocs -->
+</main>
+
+<footer class="site-footer"><span class="footer-copy">© 2026 Jeong Jae Yun. All rights reserved.</span></footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var API_KEY = 'AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU';
+  var PROJECT_ID = 'windows-manual-for-developers';
+  var AUTH_SIGNIN_URL = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + API_KEY;
+  var TOKEN_REFRESH_URL = 'https://securetoken.googleapis.com/v1/token?key=' + API_KEY;
+  var FS_BASE = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents';
+  var FS_QUERY_URL = FS_BASE + ':runQuery';
+  var POST_FIELDS = ['authorUid', 'authorName', 'category', 'shell', 'tags', 'title_en', 'title_ko', 'summary_en', 'summary_ko',
+    'body_en', 'body_ko', 'codeBlocks', 'toolLinks', 'confer', 'qa', 'viewCount', 'copyCount', 'deleted', 'deletedAt',
+    'deletedBy', 'createdAt', 'updatedAt', 'isSeed', 'minGrade'];
+
+  var I18N = {
+    en: {
+      'gate.title': 'API Portal — Sign in',
+      'gate.sub': 'Sign in with your Windows Manual account. The API reference and the Try it console open after you sign in, because every Firestore request runs with your own Firebase ID token.',
+      'gate.email': 'Email', 'gate.password': 'Password', 'gate.signIn': 'Sign In',
+      'gate.note': 'Your ID token stays in this page\u2019s memory only — it is never written to localStorage or cookies, and it disappears when you reload or sign out. The documentation files (llms.txt, docs.md, openapi.json) are public; the live requests need this sign-in.',
+      'gate.errRequired': 'Enter your email and password.',
+      'gate.errInvalid': 'Wrong email or password.',
+      'gate.errTooMany': 'Too many attempts. Try again later.',
+      'gate.errDisabled': 'This account is disabled.',
+      'gate.errNetwork': 'Network error — could not reach the sign-in service.',
+      'gate.errGeneric': 'Sign-in failed ({code}).',
+      'maint.title': 'Under maintenance',
+      'maint.default': 'The manual is temporarily closed for maintenance. Please check back soon.',
+      'access.pendingTitle': 'Waiting for approval',
+      'access.pendingText': 'Your account is pending admin approval. The API opens once an admin approves your account.',
+      'access.rejectedTitle': 'Account rejected',
+      'access.rejectedText': 'Your account request was rejected by an administrator.',
+      'access.bannedTitle': 'Account suspended',
+      'access.bannedText': 'Your account has been suspended by an administrator.',
+      'access.timeoutTitle': 'Temporarily restricted',
+      'access.timeoutText': 'Your account is restricted until {time}.',
+      'access.signOut': 'Sign out / switch account',
+      'hero.title': 'Windows Manual API',
+      'hero.text': 'Everything here runs on Firebase Authentication (REST) and Cloud Firestore (REST) — no server of ours in between. Every request carries your own Firebase ID token, so the live Firestore security rules (approval status, grade visibility, soft-delete, lockdown / read-only mode, admin bypass) apply exactly as they do in the manual.',
+      'toc.ai': 'AI files', 'toc.session': 'Your session', 'toc.base': 'Base URLs', 'toc.auth': 'Auth flow',
+      'toc.list': 'List posts', 'toc.get': 'Get post', 'toc.create': 'Create post', 'toc.update': 'Update / delete',
+      'toc.meta': 'Site metadata', 'toc.logs': 'Logs & activity', 'toc.try': 'Try it', 'toc.errors': 'Errors',
+      'ai.title': 'Using an AI assistant? Give it /api/llms.txt first.',
+      'ai.text': '/api/llms.txt is a compact plain-text guide to every endpoint and field. /api/docs.md is the full human + AI reference, and /api/openapi.json is a machine-readable OpenAPI 3.1 descriptor. All three files are public and contain no data.',
+      'session.kicker': 'Your session', 'session.email': 'Signed in as', 'session.role': 'Role', 'session.grade': 'Grade', 'session.uid': 'UID',
+      'session.token': 'ID token expires in', 'session.expired': 'Expired',
+      'session.copyToken': 'Copy my ID token', 'session.copied': 'ID token copied to the clipboard.',
+      'session.refresh': 'Refresh token', 'session.refreshed': 'ID token refreshed — the countdown restarted.',
+      'session.refreshFailed': 'Could not refresh the token — sign in again.',
+      'session.copyFailed': 'Could not copy to the clipboard — select and copy manually.',
+      'session.signOut': 'Sign out',
+      'base.kicker': 'Reference', 'base.title': 'Base URLs',
+      'base.sub': 'One public Firebase Web API key identifies the project (it is already embedded in the manual\u2019s public JavaScript — it is not a user credential). Every data call also needs <code>Authorization: Bearer &lt;ID token&gt;</code>.',
+      'base.thWhat': 'What',
+      'auth.title': 'Auth flow — get an ID token',
+      'auth.sub': 'Sign in with the same email and password you use on the manual. The response carries an <code>idToken</code> (a JWT, valid about 1 hour), your <code>localId</code> (= your uid) and a <code>refreshToken</code>.',
+      'auth.refreshRes': 'The refresh response uses snake_case: read <code>id_token</code> (the new JWT), <code>refresh_token</code>, <code>expires_in</code> (seconds) and <code>user_id</code>.',
+      'auth.thMean': 'Meaning', 'auth.e-wrong': 'Wrong email or password.', 'auth.e-many': 'Too many attempts — wait and retry.', 'auth.e-disabled': 'The account is disabled.',
+      'auth.note': '<b>Account gate.</b> This portal mirrors the manual\u2019s gate: pending / rejected / banned / timed-out accounts and lockdown mode are shown a gate card instead of the docs, and admins bypass every gate. Those gates are UI-level; the Firestore rules additionally require an <code>approved</code> account to create posts and share links.',
+      'sec.endpoints': 'Endpoints',
+      'sec.endpointsSub': 'All data endpoints sit under the Firestore REST base URL above. Request and response bodies use Firestore\u2019s typed-value wrapper (<code>{"stringValue": …}</code>, <code>{"integerValue": "42"}</code>, …).',
+      'ep.list.sub': 'Returns every post your account is allowed to list. The <code>where</code> clause must match the shape the Firestore list rule can prove for your role — that is why the query differs by role.',
+      'ep.list.rules': '<b>What the rules allow:</b> a regular user may list only where <code>deleted == false</code> <b>and</b> <code>minGrade &lt;= grade</code> while the site is not in lockdown (grade 1–8 from <code>users/{uid}.grade</code>; missing = 1). A sub-admin (grade 9) may list where <code>minGrade &lt;= 9</code> — soft-deleted posts included. An admin may query without any filter and sees every post, including soft-deleted ones and every grade.',
+      'ep.list.lblUser': 'A · Regular user (grade 1–8) — deleted == false AND minGrade &lt;= your grade',
+      'ep.list.lblSub': 'B · Sub-admin — minGrade &lt;= 9 (includes soft-deleted)',
+      'ep.list.lblAdmin': 'C · Admin — no where clause (everything, including soft-deleted)',
+      'ep.list.resSub': 'Response — an array of <code>RunQueryResponse</code>. Each hit has a <code>document</code>; the last element is usually just <code>{"readTime": …}</code>, so filter for entries that carry <code>document</code>. The document id is the last segment of <code>document.name</code>.',
+      'ep.list.typed': '<b>Firestore typed values.</b> Every field is wrapped: <code>stringValue</code>, <code>integerValue</code> (a string containing an int64), <code>doubleValue</code>, <code>booleanValue</code>, <code>nullValue</code>, <code>timestampValue</code>, <code>arrayValue.values[]</code>, <code>mapValue.fields</code>, <code>referenceValue</code>, <code>bytesValue</code>, <code>geoPointValue</code>. <code>integerValue</code> is a string so int64 values never lose precision. Convert with the helper below.',
+      'ep.get.sub': 'Reads a single document. Unlike <code>:runQuery</code> the response is the Document resource itself (not an array), still with the <code>fields</code> wrapper.',
+      'ep.get.rules': '<b>What the rules allow:</b> <code>admin</code> always; everyone else while the site is not in lockdown, the post is not soft-deleted, and your grade ≥ <code>minGrade</code>. A missing post returns <code>404 NOT_FOUND</code>; a denied read returns <code>403 PERMISSION_DENIED</code> (the API does not reveal which of the gates rejected you).',
+      'ep.create.sub': 'Creates <code>posts/{postId}</code> with the full 24-field schema the manual uses. The document id comes from the <code>documentId</code> query parameter (1–128 characters, no <code>/</code>; the manual uses lowercase slugs or auto ids). The body is a Document resource: <code>{"fields": { … }}</code>.',
+      'ep.create.rules': '<b>Who may create:</b> <b>admin</b> (any valid post; set <code>authorUid</code> to your own uid and <code>isSeed:true</code> only for official seeded posts — those also need <code>authorUid == your uid</code> and the admin role). An approved creator with <code>restrictions.canCreate: true</code> may also create while the site is not read-only or in lockdown — with <code>authorUid</code> = your uid, <code>minGrade</code> ≤ your grade, <code>viewCount</code>/<code>copyCount</code> 0, <code>deleted:false</code>, <code>deletedAt:0</code>, <code>deletedBy:""</code> and <code>createdAt == updatedAt</code> within 10 minutes of now.',
+      'ep.create.thField': 'Field', 'ep.create.thType': 'Type / limit', 'ep.create.thNote': 'Notes',
+      'f.authorUid': 'Your own uid (admin included).', 'f.authorName': 'Display name shown on the post.',
+      'f.category': '<code>^[a-z0-9][a-z0-9_-]*$</code>, ≤ 30 chars; an active <code>taxonomy/main/categories/{id}</code> (deleted ≠ true) or built-in bcd, recovery, system, tools, compare, general while no doc exists.',
+      'f.shell': 'An active <code>taxonomy/main/shells/{id}</code> or built-in cmd, powershell, both, tool.',
+      'f.tags': 'Strings (EN + KO tags in the seed posts).', 'f.title': 'Both are required.',
+      'f.body': 'Markdown body.',
+      'f.codeBlocks': '<code>{ id, label_en, label_ko, shell, code, recoveryOption, recoveryCode }</code> — <b>every block needs <code>recoveryOption</code></b>: <code>recoverable</code> (then <code>recoveryCode</code> must be non-empty), <code>irreversible</code> or <code>none</code>.',
+      'f.toolLinks': '<code>{ name, url, desc_en, desc_ko }</code> (http/https URLs).',
+      'f.confer': '<code>{ title, url, part_en, part_ko }</code> — the <code>cf.</code> references.',
+      'f.qa': '<code>{ q_en, q_ko, a_en, a_ko }</code>',
+      'f.counts': '0 on create.', 'f.deleted': '<code>false</code> on create.', 'f.deletedAt': '<code>0</code> on create.', 'f.deletedBy': '<code>""</code> on create.',
+      'f.createdAt': 'On create it must equal <code>updatedAt</code> and be within [now − 10 min, now + 5 s].',
+      'f.updatedAt': 'On update: ≥ the stored value and ≤ now + 5 s.',
+      'f.isSeed': '<code>true</code> = official seeded post (admin only, <code>authorUid</code> must be your uid). Use <code>false</code> for normal posts.',
+      'f.minGrade': 'Lowest grade that may read the post (10 = admin only). Non-admins may only set ≤ their own grade.',
+      'ep.create.ts': 'Set <code>createdAt</code> and <code>updatedAt</code> to the same current epoch-millisecond timestamp (integers, e.g. <code>Date.now()</code>). An <code>arrayValue</code> with no items is <code>{"arrayValue": {}}</code>. Non-empty arrays go in <code>{"arrayValue": {"values": [ … ]}}</code>.',
+      'ep.create.note': 'The rules check the top-level shape and these limits; per-block requirements such as the mandatory <code>recoveryOption</code> are enforced by the manual\u2019s editor (and per copy record in <code>activity_codes</code>). An admin bypasses the field validation in rules, but keep the exact 24-key schema so the manual UI can display and edit the post.',
+      'ep.create.res': 'Response · 200 — the created Document resource (<code>name</code> ends in <code>/posts/my-new-manual-post</code>). It is live immediately: the manual\u2019s Manual tab and any AI query see it as soon as the write returns.',
+      'ep.update.sub': '<code>PATCH …/documents/posts/{postId}</code> merges the fields named in <code>updateMask.fieldPaths</code> (repeat the parameter for each field). Fields that are not in the mask stay untouched. A PATCH <b>without</b> an update mask replaces the whole document, so always send the mask.',
+      'ep.update.rules': '<b>What the rules allow:</b> an <b>admin</b> may update anything. The post\u2019s <b>author</b> may edit their own live post (must keep <code>authorUid</code>, <code>createdAt</code>, <code>viewCount</code>, <code>copyCount</code> unchanged, keep the full 24-key schema, and send <code>updatedAt</code> ≥ the stored value and ≤ now + 5 s) or soft-delete it. A <b>sub-admin</b> (and an author for their own post) may only change the four moderation keys <code>deleted</code>, <code>deletedAt</code>, <code>deletedBy</code>, <code>updatedAt</code>: soft-delete sets <code>deleted:true</code>, <code>deletedAt</code> &gt; 0, <code>deletedBy</code> = your uid. <b>Restore</b> (<code>deleted:false</code>, <code>deletedAt:0</code>, <code>deletedBy:""</code>) is staff-only (sub-admin / admin).',
+      'ep.update.del': 'A permanent hard delete is <code>DELETE …/documents/posts/{postId}</code> — admin only (<code>allow delete: if isAdmin()</code>). The manual\u2019s admin console performs it only after a password re-authentication and audits it; prefer the soft-delete above.',
+      'ep.meta.sub': 'Small read-only documents that describe the site\u2019s current state. Collection GETs return <code>{"documents": [ {name, fields, …} ]}</code>; the <code>documents</code> key is omitted when the collection is empty.',
+      'ep.meta.thWho': 'Who may read', 'ep.meta.pub': 'Public (no token needed)', 'ep.meta.signed': 'Any signed-in user',
+      'ep.meta.self': 'Own document, or staff · <b>404 is normal</b> for a regular user (missing = <code>user</code>)',
+      'ep.logs.sub': '<b>Append an audit log</b> — <code>logs/{logId}</code> is append-only and immutable: nobody, not even an admin, can update or delete an entry, and only admins can read the collection. A signed-in caller must write their own identity.',
+      'ep.logs.rules': '<b>Rules:</b> <code>actorUid</code> = your uid, <code>actorEmail</code> = your token\u2019s email, <code>actorRole</code> = your role (<code>user</code> | <code>subadmin</code> | <code>admin</code>); <code>action</code> matches <code>^(auth|post|code|share|link|admin|security)[.][a-z_.]+$</code> (3–60 chars; the manual uses e.g. <code>post.view</code>, <code>post.create</code>, <code>code.copy</code>); <code>meta</code> is a string ≤ 4000 chars; <code>cookieId</code> 8–64 chars; <code>createdAt</code> within 10 minutes of now. Anonymous callers may only append <code>auth.signin_failed</code> with empty actor fields and <code>actorRole: "anon"</code>.',
+      'ep.logs.act': '<b>Read your own activity</b> — three subcollections under your user document (owner or admin):',
+      'ep.logs.thFields': 'Entry fields',
+      'ep.logs.actRules': '<b>Activity rules:</b> a user creates and reads only their own entries; admins may read everyone\u2019s. Clients can never update or delete an activity row (admin-only soft delete / hard delete). <code>redirectMode: "admin_override"</code> can only be written by an admin. Each create validates its fields, including <code>cookieId</code> (8–64 chars) and a timestamp within 10 minutes of now.',
+      'ep.pub.sub': 'A few reads work without a token. <code>shareLinks/{shareId}</code> is public so <code>/share?id=…</code> can resolve for signed-out visitors:',
+      'ep.pub.list': 'Also public: <code>siteControl/state</code> and the <code>taxonomy/main/categories</code> / <code>shells</code> lists. In the rules a signed-out caller counts as Grade 1, so <code>posts</code> reads limited to grade-1, non-deleted posts also pass the rule while the site is not in lockdown — but the manual\u2019s own pages and this portal put sign-in first, so use a token for anything else. Everything else (users, roles, gradeNames, trustedDomains, logs, activity) requires a signed-in, permitted account.',
+      'try.kicker': 'Live', 'try.title': 'Try it — live console',
+      'try.note': 'Each button sends one real request to Cloud Firestore with your ID token. Nothing runs until you click. The exact <code>fetch()</code> code that was sent is shown at the bottom so you can copy it into your own script (your live token is never printed).',
+      'try.listBtn': 'List my visible posts', 'try.download': 'Download JSON', 'try.fullJson': 'Full JSON',
+      'try.postIdPh': 'post id — e.g. bcdedit-safeboot-minimal-network', 'try.getBtn': 'Get post by id',
+      'try.metaBtn': 'Load siteControl / gradeNames', 'try.codeTitle': 'The exact fetch() code the last button ran',
+      'try.running': 'Running…', 'try.emptyId': 'Enter a post id first.',
+      'try.count': '{n} posts returned — showing the first {k}',
+      'try.countAll': '{n} posts returned',
+      'try.codeIdle': '—',
+      'err.title': 'Errors',
+      'err.sub': 'Firestore REST errors look like <code>{"error": {"code": 403, "message": "Missing or insufficient permissions.", "status": "PERMISSION_DENIED"}}</code> — read <code>error.status</code> first, then <code>error.message</code>.',
+      'err.thMean': 'Meaning & fix',
+      'err.unauth': 'Missing, expired or invalid ID token. Refresh with Secure Token and retry.',
+      'err.denied': 'The security rules rejected the request. Common causes: wrong query shape for your role (see the <code>where</code> clauses in endpoint 1); your grade is below <code>minGrade</code>; the post is soft-deleted; lockdown is on; you are not the author / admin / sub-admin this write needs; a write body does not have the exact field set or values the rule requires.',
+      'err.index': 'The query needs a composite index (message includes a Firebase Console link) — e.g. you added an extra filter or an <code>orderBy</code> the documented queries do not have. Use the exact query shape for your role.',
+      'err.notfound': 'No such document. <code>roles/{uid}</code> returning 404 simply means a regular user. Check <code>postId</code> for posts.',
+      'err.invalid': 'Malformed body — typically <code>integerValue</code> not given as a string of digits, or a missing <code>fields</code> wrapper.',
+      'err.quota': 'Firestore quota or rate limit hit — back off and retry.',
+      'err.note': '<b>Limits.</b> This portal is static — there is no API server or API key of ours to rotate. Requests go straight to Google\u2019s Firebase Auth and Cloud Firestore REST services and count against the project\u2019s Firestore quota. There is no per-user API quota; share-link creation is capped by <code>siteControl/state.dailyShareLimit</code> for plain users (admin and sub-admin are unlimited). Keep <code>runQuery</code> result sets bounded with <code>"limit": N</code> when you only need a few posts.',
+      'btn.copy': 'Copy', 'btn.copied': 'Copied!'
+    },
+    ko: {
+      'gate.title': 'API 포털 — 로그인',
+      'gate.sub': 'Windows Manual 계정으로 로그인하세요. 모든 Firestore 요청이 내 Firebase ID 토큰으로 실행되기 때문에, 로그인한 뒤에만 API 문서와 Try it 콘솔이 열립니다.',
+      'gate.email': '이메일', 'gate.password': '비밀번호', 'gate.signIn': '로그인',
+      'gate.note': 'ID 토큰은 이 페이지의 메모리에만 보관됩니다 — localStorage나 쿠키에 저장되지 않으며, 새로고침하거나 로그아웃하면 사라집니다. 문서 파일(llms.txt, docs.md, openapi.json)은 공개되어 있고, 실제 요청에는 이 로그인이 필요합니다.',
+      'gate.errRequired': '이메일과 비밀번호를 입력하세요.',
+      'gate.errInvalid': '이메일 또는 비밀번호가 올바르지 않습니다.',
+      'gate.errTooMany': '시도 횟수가 너무 많습니다. 잠시 후 다시 시도하세요.',
+      'gate.errDisabled': '이 계정은 비활성화되었습니다.',
+      'gate.errNetwork': '네트워크 오류 — 로그인 서비스에 연결할 수 없습니다.',
+      'gate.errGeneric': '로그인 실패 ({code}).',
+      'maint.title': '점검 중입니다',
+      'maint.default': '매뉴얼이 점검을 위해 일시적으로 닫혀 있습니다. 잠시 후 다시 확인해 주세요.',
+      'access.pendingTitle': '승인 대기 중',
+      'access.pendingText': '계정이 관리자 승인을 기다리고 있습니다. 승인되면 API가 열립니다.',
+      'access.rejectedTitle': '가입이 거부되었습니다',
+      'access.rejectedText': '관리자가 계정 요청을 거부했습니다.',
+      'access.bannedTitle': '계정이 정지되었습니다',
+      'access.bannedText': '계정이 관리자에 의해 정지되었습니다.',
+      'access.timeoutTitle': '일시적으로 제한되었습니다',
+      'access.timeoutText': '계정이 {time}까지 제한됩니다.',
+      'access.signOut': '로그아웃 / 다른 계정으로 로그인',
+      'hero.title': 'Windows Manual API',
+      'hero.text': '모든 요청은 Firebase 인증(REST)과 Cloud Firestore(REST)로 바로 전송됩니다 — 중간에 우리 서버가 없습니다. 모든 요청에 내 Firebase ID 토큰이 실리므로, 매뉴얼과 똑같은 Firestore 보안 규칙(승인 상태, 등급 가시성, 소프트 삭제, 잠금 / 읽기 전용 모드, 관리자 우회)이 그대로 적용됩니다.',
+      'toc.ai': 'AI 문서', 'toc.session': '내 세션', 'toc.base': '기본 URL', 'toc.auth': '인증 흐름',
+      'toc.list': '게시물 목록', 'toc.get': '게시물 조회', 'toc.create': '게시물 작성', 'toc.update': '수정 / 삭제',
+      'toc.meta': '사이트 메타데이터', 'toc.logs': '로그 & 활동', 'toc.try': 'Try it', 'toc.errors': '오류',
+      'ai.title': 'AI 비서를 쓴다면 /api/llms.txt를 먼저 주세요.',
+      'ai.text': '/api/llms.txt는 모든 엔드포인트와 필드를 정리한 짧은 텍스트 안내서입니다. /api/docs.md는 사람과 AI를 위한 전체 문서이고, /api/openapi.json은 OpenAPI 3.1 명세입니다. 세 파일 모두 공개이며 데이터를 담고 있지 않습니다.',
+      'session.kicker': '내 세션', 'session.email': '로그인 계정', 'session.role': '역할', 'session.grade': '등급', 'session.uid': 'UID',
+      'session.token': 'ID 토큰 만료까지', 'session.expired': '만료됨',
+      'session.copyToken': '내 ID 토큰 복사', 'session.copied': 'ID 토큰을 클립보드에 복사했습니다.',
+      'session.refresh': '토큰 새로고침', 'session.refreshed': 'ID 토큰을 새로 받았습니다 — 남은 시간이 초기화되었습니다.',
+      'session.refreshFailed': '토큰을 새로 받지 못했습니다 — 다시 로그인하세요.',
+      'session.copyFailed': '클립보드에 복사하지 못했습니다 — 직접 선택해서 복사하세요.',
+      'session.signOut': '로그아웃',
+      'base.kicker': '참고', 'base.title': '기본 URL',
+      'base.sub': '공개 Firebase Web API 키 하나가 프로젝트를 식별합니다(매뉴얼의 공개 JavaScript에 이미 들어 있는 값이며 사용자 자격 증명이 아닙니다). 모든 데이터 요청에는 <code>Authorization: Bearer &lt;ID token&gt;</code> 헤더가 함께 필요합니다.',
+      'base.thWhat': '용도',
+      'auth.title': '인증 흐름 — ID 토큰 받기',
+      'auth.sub': '매뉴얼에 로그인할 때 쓰는 이메일과 비밀번호로 로그인합니다. 응답에 <code>idToken</code>(약 1시간 유효한 JWT), <code>localId</code>(= 내 uid), <code>refreshToken</code>이 담겨 있습니다.',
+      'auth.refreshRes': '새로고침 응답은 snake_case입니다: <code>id_token</code>(새 JWT), <code>refresh_token</code>, <code>expires_in</code>(초), <code>user_id</code>를 읽으세요.',
+      'auth.thMean': '의미', 'auth.e-wrong': '이메일 또는 비밀번호가 틀렸습니다.', 'auth.e-many': '시도가 너무 많습니다 — 잠시 후 다시 시도하세요.', 'auth.e-disabled': '비활성화된 계정입니다.',
+      'auth.note': '<b>계정 게이트.</b> 이 포털은 매뉴얼과 같은 게이트를 따릅니다: 승인 대기 / 거부 / 정지 / 제한 계정과 잠금 모드에서는 문서 대신 안내 카드가 보이고, 관리자는 모든 게이트를 우회합니다. 이 게이트는 UI 수준이며, Firestore 규칙은 추가로 게시물 작성과 공유 링크 생성에 <code>approved</code> 계정을 요구합니다.',
+      'sec.endpoints': '엔드포인트',
+      'sec.endpointsSub': '모든 데이터 엔드포인트는 위 Firestore REST 기본 URL 아래에 있습니다. 요청과 응답 본문은 Firestore의 타입 래퍼(<code>{"stringValue": …}</code>, <code>{"integerValue": "42"}</code>, …)를 사용합니다.',
+      'ep.list.sub': '내 계정이 목록으로 조회할 수 있는 게시물을 모두 반환합니다. <code>where</code> 절은 내 역할에 대해 Firestore 목록 규칙이 증명할 수 있는 형태여야 하므로 역할마다 쿼리가 다릅니다.',
+      'ep.list.rules': '<b>규칙이 허용하는 범위:</b> 일반 사용자는 잠금 모드가 아닐 때 <code>deleted == false</code> <b>그리고</b> <code>minGrade &lt;= 내 등급</code>인 게시물만 목록 조회할 수 있습니다(등급 1–8, <code>users/{uid}.grade</code>, 없으면 1). 부관리자(등급 9)는 <code>minGrade &lt;= 9</code>로 조회하며 소프트 삭제된 게시물도 포함됩니다. 관리자는 필터 없이 모든 게시물(소프트 삭제·모든 등급 포함)을 조회합니다.',
+      'ep.list.lblUser': 'A · 일반 사용자(등급 1–8) — deleted == false AND minGrade &lt;= 내 등급',
+      'ep.list.lblSub': 'B · 부관리자 — minGrade &lt;= 9 (소프트 삭제 포함)',
+      'ep.list.lblAdmin': 'C · 관리자 — where 절 없음 (소프트 삭제 포함 전체)',
+      'ep.list.resSub': '응답 — <code>RunQueryResponse</code> 배열입니다. 각 결과에는 <code>document</code>가 있고, 보통 마지막 항목은 <code>{"readTime": …}</code>뿐이므로 <code>document</code>가 있는 항목만 거르세요. 문서 ID는 <code>document.name</code>의 마지막 조각입니다.',
+      'ep.list.typed': '<b>Firestore 타입 값.</b> 모든 필드는 래퍼로 감싸집니다: <code>stringValue</code>, <code>integerValue</code>(int64를 담은 문자열), <code>doubleValue</code>, <code>booleanValue</code>, <code>nullValue</code>, <code>timestampValue</code>, <code>arrayValue.values[]</code>, <code>mapValue.fields</code>, <code>referenceValue</code>, <code>bytesValue</code>, <code>geoPointValue</code>. <code>integerValue</code>가 문자열인 이유는 int64 정밀도를 잃지 않기 위해서입니다. 아래 변환기를 쓰세요.',
+      'ep.get.sub': '문서 하나를 읽습니다. <code>:runQuery</code>와 달리 응답은 배열이 아닌 Document 리소스 자체이며, 여전히 <code>fields</code> 래퍼를 가집니다.',
+      'ep.get.rules': '<b>규칙이 허용하는 범위:</b> <code>admin</code>은 항상, 그 외에는 잠금 모드가 아니고 게시물이 소프트 삭제되지 않았고 내 등급 ≥ <code>minGrade</code>일 때 허용됩니다. 없는 게시물은 <code>404 NOT_FOUND</code>, 거부된 읽기는 <code>403 PERMISSION_DENIED</code>입니다(어떤 게이트에서 거부됐는지는 알려 주지 않습니다).',
+      'ep.create.sub': '매뉴얼이 쓰는 24개 필드 스키마 그대로 <code>posts/{postId}</code>를 만듭니다. 문서 ID는 <code>documentId</code> 쿼리 파라미터로 정합니다(1–128자, <code>/</code> 불가; 매뉴얼은 소문자 슬러그 또는 자동 ID를 사용). 본문은 Document 리소스 형태인 <code>{"fields": { … }}</code>입니다.',
+      'ep.create.rules': '<b>작성 권한:</b> <b>admin</b>은 어떤 유효한 게시물이든 만들 수 있습니다(<code>authorUid</code>는 내 uid, 공식 시드 게시물이면 <code>isSeed:true</code> — 이때도 <code>authorUid == 내 uid</code>와 admin 역할이 필요). <code>restrictions.canCreate: true</code>인 승인된 작성자도 읽기 전용/잠금 모드가 아닐 때 만들 수 있으며, 이때 <code>authorUid</code> = 내 uid, <code>minGrade</code> ≤ 내 등급, <code>viewCount</code>/<code>copyCount</code> 0, <code>deleted:false</code>, <code>deletedAt:0</code>, <code>deletedBy:""</code>, <code>createdAt == updatedAt</code>(현재 시각 기준 10분 이내)여야 합니다.',
+      'ep.create.thField': '필드', 'ep.create.thType': '타입 / 제한', 'ep.create.thNote': '설명',
+      'f.authorUid': '내 uid(관리자 포함).', 'f.authorName': '게시물에 표시되는 이름.',
+      'f.category': '<code>^[a-z0-9][a-z0-9_-]*$</code>, 30자 이하; 활성 <code>taxonomy/main/categories/{id}</code>(deleted ≠ true) 또는 문서가 없을 때 기본값 bcd, recovery, system, tools, compare, general 중 하나.',
+      'f.shell': '활성 <code>taxonomy/main/shells/{id}</code> 또는 기본값 cmd, powershell, both, tool.',
+      'f.tags': '문자열 목록(시드 게시물은 영문 + 한글 태그).', 'f.title': '둘 다 필수입니다.',
+      'f.body': '마크다운 본문.',
+      'f.codeBlocks': '<code>{ id, label_en, label_ko, shell, code, recoveryOption, recoveryCode }</code> — <b>모든 블록에 <code>recoveryOption</code>이 필수</b>입니다: <code>recoverable</code>(이때 <code>recoveryCode</code>가 비어 있으면 안 됨), <code>irreversible</code>, <code>none</code>.',
+      'f.toolLinks': '<code>{ name, url, desc_en, desc_ko }</code> (http/https URL).',
+      'f.confer': '<code>{ title, url, part_en, part_ko }</code> — <code>cf.</code> 참고 자료.',
+      'f.qa': '<code>{ q_en, q_ko, a_en, a_ko }</code>',
+      'f.counts': '생성 시 0.', 'f.deleted': '생성 시 <code>false</code>.', 'f.deletedAt': '생성 시 <code>0</code>.', 'f.deletedBy': '생성 시 <code>""</code>.',
+      'f.createdAt': '생성 시 <code>updatedAt</code>과 같아야 하고 [현재 − 10분, 현재 + 5초] 안이어야 합니다.',
+      'f.updatedAt': '수정 시: 저장된 값 이상, 현재 + 5초 이하.',
+      'f.isSeed': '<code>true</code> = 공식 시드 게시물(관리자 전용, <code>authorUid</code>는 내 uid). 일반 게시물은 <code>false</code>.',
+      'f.minGrade': '이 게시물을 읽을 수 있는 최소 등급(10 = 관리자 전용). 비관리자는 내 등급 이하로만 설정할 수 있습니다.',
+      'ep.create.ts': '<code>createdAt</code>과 <code>updatedAt</code>은 같은 현재 epoch 밀리초 정수로 설정하세요(예: <code>Date.now()</code>). 빈 배열은 <code>{"arrayValue": {}}</code>, 항목이 있으면 <code>{"arrayValue": {"values": [ … ]}}</code>입니다.',
+      'ep.create.note': '규칙은 최상위 형태와 위 제한을 검사하며, 블록마다 필요한 <code>recoveryOption</code> 같은 항목별 규칙은 매뉴얼 편집기와 <code>activity_codes</code>의 복사 기록에서 강제됩니다. 관리자는 규칙의 필드 검증을 우회하지만, 매뉴얼 UI가 표시·편집할 수 있도록 24개 키 스키마를 정확히 유지하세요.',
+      'ep.create.res': '응답 · 200 — 생성된 Document 리소스(<code>name</code>이 <code>/posts/my-new-manual-post</code>로 끝남). 쓰기가 끝나는 즉시 매뉴얼의 Manual 탭과 AI 쿼리에 반영됩니다.',
+      'ep.update.sub': '<code>PATCH …/documents/posts/{postId}</code>는 <code>updateMask.fieldPaths</code>에 나열한 필드만 병합합니다(필드마다 파라미터 반복). 마스크에 없는 필드는 그대로 남습니다. 업데이트 마스크가 <b>없는</b> PATCH는 문서 전체를 교체하므로 항상 마스크를 보내세요.',
+      'ep.update.rules': '<b>규칙이 허용하는 범위:</b> <b>admin</b>은 무엇이든 수정할 수 있습니다. 게시물의 <b>작성자</b>는 자신의 살아 있는 게시물을 편집하거나( <code>authorUid</code>, <code>createdAt</code>, <code>viewCount</code>, <code>copyCount</code> 유지, 24개 키 스키마 유지, <code>updatedAt</code>은 저장 값 이상·현재 + 5초 이하) 소프트 삭제할 수 있습니다. <b>부관리자</b>(및 본인 게시물의 작성자)는 <code>deleted</code>, <code>deletedAt</code>, <code>deletedBy</code>, <code>updatedAt</code> 네 개의 모더레이션 키만 바꿀 수 있습니다: 소프트 삭제는 <code>deleted:true</code>, <code>deletedAt</code> &gt; 0, <code>deletedBy</code> = 내 uid. <b>복원</b>(<code>deleted:false</code>, <code>deletedAt:0</code>, <code>deletedBy:""</code>)은 스태프(부관리자/관리자)만 가능합니다.',
+      'ep.update.del': '영구 하드 삭제는 <code>DELETE …/documents/posts/{postId}</code>이며 관리자 전용입니다(<code>allow delete: if isAdmin()</code>). 매뉴얼 관리자 콘솔은 비밀번호 재인증 후에만 실행하고 감사 로그를 남깁니다. 위의 소프트 삭제를 권장합니다.',
+      'ep.meta.sub': '사이트의 현재 상태를 설명하는 작은 읽기 전용 문서들입니다. 컬렉션 GET은 <code>{"documents": [ {name, fields, …} ]}</code>를 반환하고, 비어 있으면 <code>documents</code> 키가 생략됩니다.',
+      'ep.meta.thWho': '읽기 권한', 'ep.meta.pub': '공개 (토큰 불필요)', 'ep.meta.signed': '로그인한 모든 사용자',
+      'ep.meta.self': '본인 문서 또는 스태프 · 일반 사용자에게는 <b>404가 정상</b>입니다(문서 없음 = <code>user</code>)',
+      'ep.logs.sub': '<b>감사 로그 추가</b> — <code>logs/{logId}</code>는 추가만 가능한 불변 컬렉션입니다. 관리자도 수정·삭제할 수 없고, 관리자만 읽을 수 있습니다. 로그인한 호출자는 자신의 신원만 기록할 수 있습니다.',
+      'ep.logs.rules': '<b>규칙:</b> <code>actorUid</code> = 내 uid, <code>actorEmail</code> = 토큰의 이메일, <code>actorRole</code> = 내 역할(<code>user</code> | <code>subadmin</code> | <code>admin</code>); <code>action</code>은 <code>^(auth|post|code|share|link|admin|security)[.][a-z_.]+$</code>와 일치(3–60자, 예: <code>post.view</code>, <code>post.create</code>, <code>code.copy</code>); <code>meta</code>는 4000자 이하 문자열; <code>cookieId</code>는 8–64자; <code>createdAt</code>은 현재 시각 기준 10분 이내. 익명 호출자는 <code>actorRole: "anon"</code>, 빈 actor 필드로 <code>auth.signin_failed</code>만 추가할 수 있습니다.',
+      'ep.logs.act': '<b>내 활동 읽기</b> — 내 사용자 문서 아래 세 하위 컬렉션(본인 또는 관리자):',
+      'ep.logs.thFields': '항목 필드',
+      'ep.logs.actRules': '<b>활동 규칙:</b> 사용자는 자기 항목만 만들고 읽으며, 관리자는 모든 사용자의 항목을 읽을 수 있습니다. 클라이언트는 활동 항목을 수정·삭제할 수 없습니다(관리자 전용 소프트 삭제 / 하드 삭제). <code>redirectMode: "admin_override"</code>는 관리자만 기록할 수 있습니다. 생성 시 <code>cookieId</code>(8–64자)와 10분 이내 타임스탬프 등 필드를 검증합니다.',
+      'ep.pub.sub': '토큰 없이 되는 읽기도 몇 가지 있습니다. <code>shareLinks/{shareId}</code>는 로그아웃 방문자도 <code>/share?id=…</code>를 열 수 있도록 공개입니다:',
+      'ep.pub.list': '공개 항목: <code>siteControl/state</code>, <code>taxonomy/main/categories</code> / <code>shells</code> 목록. 규칙상 로그아웃 호출자는 등급 1로 취급되므로, 잠금 모드가 아니면 등급 1이고 삭제되지 않은 <code>posts</code> 읽기도 통과합니다 — 다만 매뉴얼 화면과 이 포털은 로그인을 먼저 요구하므로 그 외에는 토큰을 쓰세요. 나머지(users, roles, gradeNames, trustedDomains, logs, activity)는 로그인한 허가된 계정이 필요합니다.',
+      'try.kicker': '실행', 'try.title': 'Try it — 실시간 콘솔',
+      'try.note': '버튼을 누를 때마다 내 ID 토큰으로 Cloud Firestore에 실제 요청을 한 번 보냅니다. 누르기 전에는 아무 것도 실행되지 않습니다. 마지막 버튼이 보낸 정확한 <code>fetch()</code> 코드가 아래에 표시되니 내 스크립트로 복사하세요(실제 토큰은 출력되지 않습니다).',
+      'try.listBtn': '내가 볼 수 있는 게시물 목록', 'try.download': 'JSON 다운로드', 'try.fullJson': '전체 JSON',
+      'try.postIdPh': '게시물 ID — 예: bcdedit-safeboot-minimal-network', 'try.getBtn': 'ID로 게시물 조회',
+      'try.metaBtn': 'siteControl / gradeNames 불러오기', 'try.codeTitle': '마지막 버튼이 실행한 정확한 fetch() 코드',
+      'try.running': '실행 중…', 'try.emptyId': '먼저 게시물 ID를 입력하세요.',
+      'try.count': '{n}개 게시물 반환 — 처음 {k}개 표시',
+      'try.countAll': '{n}개 게시물 반환',
+      'try.codeIdle': '—',
+      'err.title': '오류',
+      'err.sub': 'Firestore REST 오류는 <code>{"error": {"code": 403, "message": "Missing or insufficient permissions.", "status": "PERMISSION_DENIED"}}</code> 형태입니다 — <code>error.status</code>를 먼저, 그다음 <code>error.message</code>를 읽으세요.',
+      'err.thMean': '의미 & 해결',
+      'err.unauth': 'ID 토큰이 없거나 만료·무효합니다. Secure Token으로 새로 받아 다시 시도하세요.',
+      'err.denied': '보안 규칙이 요청을 거부했습니다. 흔한 원인: 내 역할에 맞지 않는 쿼리 형태(엔드포인트 1의 <code>where</code> 절 확인); 내 등급이 <code>minGrade</code> 미만; 소프트 삭제된 게시물; 잠금 모드; 이 쓰기에 필요한 작성자/관리자/부관리자가 아님; 쓰기 본문의 필드 집합이나 값이 규칙과 다름.',
+      'err.index': '쿼리에 복합 인덱스가 필요합니다(메시지에 Firebase 콘솔 링크 포함) — 문서화된 쿼리에 없는 필터나 <code>orderBy</code>를 추가한 경우입니다. 내 역할에 맞는 정확한 쿼리 형태를 쓰세요.',
+      'err.notfound': '문서가 없습니다. <code>roles/{uid}</code>의 404는 일반 사용자라는 뜻일 뿐입니다. 게시물은 <code>postId</code>를 확인하세요.',
+      'err.invalid': '본문 형식 오류 — 보통 <code>integerValue</code>를 숫자 문자열로 주지 않았거나 <code>fields</code> 래퍼가 빠진 경우입니다.',
+      'err.quota': 'Firestore 할당량 또는 속도 제한에 걸렸습니다 — 잠시 후 다시 시도하세요.',
+      'err.note': '<b>한도.</b> 이 포털은 정적 페이지라 우리가 관리하는 API 서버나 키가 없습니다. 요청은 Google의 Firebase 인증과 Cloud Firestore REST로 바로 가며 프로젝트의 Firestore 할당량에 포함됩니다. 사용자별 API 할당량은 없고, 공유 링크 생성만 일반 사용자에게 <code>siteControl/state.dailyShareLimit</code> 제한이 있습니다(관리자·부관리자 무제한). 일부만 필요하면 <code>runQuery</code>에 <code>"limit": N</code>을 넣어 결과를 제한하세요.',
+      'btn.copy': '복사', 'btn.copied': '복사됨!'
+    }
+  };
+
+  var state = {
+    lang: 'en',
+    session: null,
+    profile: null,
+    role: 'user',
+    grade: 1,
+    siteControl: null,
+    access: 'gate',
+    refreshing: false,
+    refreshTried: false,
+    tryResult: null
+  };
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function T(key) {
+    var d = I18N[state.lang] || I18N.en;
+    return (d[key] !== undefined ? d[key] : (I18N.en[key] !== undefined ? I18N.en[key] : key));
+  }
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function getCookie(name) {
+    var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function setCookie(name, value, maxAge) {
+    document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; SameSite=Lax' + (maxAge ? '; max-age=' + maxAge : '');
+  }
+  function readLang() {
+    var l = getCookie('wm_lang');
+    if (!l) { try { l = localStorage.getItem('wm_lang') || ''; } catch (e) { l = ''; } }
+    return l === 'ko' ? 'ko' : 'en';
+  }
+  function fmtTime(ms) {
+    try {
+      return new Date(Number(ms)).toLocaleString(state.lang === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return String(ms); }
+  }
+
+  /* ── Firestore typed values → plain JS ── */
+  function fromFsValue(v) {
+    if (!v || typeof v !== 'object') return null;
+    if ('stringValue' in v) return v.stringValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return Number(v.doubleValue);
+    if ('booleanValue' in v) return Boolean(v.booleanValue);
+    if ('nullValue' in v) return null;
+    if ('timestampValue' in v) return v.timestampValue;
+    if ('arrayValue' in v) return ((v.arrayValue && v.arrayValue.values) || []).map(fromFsValue);
+    if ('mapValue' in v) return fromFsFields((v.mapValue && v.mapValue.fields) || {});
+    if ('referenceValue' in v) return String(v.referenceValue).split('/').pop();
+    if ('geoPointValue' in v) return { latitude: v.geoPointValue.latitude, longitude: v.geoPointValue.longitude };
+    return null;
+  }
+  function fromFsFields(fields) {
+    var out = {};
+    Object.keys(fields || {}).forEach(function (k) { out[k] = fromFsValue(fields[k]); });
+    return out;
+  }
+  function docIdFromName(name) { return String(name || '').split('/').pop(); }
+
+  function fsErrorText(r) {
+    var e = r && r.data && r.data.error;
+    if (e) return String(e.status || e.code || ('HTTP ' + r.status)) + (e.message ? (': ' + e.message) : '');
+    return 'HTTP ' + (r ? r.status : '?');
+  }
+
+  /* ── REST helpers ── */
+  function fsFetch(path, token, options) {
+    var opts = Object.assign({ method: 'GET' }, options || {});
+    opts.headers = Object.assign({ 'Authorization': 'Bearer ' + token }, opts.headers || {});
+    if (opts.body && typeof opts.body !== 'string') {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(opts.body);
+    }
+    return fetch(FS_BASE + path, opts).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        return { ok: res.ok, status: res.status, data: data };
+      });
+    }, function (err) {
+      return { ok: false, status: 0, data: {}, error: err };
+    });
+  }
+
+  /* ── i18n render ── */
+  function applyLang() {
+    document.documentElement.lang = state.lang;
+    document.title = state.lang === 'ko' ? 'API 포털 — Windows Manual For Developers' : 'API Portal — Windows Manual For Developers';
+    $$('[data-i18n]').forEach(function (el) {
+      var k = el.getAttribute('data-i18n');
+      var d = I18N[state.lang] || {};
+      if (d[k] !== undefined) el.innerHTML = d[k];
+    });
+    $$('[data-i18n-ph]').forEach(function (el) {
+      var k = el.getAttribute('data-i18n-ph');
+      var d = I18N[state.lang] || {};
+      if (d[k] !== undefined) el.setAttribute('placeholder', d[k]);
+    });
+    var lb = $('#langBtn'); if (lb) lb.textContent = state.lang === 'en' ? '한국어' : 'English';
+    if (state.session && state.access === 'ok') renderSession();
+    if (state.access && state.access !== 'ok' && state.access !== 'gate') renderAccessScreen();
+  }
+
+  function showView(which) {
+    var map = { gate: 'apiGate', maint: 'apiMaintenance', access: 'apiAccessGate', docs: 'apiDocs' };
+    Object.keys(map).forEach(function (k) {
+      var el = document.getElementById(map[k]);
+      if (el) el.hidden = (k !== which);
+    });
+  }
+
+  /* ── access gate (mirrors js/app.js computeAccess) ── */
+  function computeAccess() {
+    var sc = state.siteControl || {};
+    var role = state.role;
+    var staff = role === 'admin' || role === 'subadmin';
+    if (sc.lockdown && !staff) return 'lockdown';
+    if (role === 'admin') return 'ok';
+    var p = state.profile;
+    if (!p) return 'pending';
+    var r = p.restrictions || {};
+    if (p.status === 'pending') return 'pending';
+    if (p.status === 'rejected') return 'rejected';
+    if (r.banned) return 'banned';
+    if ((r.timeoutUntil || 0) > Date.now()) return 'timeout';
+    if (p.status !== 'approved') return 'pending';
+    return 'ok';
+  }
+
+  function renderAccessScreen() {
+    if (state.access === 'lockdown') {
+      $('#apiMaintMsg').textContent = (state.siteControl && state.siteControl.maintenanceMessage) || T('maint.default');
+      showView('maint');
+      return;
+    }
+    var icon = '⏳', title = '', text = '';
+    if (state.access === 'pending') { icon = '⏳'; title = T('access.pendingTitle'); text = T('access.pendingText'); }
+    else if (state.access === 'rejected') { icon = '⛔'; title = T('access.rejectedTitle'); text = T('access.rejectedText'); }
+    else if (state.access === 'banned') { icon = '🚫'; title = T('access.bannedTitle'); text = T('access.bannedText'); }
+    else if (state.access === 'timeout') {
+      icon = '⏱'; title = T('access.timeoutTitle');
+      var until = ((state.profile && state.profile.restrictions && state.profile.restrictions.timeoutUntil) || 0);
+      text = T('access.timeoutText').replace('{time}', fmtTime(until));
+    }
+    $('#apiAccessIcon').textContent = icon;
+    $('#apiAccessTitle').textContent = title;
+    $('#apiAccessText').textContent = text;
+    showView('access');
+  }
+
+  function renderSession() {
+    var s = state.session;
+    if (!s) return;
+    $('#sessionEmail').textContent = s.email;
+    var roleEl = $('#sessionRole');
+    roleEl.textContent = state.role;
+    roleEl.setAttribute('data-role', state.role);
+    var gradeLabel = state.lang === 'ko' ? (state.grade + '등급') : ('Grade ' + state.grade);
+    if (state.role === 'admin') gradeLabel += state.lang === 'ko' ? ' (관리자)' : ' (admin)';
+    else if (state.role === 'subadmin') gradeLabel += state.lang === 'ko' ? ' (부관리자)' : ' (sub-admin)';
+    $('#sessionGrade').textContent = gradeLabel;
+    $('#sessionUid').textContent = s.uid;
+    $('#topUser').hidden = false;
+    $('#topUser').textContent = s.email;
+  }
+
+  function render() {
+    var s = state.session;
+    if (!s) {
+      $('#topUser').hidden = true;
+      showView('gate');
+      return;
+    }
+    $('#topUser').hidden = false;
+    $('#topUser').textContent = s.email;
+    if (state.access === 'ok') {
+      renderSession();
+      showView('docs');
+      tick();
+    } else {
+      renderAccessScreen();
+    }
+  }
+
+  function sessionMsg(text, isErr) {
+    var el = $('#sessionMsg');
+    if (!el) return;
+    if (!text) { el.hidden = true; el.textContent = ''; return; }
+    el.textContent = text;
+    el.className = 'inline-msg' + (isErr ? ' error' : '');
+    el.hidden = false;
+  }
+
+  function setBusy(id, busy) {
+    var b = document.getElementById(id);
+    if (!b) return;
+    b.disabled = !!busy;
+    if (busy) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
+  }
+
+  /* ── auth ── */
+  function signinError(code) {
+    var c = String(code || '');
+    if (c === 'INVALID_PASSWORD' || c === 'EMAIL_NOT_FOUND' || c === 'INVALID_LOGIN_CREDENTIALS' || c === 'INVALID_EMAIL') return T('gate.errInvalid');
+    if (c === 'TOO_MANY_ATTEMPTS_TRY_LATER') return T('gate.errTooMany');
+    if (c === 'USER_DISABLED') return T('gate.errDisabled');
+    return T('gate.errGeneric').replace('{code}', c || 'unknown');
+  }
+
+  function showSigninError(msg) {
+    var el = $('#apiSigninError');
+    el.textContent = msg;
+    el.hidden = !msg;
+  }
+
+  function doSignIn(email, password) {
+    showSigninError('');
+    return fetch(AUTH_SIGNIN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, password: password, returnSecureToken: true })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) {
+          var code = (data && data.error && data.error.message) || ('HTTP_' + res.status);
+          showSigninError(signinError(code));
+          return;
+        }
+        var secs = Number(data.expiresIn || 3600) || 3600;
+        state.session = {
+          uid: data.localId,
+          email: data.email || email,
+          idToken: data.idToken,
+          refreshToken: data.refreshToken || '',
+          expiresIn: secs,
+          expiresAt: Date.now() + secs * 1000
+        };
+        state.refreshTried = false;
+        state.access = 'gate';
+        return loadAccess();
+      });
+    }).catch(function () {
+      showSigninError(T('gate.errNetwork'));
+    });
+  }
+
+  function loadAccess() {
+    var s = state.session;
+    if (!s) return Promise.resolve();
+    var uid = encodeURIComponent(s.uid);
+    return Promise.all([
+      fsFetch('/users/' + uid, s.idToken),
+      fsFetch('/roles/' + uid, s.idToken),
+      fsFetch('/siteControl/state', s.idToken)
+    ]).then(function (rs) {
+      var profRes = rs[0], roleRes = rs[1], scRes = rs[2];
+      if (profRes.status === 401 || roleRes.status === 401) {
+        // token rejected — sign out with a clear error
+        signOut();
+        showSigninError(T('gate.errInvalid'));
+        return;
+      }
+      state.profile = profRes.ok ? fromFsFields(profRes.data.fields || {}) : null;
+      var role = 'user';
+      if (roleRes.ok && roleRes.data && roleRes.data.fields && roleRes.data.fields.role) {
+        role = roleRes.data.fields.role.stringValue || 'user';
+      }
+      if (role !== 'admin' && role !== 'subadmin') role = 'user';
+      state.role = role;
+      state.siteControl = scRes.ok ? fromFsFields(scRes.data.fields || {}) : {};
+      var ownGrade = state.profile && typeof state.profile.grade === 'number' ? state.profile.grade : 1;
+      state.grade = role === 'admin' ? 10 : (role === 'subadmin' ? 9 : (ownGrade >= 1 && ownGrade <= 8 ? ownGrade : 1));
+      state.access = computeAccess();
+      render();
+    });
+  }
+
+  function signOut() {
+    state.session = null;
+    state.profile = null;
+    state.role = 'user';
+    state.grade = 1;
+    state.siteControl = null;
+    state.access = 'gate';
+    state.refreshing = false;
+    state.refreshTried = false;
+    state.tryResult = null;
+    sessionMsg('');
+    ['tryListResult', 'tryListError', 'tryGetResult', 'tryMetaResult', 'tryListDownload'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.hidden = true;
+    });
+    var tc = $('#tryCode'); if (tc) tc.textContent = T('try.codeIdle');
+    var pd = $('#tryListJsonDetails'); if (pd) pd.open = false;
+    var lj = $('#tryListJson'); if (lj) lj.textContent = '';
+    var tl = $('#tryListTitles'); if (tl) tl.innerHTML = '';
+    var tc2 = $('#tryListCount'); if (tc2) tc2.textContent = '';
+    $('#topUser').hidden = true;
+    showView('gate');
+    var pw = $('#apiPassword'); if (pw) pw.value = '';
+  }
+
+  function refreshToken() {
+    if (!state.session || state.refreshing) return Promise.resolve(false);
+    state.refreshing = true;
+    var body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: state.session.refreshToken });
+    return fetch(TOKEN_REFRESH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString()
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok || !data.id_token) {
+          sessionMsg(T('session.refreshFailed'), true);
+          return false;
+        }
+        var secs = Number(data.expires_in || 3600) || 3600;
+        state.session.idToken = data.id_token;
+        state.session.refreshToken = data.refresh_token || state.session.refreshToken;
+        state.session.expiresIn = secs;
+        state.session.expiresAt = Date.now() + secs * 1000;
+        sessionMsg(T('session.refreshed'), false);
+        tick();
+        return true;
+      });
+    }).catch(function () {
+      sessionMsg(T('session.refreshFailed'), true);
+      return false;
+    }).then(function (ok) { state.refreshing = false; return ok; });
+  }
+
+  function fmtRemain(sec) {
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function tick() {
+    var s = state.session;
+    if (!s) return;
+    var rem = Math.max(0, Math.round((s.expiresAt - Date.now()) / 1000));
+    var el = $('#tokenCountdown');
+    if (el) {
+      el.textContent = rem > 0 ? fmtRemain(rem) : T('session.expired');
+      el.classList.toggle('expired', rem <= 0);
+    }
+    if (rem > 60) state.refreshTried = false;
+    if (rem <= 60 && !state.refreshing && !state.refreshTried && s.refreshToken) {
+      state.refreshTried = true;
+      refreshToken();
+    }
+  }
+
+  /* ── clipboard ── */
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(String(text)).then(function () { return true; }, function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = String(text);
+      ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  /* ── Try it console ── */
+  function buildPostsQuery() {
+    var from = [{ collectionId: 'posts' }];
+    if (state.role === 'admin') {
+      return { structuredQuery: { from: from } };
+    }
+    if (state.role === 'subadmin') {
+      return {
+        structuredQuery: {
+          from: from,
+          where: { fieldFilter: { field: { fieldPath: 'minGrade' }, op: 'LESS_THAN_OR_EQUAL', value: { integerValue: '9' } } }
+        }
+      };
+    }
+    return {
+      structuredQuery: {
+        from: from,
+        where: {
+          compositeFilter: {
+            op: 'AND',
+            filters: [
+              { fieldFilter: { field: { fieldPath: 'deleted' }, op: 'EQUAL', value: { booleanValue: false } } },
+              { fieldFilter: { field: { fieldPath: 'minGrade' }, op: 'LESS_THAN_OR_EQUAL', value: { integerValue: String(state.grade) } } }
+            ]
+          }
+        }
+      }
+    };
+  }
+
+  function setTryCode(code) {
+    var el = $('#tryCode');
+    if (el) el.textContent = code;
+  }
+
+  function runQuerySnippet(body) {
+    return [
+      "const ID_TOKEN = '<your ID token — use the \"Copy my ID token\" button>';",
+      "const res = await fetch('" + FS_QUERY_URL + "', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ID_TOKEN },",
+      "  body: JSON.stringify(" + JSON.stringify(body, null, 2) + ")",
+      "});",
+      "const rows = await res.json();",
+      "if (!res.ok) throw new Error(rows.error.status + ': ' + rows.error.message);",
+      "const posts = rows.filter(function (r) { return r && r.document; }).map(function (r) {",
+      "  const p = fromFsFields(r.document.fields || {});",
+      "  p.id = r.document.name.split('/').pop();",
+      "  return p;",
+      "});"
+    ].join('\n');
+  }
+
+  function tryList() {
+    if (!state.session) return;
+    var body = buildPostsQuery();
+    setTryCode(runQuerySnippet(body));
+    var errEl = $('#tryListError'); errEl.hidden = true; errEl.textContent = '';
+    var resEl = $('#tryListResult'); var dl = $('#tryListDownload');
+    var btn = $('#tryListBtn'); var oldLabel = btn.getAttribute('data-i18n');
+    setBusy('tryListBtn', true);
+    btn.textContent = T('try.running');
+    fsFetch(':runQuery', state.session.idToken, { method: 'POST', body: body }).then(function (r) {
+      setBusy('tryListBtn', false);
+      btn.textContent = T(oldLabel || 'try.listBtn');
+      if (!r.ok) {
+        resEl.hidden = true; dl.hidden = true; state.tryResult = null;
+        errEl.textContent = fsErrorText(r);
+        errEl.hidden = false;
+        return;
+      }
+      var rows = Array.isArray(r.data) ? r.data : [];
+      var docs = rows.filter(function (x) { return x && x.document; }).map(function (x) {
+        var p = fromFsFields(x.document.fields || {});
+        p.id = docIdFromName(x.document.name);
+        p.name = x.document.name;
+        return p;
+      });
+      state.tryResult = docs;
+      $('#tryListCount').textContent = docs.length > 5 ? T('try.count').replace('{n}', docs.length).replace('{k}', 5) : T('try.countAll').replace('{n}', docs.length);
+      var ol = $('#tryListTitles'); ol.innerHTML = '';
+      docs.slice(0, 5).forEach(function (d) {
+        var li = document.createElement('li');
+        li.setAttribute('data-id', d.id || '');
+        var title = (state.lang === 'ko' && d.title_ko) ? d.title_ko : (d.title_en || d.title_ko || d.id || '(untitled)');
+        li.innerHTML = esc(title) + '<span class="tid">' + esc(d.id || '') + '</span>';
+        ol.appendChild(li);
+      });
+      $('#tryListJson').textContent = JSON.stringify(docs, null, 2);
+      resEl.hidden = false;
+      dl.hidden = false;
+    });
+  }
+
+  function downloadTryJson() {
+    if (!state.tryResult) return;
+    var blob = new Blob([JSON.stringify(state.tryResult, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'wm-visible-posts.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  function tryGet() {
+    if (!state.session) return;
+    var id = String($('#tryPostId').value || '').trim();
+    var resEl = $('#tryGetResult');
+    resEl.classList.remove('error');
+    if (!id) {
+      resEl.textContent = T('try.emptyId');
+      resEl.classList.add('error');
+      resEl.hidden = false;
+      return;
+    }
+    var path = '/posts/' + encodeURIComponent(id);
+    setTryCode([
+      "const ID_TOKEN = '<your ID token — use the \"Copy my ID token\" button>';",
+      "const res = await fetch('" + FS_BASE + path + "', {",
+      "  headers: { 'Authorization': 'Bearer ' + ID_TOKEN }",
+      "});",
+      "const doc = await res.json();",
+      "if (!res.ok) throw new Error(doc.error.status + ': ' + doc.error.message);",
+      "const post = fromFsFields(doc.fields || {});",
+      "post.id = doc.name.split('/').pop();"
+    ].join('\n'));
+    setBusy('tryGetBtn', true);
+    fsFetch(path, state.session.idToken).then(function (r) {
+      setBusy('tryGetBtn', false);
+      if (!r.ok) {
+        resEl.classList.add('error');
+        resEl.textContent = fsErrorText(r);
+        resEl.hidden = false;
+        return;
+      }
+      var post = fromFsFields(r.data.fields || {});
+      post.id = docIdFromName(r.data.name);
+      resEl.textContent = JSON.stringify(post, null, 2);
+      resEl.hidden = false;
+    });
+  }
+
+  function tryMeta() {
+    if (!state.session) return;
+    var t = state.session.idToken;
+    setTryCode([
+      "const ID_TOKEN = '<your ID token — use the \"Copy my ID token\" button>';",
+      "const headers = { 'Authorization': 'Bearer ' + ID_TOKEN };",
+      "const scRes = await fetch('" + FS_BASE + "/siteControl/state', { headers });",
+      "const gnRes = await fetch('" + FS_BASE + "/gradeNames/main', { headers });",
+      "const siteControl = fromFsFields((await scRes.json()).fields || {});",
+      "const gradeNames = gnRes.ok ? fromFsFields((await gnRes.json()).fields || {}) : null;"
+    ].join('\n'));
+    var resEl = $('#tryMetaResult');
+    resEl.classList.remove('error');
+    setBusy('tryMetaBtn', true);
+    Promise.all([
+      fsFetch('/siteControl/state', t),
+      fsFetch('/gradeNames/main', t)
+    ]).then(function (rs) {
+      setBusy('tryMetaBtn', false);
+      var out = {};
+      if (rs[0].ok) out.siteControl = fromFsFields(rs[0].data.fields || {});
+      else out.siteControlError = fsErrorText(rs[0]);
+      if (rs[1].ok) out.gradeNames = fromFsFields(rs[1].data.fields || {});
+      else out.gradeNamesError = fsErrorText(rs[1]);
+      resEl.textContent = JSON.stringify(out, null, 2);
+      if (!rs[0].ok && !rs[1].ok) resEl.classList.add('error');
+      resEl.hidden = false;
+    });
+  }
+
+  /* ── wiring ── */
+  document.addEventListener('DOMContentLoaded', function () {
+    state.lang = readLang();
+    applyLang();
+
+    $('#langBtn').addEventListener('click', function () {
+      state.lang = state.lang === 'en' ? 'ko' : 'en';
+      setCookie('wm_lang', state.lang, 31536000);
+      try { localStorage.setItem('wm_lang', state.lang); } catch (e) {}
+      applyLang();
+    });
+
+    $('#apiSigninForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var email = $('#apiEmail').value.trim();
+      var pw = $('#apiPassword').value;
+      if (!email || !pw) { showSigninError(T('gate.errRequired')); return; }
+      setBusy('apiSigninBtn', true);
+      doSignIn(email, pw).then(function () {
+        setBusy('apiSigninBtn', false);
+        if (state.session) $('#apiPassword').value = '';
+      }, function () { setBusy('apiSigninBtn', false); });
+    });
+
+    $('#copyTokenBtn').addEventListener('click', function () {
+      if (!state.session) return;
+      copyText(state.session.idToken).then(function (ok) {
+        sessionMsg(ok ? T('session.copied') : T('session.copyFailed'), !ok);
+      });
+    });
+
+    $('#refreshTokenBtn').addEventListener('click', function () {
+      state.refreshTried = true;
+      refreshToken();
+    });
+
+    $('#apiSignOutBtn').addEventListener('click', signOut);
+    $('#apiAccessSignOut').addEventListener('click', signOut);
+    $('#apiMaintSignOut').addEventListener('click', signOut);
+
+    $('#tryListBtn').addEventListener('click', tryList);
+    $('#tryListDownload').addEventListener('click', downloadTryJson);
+    $('#tryGetBtn').addEventListener('click', tryGet);
+    $('#tryPostId').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); tryGet(); } });
+    $('#tryMetaBtn').addEventListener('click', tryMeta);
+
+    $$('.copy-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-copy');
+        var src = document.getElementById(id);
+        if (!src) return;
+        var text = ('value' in src && src.tagName === 'INPUT') ? src.value : src.textContent;
+        var old = b.textContent;
+        copyText(text).then(function () {
+          b.textContent = T('btn.copied');
+          setTimeout(function () { b.textContent = old; }, 1200);
+        });
+      });
+    });
+
+    setInterval(tick, 1000);
+    showView('gate');
+  });
+})();
+</script>
+</body>
+</html>

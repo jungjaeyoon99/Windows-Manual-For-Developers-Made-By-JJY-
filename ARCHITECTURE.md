@@ -224,6 +224,10 @@ desktop.html          desktop shell (text tab bar)  + css/desktop.css + js/deskt
 mobile.html           mobile shell (bottom tab bar) + css/mobile.css  + js/mobile.js
 admin/index.html      admin console (vertical left sidebar) + css/admin.css + js/admin.js
 share/index.html      /share?id=… → router → desktop/mobile with ?share=
+api/index.html        login-gated API portal (self-contained inline CSS + JS; Firebase Auth REST + Firestore REST; Try it console)
+api/llms.txt          compact llmstxt.org-style guide for AI models
+api/openapi.json      OpenAPI 3.1.0 descriptor (operations carry upstream servers URLs + x-firestore-url)
+api/docs.md           full API reference (human + AI): quick start, typed values, schema, matrix, errors
 js/app.js             shared core: inline firebaseConfig, auth, i18n (EN/KO), views, editor, share, logging
 js/admin.js           admin console logic (own inline firebaseConfig)
 seed/initial-posts.json   544 official EN/KO posts, ~4.5 MB (seeded by admin "Seed Official Posts"; includes 61 `educational-institution` school posts)
@@ -321,6 +325,53 @@ and bulk soft-delete/restore/hard-delete with `admin.bulk_activity_*`).
 
 ---
 
+## 3b. API portal (`/api/`) — REST access with zero rule changes
+
+`api/index.html` is a static, self-contained page (inline CSS + vanilla JS, **no Firebase SDK**,
+no external CDN script; CSP meta limits `connect-src` to `'self'` plus
+`identitytoolkit.googleapis.com`, `securetoken.googleapis.com` and `firestore.googleapis.com`).
+It is the documentation + live console for using the manual's existing Firestore data from
+scripts and AI models:
+
+- **Login gate first.** Signed-out visitors only see an email/password card. Sign-in is a direct
+  `POST https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=<API_KEY>`
+  (`{ email, password, returnSecureToken: true }`) → `localId` (uid), `idToken`, `refreshToken`,
+  `expiresIn`. The page then reads `users/{uid}`, `roles/{uid}` (404 = regular user) and
+  `siteControl/state` through Firestore REST and applies the same gate as `js/app.js`
+  (`lockdown` → maintenance card; `pending` / `rejected` / `banned` / `timeout` → account gate;
+  admin bypasses every gate). Tokens stay in page memory only (never localStorage / cookie) and
+  the session card shows a live expiry countdown, **Copy my ID token** and **Refresh token**
+  (`POST securetoken.googleapis.com/v1/token`, form-encoded `grant_type=refresh_token`).
+- **Docs after sign-in**: base URLs; auth flow; seven endpoint groups with ready-to-copy
+  requests — (1) list via `POST …/documents:runQuery` with the role-specific `where` clause
+  (regular user `deleted == false AND minGrade <= grade` composite filter, sub-admin
+  `minGrade <= 9`, admin unfiltered), (2) `GET /posts/{postId}`, (3) create
+  `POST /posts?documentId=…` with the full 24-key post schema, (4) `PATCH` with
+  `updateMask.fieldPaths` for edits / soft-delete / restore, (5) `siteControl/state`,
+  `gradeNames/main`, `taxonomy/main/{categories|shells}`, `trustedDomains/main/hosts`,
+  `users/{uid}`, `roles/{uid}`, (6) `logs` append + own `activity_codes|views|redirects`,
+  (7) signed-out public reads (`shareLinks/{shareId}` etc.); typed-value converter snippets
+  (JS + Python); error table; limits.
+- **Try it console** (fires only on click, with the caller's own ID token): *List my visible
+  posts* (runs the role-specific `runQuery`, shows count, first 5 titles, full JSON toggle and a
+  JSON download), *Get post by id*, *Load siteControl / gradeNames* — and shows the exact
+  `fetch()` code each button ran (with the live token redacted).
+- **Public descriptor files**: `api/llms.txt`, `api/openapi.json`, `api/docs.md`.
+- **No rule or index change**: the portal uses only existing collections and the existing rules
+  (posts list proof relies on the composite index `posts(deleted ASC, minGrade ASC)` already
+  shipped in Private-Storage). `firestore.rules` / `firestore.indexes.json` are not in this repo
+  and were not modified. The docs are honest about the rules: signed-out callers count as
+  Grade 1, and pending/rejected accounts are gated by the UI (the rules themselves require
+  `approved` only for writes such as post create and share links).
+- **Discoverability**: an **API** link in the `desktop.html` / `mobile.html` footers.
+- **Tests** (`scripts/ui_smoke.py` → `run_api_portal_e2e`): a Python `RestMock` inside
+  `make_context()` intercepts `identitytoolkit.googleapis.com`, `securetoken.googleapis.com`
+  and `firestore.googleapis.com` with `page.route` (no real network) and enforces the same
+  role/grade query shapes as the rules. Groups: `api:gate`, `api:signin`, `api:try_list`,
+  `api:get_post`, `api:meta`, `api:docs`, `api:static`, `api:mobile`, `api:footer`.
+
+---
+
 ## 4. Deployment & Firebase Console setup (manual steps)
 
 1. **GitHub Pages** serves this repository (frontend only). No build step is required.
@@ -373,7 +424,9 @@ and bulk soft-delete/restore/hard-delete with `admin.bulk_activity_*`).
 #    (admin / subadmin / user / pending / anon). Rules files are NOT in this repo.
 node scripts/check_rules.js --firestore /path/to/firestore.rules
 
-# 2) Playwright E2E against the local 127.0.0.1 mock (rules-enforced fake Firestore SDK)
+# 2) Playwright E2E against the local 127.0.0.1 mock (rules-enforced fake Firestore SDK;
+#    page.route also intercepts identitytoolkit / securetoken / firestore.googleapis.com
+#    for the /api/ portal tests — still zero live Firebase traffic)
 python3 scripts/ui_smoke.py --rules-dir /path/to/rules-dir
 
 # 3) Everything in one go (syntax, rules, repo hygiene, Playwright)

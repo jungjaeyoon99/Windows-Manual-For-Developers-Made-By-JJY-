@@ -179,6 +179,38 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
     `educational-institution` (**Educational institution / 교육 기관**), e.g.
     `school-wifi-after-training`, `school-projector-smartboard-hdmi`, `school-staffroom-printer`.
 
+## API (/api) — AI-model-friendly REST portal
+
+`https://wm.jjy0205.site/api/` is a **static, login-gated API portal** for AI models and
+developers. It needs no server and **zero security-rule changes**: every request is a Firebase
+Authentication (REST) + Cloud Firestore (REST) call that carries the caller's own Firebase ID
+token, so the existing rules (approval, `minGrade` visibility, soft delete, lockdown / read-only,
+admin bypass) apply as-is.
+
+- **`/api/`** — `api/index.html` (self-contained: inline CSS + JS, no Firebase SDK, no external
+  script). Sign-in card first (Identity Toolkit `accounts:signInWithPassword`), then the docs
+  render: base URLs, auth flow with token-expiry countdown + **Copy my ID token** + refresh via
+  Secure Token, every endpoint with ready-to-copy requests (list `:runQuery` with the role's
+  exact `where` clause, get, create `posts?documentId=…` with the full 24-field post schema,
+  PATCH `updateMask` update / soft-delete / restore, site metadata, logs & activity, public
+  reads), error table, and a live **“Try it”** console (List my visible posts / Get post by id /
+  Load siteControl + gradeNames) that shows the exact `fetch()` code it ran. Tokens live in page
+  memory only. Pending / rejected / banned / timed-out accounts and lockdown get the manual's
+  gate cards; admins bypass every gate. Bilingual EN / 한국어 toggle (`wm_lang`).
+- **`/api/llms.txt`** — compact llmstxt.org-style guide for AI models (sign-in, base URLs, curl
+  one-liners, field names, roles/grades, errors).
+- **`/api/openapi.json`** — OpenAPI 3.1.0 descriptor (each operation carries its upstream
+  `servers` URL + `x-firestore-url`).
+- **`/api/docs.md`** — full human + AI reference: quick-start curl, typed-value converters
+  (JS/Python), the full post schema, permissions matrix, error table, limits and an example
+  AI-agent prompt.
+- A small **API** link sits in the `desktop.html` / `mobile.html` footers.
+- **Firestore rules are untouched** — `/api/` only reads/writes the existing collections
+  (`posts`, `users/{uid}`, `roles/{uid}`, `siteControl/state`, `gradeNames/main`,
+  `taxonomy/main/{categories|shells}`, `trustedDomains/main/hosts`, `logs`,
+  `users/{uid}/activity_*`, `shareLinks`). No new collection, no new index, no `firestore.rules`
+  edit (the rules file stays outside this repo).
+
 ## Repository layout
 
 ```
@@ -187,6 +219,10 @@ desktop.html           desktop shell
 mobile.html            mobile shell
 admin/index.html       admin console
 share/index.html       /share?id=… entry (redirects into the app)
+api/index.html         login-gated API portal (inline CSS + JS, Firebase REST)
+api/llms.txt           compact AI-model guide (llmstxt.org style)
+api/openapi.json       OpenAPI 3.1.0 descriptor
+api/docs.md            full API reference (human + AI)
 css/desktop.css        desktop theme
 css/mobile.css         mobile theme
 css/admin.css          admin theme

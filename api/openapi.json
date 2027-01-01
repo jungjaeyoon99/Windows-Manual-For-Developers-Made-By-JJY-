@@ -1,0 +1,1175 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Windows Manual For Developers API",
+    "version": "1.0.0",
+    "summary": "Firebase Auth (REST) + Cloud Firestore (REST) access to the live Windows Manual data.",
+    "description": "Windows Manual For Developers (https://wm.jjy0205.site) is a bilingual (English / 한국어) Windows command reference stored in Cloud Firestore (project windows-manual-for-developers). There is no API server: every operation below is an upstream Google Firebase endpoint called with the user's own Firebase ID token, and the live Firestore security rules (approval status, minGrade grade visibility, soft delete, lockdown / read-only mode, admin bypass) apply unchanged.\n\nThis document is served by the static API portal at https://wm.jjy0205.site/api/ together with llms.txt, docs.md and a sign-in gated 'Try it' console.\n\nAUTH FLOW: POST /accounts:signInWithPassword (Identity Toolkit) -> idToken (JWT, ~1 h) + refreshToken + localId (uid). Send `Authorization: Bearer <idToken>` on every Firestore request. Refresh with POST /token (Secure Token, form-urlencoded grant_type=refresh_token). Keep tokens in memory only.\n\nEach operation below lists its real upstream `servers` entry (operation-level), so `servers[0].url + path` is the exact URL to call. The top-level `servers` entry is the documentation portal.",
+    "license": {
+      "name": "Content © 2026 Jeong Jae Yun. All rights reserved."
+    },
+    "contact": {
+      "name": "Windows Manual For Developers",
+      "url": "https://wm.jjy0205.site/"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://wm.jjy0205.site/api",
+      "description": "API portal (static documentation, llms.txt, docs.md, openapi.json, sign-in gated Try it console)"
+    }
+  ],
+  "security": [
+    { "bearerAuth": [] }
+  ],
+  "tags": [
+    { "name": "auth", "description": "Firebase Authentication REST — sign in and refresh ID tokens" },
+    { "name": "posts", "description": "Manual posts (posts/{postId})" },
+    { "name": "metadata", "description": "Site state, grade names, taxonomy, trusted domains, profiles, roles" },
+    { "name": "logs", "description": "Append-only audit log and per-user activity" },
+    { "name": "public", "description": "Reads that work without a token" }
+  ],
+  "paths": {
+    "/accounts:signInWithPassword": {
+      "post": {
+        "tags": ["auth"],
+        "operationId": "signInWithPassword",
+        "summary": "Sign in with email + password and get a Firebase ID token",
+        "description": "Calls Firebase Identity Toolkit. The JSON body carries `email`, `password` and `returnSecureToken: true`. The response carries `localId` (the uid), `idToken` (JWT, valid about 1 hour), `refreshToken` and `expiresIn` (\"3600\").\n\nWrong credentials return HTTP 400 with `error.message` = EMAIL_NOT_FOUND, INVALID_PASSWORD or INVALID_LOGIN_CREDENTIALS; TOO_MANY_ATTEMPTS_TRY_LATER means wait; USER_DISABLED means the account is disabled.\n\nx-target-url: https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={apiKey}",
+        "x-firestore-url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU",
+        "servers": [
+          { "url": "https://identitytoolkit.googleapis.com/v1", "description": "Firebase Identity Toolkit" }
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "description": "Public Firebase Web API key of the project",
+            "schema": { "type": "string", "default": "AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SignInRequest" },
+              "example": { "email": "you@example.com", "password": "YOUR_PASSWORD", "returnSecureToken": true }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SignInResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Identity Toolkit error (wrong password, too many attempts, disabled account, …)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GoogleError" },
+                "example": { "error": { "code": 400, "message": "INVALID_PASSWORD", "errors": [ { "message": "INVALID_PASSWORD", "domain": "global", "reason": "invalid" } ] } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/token": {
+      "post": {
+        "tags": ["auth"],
+        "operationId": "refreshIdToken",
+        "summary": "Exchange a refresh token for a fresh ID token",
+        "description": "Calls Firebase Secure Token with a form-urlencoded body: `grant_type=refresh_token` and `refresh_token=<refreshToken>`. The response is snake_case: `id_token` (the new JWT), `refresh_token`, `expires_in` (seconds), `user_id` (uid), `access_token`, `token_type`, `project_id`.\n\nx-target-url: https://securetoken.googleapis.com/v1/token?key={apiKey}",
+        "x-firestore-url": "https://securetoken.googleapis.com/v1/token?key=AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU",
+        "servers": [
+          { "url": "https://securetoken.googleapis.com/v1", "description": "Firebase Secure Token" }
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "description": "Public Firebase Web API key of the project",
+            "schema": { "type": "string", "default": "AIzaSyBwHCELTBpXhR522e_a0Et4dkox_kO0nGU" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["grant_type", "refresh_token"],
+                "properties": {
+                  "grant_type": { "type": "string", "const": "refresh_token" },
+                  "refresh_token": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New ID token",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RefreshTokenResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid refresh token (INVALID_GRANT / TOKEN_EXPIRED)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/GoogleError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents:runQuery": {
+      "post": {
+        "tags": ["posts"],
+        "operationId": "runQuery",
+        "summary": "List visible posts (role-specific where clause)",
+        "description": "Firestore REST `documents:runQuery`. The `where` clause must match the shape the Firestore list rule can prove for the caller's role:\n\n- Regular user (grade 1–8): compositeFilter AND of `deleted == false` (booleanValue false) AND `minGrade <= <own grade>` (LESS_THAN_OR_EQUAL, integerValue as a string). Requires the existing composite index posts(deleted ASC, minGrade ASC).\n- Sub-admin (grade 9): single fieldFilter `minGrade <= 9` (soft-deleted posts included).\n- Admin: no `where` clause at all — every post, every grade, soft-deleted included.\n\nResponse: array of RunQueryResponse objects. Each hit has `document`; the last element is often only `{\"readTime\": ...}` — filter for entries that have `document`. The post id is the last segment of `document.name`. Optional `structuredQuery.limit` bounds the result.\n\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents:runQuery",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1 (project windows-manual-for-developers, database (default))" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RunQueryRequest" },
+              "examples": {
+                "regularUser": {
+                  "summary": "Regular user (grade 2)",
+                  "value": {
+                    "structuredQuery": {
+                      "from": [ { "collectionId": "posts" } ],
+                      "where": {
+                        "compositeFilter": {
+                          "op": "AND",
+                          "filters": [
+                            { "fieldFilter": { "field": { "fieldPath": "deleted" }, "op": "EQUAL", "value": { "booleanValue": false } } },
+                            { "fieldFilter": { "field": { "fieldPath": "minGrade" }, "op": "LESS_THAN_OR_EQUAL", "value": { "integerValue": "2" } } }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "subadmin": {
+                  "summary": "Sub-admin (grade 9)",
+                  "value": {
+                    "structuredQuery": {
+                      "from": [ { "collectionId": "posts" } ],
+                      "where": { "fieldFilter": { "field": { "fieldPath": "minGrade" }, "op": "LESS_THAN_OR_EQUAL", "value": { "integerValue": "9" } } }
+                    }
+                  }
+                },
+                "admin": {
+                  "summary": "Admin — unfiltered",
+                  "value": {
+                    "structuredQuery": { "from": [ { "collectionId": "posts" } ] }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/RunQueryResponseItem" }
+                },
+                "example": [
+                  {
+                    "document": {
+                      "name": "projects/windows-manual-for-developers/databases/(default)/documents/posts/bcdedit-safeboot-minimal-network",
+                      "fields": {
+                        "title_en": { "stringValue": "bcdedit safeboot minimal / network — Force Windows into Safe Mode" },
+                        "minGrade": { "integerValue": "1" },
+                        "deleted": { "booleanValue": false }
+                      },
+                      "createTime": "2027-01-01T00:00:00Z",
+                      "updateTime": "2027-01-01T00:00:00Z"
+                    },
+                    "readTime": "2027-01-01T23:59:59.000Z"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "FAILED_PRECONDITION — the query needs a composite index (message includes a Firebase Console link); or INVALID_ARGUMENT for a malformed body",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED — missing, expired or invalid ID token",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED — the list rule rejected this query shape for the caller's role (or lockdown is on)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/posts": {
+      "post": {
+        "tags": ["posts"],
+        "operationId": "createPost",
+        "summary": "Create a manual post (real-time publish)",
+        "description": "Firestore REST document create: `POST .../documents/posts?documentId={postId}`. The body is a Document resource `{\"fields\": { ... }}` containing ALL 24 post fields. The document becomes live immediately.\n\nWho may create: an **admin** (any valid post; authorUid must be the admin's own uid; isSeed:true is allowed only for admins and requires authorUid == own uid), or an approved creator with `restrictions.canCreate: true` while the site is neither readOnly nor lockdown (authorUid == own uid, minGrade <= own grade, viewCount/copyCount 0, deleted false, deletedAt 0, deletedBy \"\", createdAt == updatedAt within 10 minutes of now).\n\nEvery code block needs a recoveryOption (recoverable | irreversible | none); recoveryCode must be non-empty when recoveryOption is recoverable.\n\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts?documentId={postId}",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "query",
+            "required": true,
+            "description": "Document id of the new post (1–128 characters, no '/'). Lowercase slugs are used by the manual's seed posts.",
+            "schema": { "type": "string", "pattern": "^[^/]{1,128}$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PostDocumentWrite" },
+              "example": {
+                "fields": {
+                  "authorUid": { "stringValue": "<your uid>" },
+                  "authorName": { "stringValue": "Your Name" },
+                  "category": { "stringValue": "system" },
+                  "shell": { "stringValue": "cmd" },
+                  "tags": { "arrayValue": { "values": [ { "stringValue": "example" } ] } },
+                  "title_en": { "stringValue": "Example command — what it does" },
+                  "title_ko": { "stringValue": "예시 명령 — 하는 일" },
+                  "summary_en": { "stringValue": "One-paragraph summary in English." },
+                  "summary_ko": { "stringValue": "한국어 요약 한 단락." },
+                  "body_en": { "stringValue": "**What it does.** Markdown body in English." },
+                  "body_ko": { "stringValue": "**무엇을 하나요?** 한국어 본문." },
+                  "codeBlocks": {
+                    "arrayValue": {
+                      "values": [
+                        {
+                          "mapValue": {
+                            "fields": {
+                              "id": { "stringValue": "cb1" },
+                              "label_en": { "stringValue": "Run it" },
+                              "label_ko": { "stringValue": "실행" },
+                              "shell": { "stringValue": "cmd" },
+                              "code": { "stringValue": "echo hello" },
+                              "recoveryOption": { "stringValue": "none" },
+                              "recoveryCode": { "stringValue": "" }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "toolLinks": { "arrayValue": {} },
+                  "confer": { "arrayValue": {} },
+                  "qa": { "arrayValue": {} },
+                  "viewCount": { "integerValue": "0" },
+                  "copyCount": { "integerValue": "0" },
+                  "deleted": { "booleanValue": false },
+                  "deletedAt": { "integerValue": "0" },
+                  "deletedBy": { "stringValue": "" },
+                  "createdAt": { "integerValue": "1767268800000" },
+                  "updatedAt": { "integerValue": "1767268800000" },
+                  "isSeed": { "booleanValue": false },
+                  "minGrade": { "integerValue": "1" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created Document resource",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreDocument" } }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT / FAILED_PRECONDITION — malformed body or missing composite index",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED — not an admin / approved creator with canCreate, readOnly or lockdown is on, or the body does not match the exact field set and values the rule requires",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/posts/{postId}": {
+      "parameters": [
+        {
+          "name": "postId",
+          "in": "path",
+          "required": true,
+          "description": "Post document id (last segment of the post's document name)",
+          "schema": { "type": "string" }
+        }
+      ],
+      "get": {
+        "tags": ["posts"],
+        "operationId": "getPost",
+        "summary": "Get one post",
+        "description": "Firestore REST document get: `GET .../documents/posts/{postId}`. The response is the Document resource itself (not an array).\n\nRules: admin always; everyone else while the site is not in lockdown, the post is not soft-deleted, and the caller's grade >= minGrade. A missing post is 404 NOT_FOUND; a denied read is 403 PERMISSION_DENIED.\n\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/{postId}",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The post document",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreDocument" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED — grade below minGrade, soft-deleted post, or lockdown",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND — no such post",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["posts"],
+        "operationId": "updatePost",
+        "summary": "Update fields, soft-delete or restore a post (updateMask)",
+        "description": "Firestore REST document patch: `PATCH .../documents/posts/{postId}?updateMask.fieldPaths=...` (repeat `updateMask.fieldPaths` once per field). Fields not in the mask stay untouched. A PATCH without a mask replaces the whole document — always send the mask.\n\n- Edit: an admin may update anything; the post's author may edit their own live post keeping authorUid, createdAt, viewCount, copyCount unchanged, keeping the full 24-key schema, with updatedAt >= the stored value and <= now + 5 s.\n- Soft-delete: set deleted=true, deletedAt=<now ms>, deletedBy=<own uid>, updatedAt=<now ms> (author of the post, or sub-admin / admin) — only those four keys may change.\n- Restore (staff only): deleted=false, deletedAt=0, deletedBy=\"\", updatedAt=<now ms> with the same four-field mask.\n\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/{postId}?updateMask.fieldPaths=...",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "parameters": [
+          {
+            "name": "updateMask.fieldPaths",
+            "in": "query",
+            "required": true,
+            "description": "Repeat once per field to write, e.g. updateMask.fieldPaths=deleted&updateMask.fieldPaths=deletedAt&updateMask.fieldPaths=deletedBy&updateMask.fieldPaths=updatedAt",
+            "style": "form",
+            "explode": true,
+            "schema": { "type": "array", "items": { "type": "string" } }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PostDocumentWrite" },
+              "examples": {
+                "editField": {
+                  "summary": "Edit fields",
+                  "value": {
+                    "fields": {
+                      "title_en": { "stringValue": "Example command — revised" },
+                      "title_ko": { "stringValue": "예시 명령 — 수정" },
+                      "updatedAt": { "integerValue": "1767268800000" }
+                    }
+                  }
+                },
+                "softDelete": {
+                  "summary": "Soft-delete (4 moderation keys)",
+                  "value": {
+                    "fields": {
+                      "deleted": { "booleanValue": true },
+                      "deletedAt": { "integerValue": "1767268800000" },
+                      "deletedBy": { "stringValue": "<your uid>" },
+                      "updatedAt": { "integerValue": "1767268800000" }
+                    }
+                  }
+                },
+                "restore": {
+                  "summary": "Restore (sub-admin / admin only)",
+                  "value": {
+                    "fields": {
+                      "deleted": { "booleanValue": false },
+                      "deletedAt": { "integerValue": "0" },
+                      "deletedBy": { "stringValue": "" },
+                      "updatedAt": { "integerValue": "1767268800000" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated Document resource",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreDocument" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED — not the author / sub-admin / admin, readOnly or lockdown is on, or a moderation update changed keys other than the four allowed ones",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND — no such post",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["posts"],
+        "operationId": "hardDeletePost",
+        "summary": "Permanently delete a post (admin only)",
+        "description": "Firestore REST document delete: `DELETE .../documents/posts/{postId}`. Allowed only for an admin (`allow delete: if isAdmin()`). The manual's admin console performs this only after a password re-authentication and records an audit log; prefer the soft-delete PATCH.\n\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/posts/{postId}",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted — returns an empty JSON object",
+            "content": {
+              "application/json": { "schema": { "type": "object" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED — admin only",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/siteControl/state": {
+      "get": {
+        "tags": ["metadata"],
+        "operationId": "getSiteControlState",
+        "summary": "Site flags: readOnly, lockdown, autoApproveSignup, dailyShareLimit, maintenanceMessage",
+        "description": "Public read (no token needed). Admin-only write.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/siteControl/state",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The siteControl/state document",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FirestoreDocument" },
+                "example": {
+                  "name": "projects/windows-manual-for-developers/databases/(default)/documents/siteControl/state",
+                  "fields": {
+                    "readOnly": { "booleanValue": false },
+                    "lockdown": { "booleanValue": false },
+                    "autoApproveSignup": { "booleanValue": false },
+                    "dailyShareLimit": { "integerValue": "3" },
+                    "maintenanceMessage": { "stringValue": "" },
+                    "updatedAt": { "integerValue": "1767268800000" },
+                    "updatedBy": { "stringValue": "<admin uid>" }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND — no state document saved yet",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/gradeNames/main": {
+      "get": {
+        "tags": ["metadata"],
+        "operationId": "getGradeNames",
+        "summary": "Display names for grades 1–10",
+        "description": "Signed-in read; admin-only write. Fields: `names` (map with keys \"1\"…\"10\", each `{en, ko}` ≤ 40 chars), `updatedAt`, `updatedBy`.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/gradeNames/main",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The gradeNames/main document",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreDocument" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED — sign-in required",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND — defaults apply until an admin saves names",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/taxonomy/main/categories": {
+      "get": {
+        "tags": ["metadata"],
+        "operationId": "listTaxonomyCategories",
+        "summary": "List admin-managed categories",
+        "description": "Public collection read; admin-only write. Each entry doc id (last segment of `name`) is a category id usable as `posts.category`; fields `{en, ko, order, deleted, updatedAt, updatedBy}`. An entry is active when `deleted != true`; built-in defaults (bcd, recovery, system, tools, compare, general) apply while no doc exists for that id.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/taxonomy/main/categories",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Collection of category documents (`documents` is omitted when empty)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documents": { "type": "array", "items": { "$ref": "#/components/schemas/FirestoreDocument" } },
+                    "nextPageToken": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/taxonomy/main/shells": {
+      "get": {
+        "tags": ["metadata"],
+        "operationId": "listTaxonomyShells",
+        "summary": "List admin-managed shell types",
+        "description": "Public collection read; admin-only write. Same entry shape as categories; built-in defaults cmd, powershell, both, tool apply while no doc exists.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/taxonomy/main/shells",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Collection of shell documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documents": { "type": "array", "items": { "$ref": "#/components/schemas/FirestoreDocument" } },
+                    "nextPageToken": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/trustedDomains/main/hosts": {
+      "get": {
+        "tags": ["metadata"],
+        "operationId": "listTrustedDomainHosts",
+        "summary": "List Allow / Block domain rules",
+        "description": "Signed-in collection read; admin-only write. Document id is exactly `<host>__<scope>`; fields `host`, `policy` (trusted|blocked), `scope` (exact|subdomains_only|include_subdomains), `note`, `deleted`, `addedAt`, `addedBy`, `deletedAt`, `deletedBy`.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/trustedDomains/main/hosts",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection of domain rule documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documents": { "type": "array", "items": { "$ref": "#/components/schemas/FirestoreDocument" } },
+                    "nextPageToken": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/users/{uid}": {
+      "parameters": [
+        { "name": "uid", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "tags": ["metadata"],
+        "operationId": "getUserProfile",
+        "summary": "Get a user profile + approval state (own document or staff)",
+        "description": "Allowed for the account itself or for staff (admin / sub-admin). Fields: `email`, `displayName`, `status` (pending|approved|rejected), `lang`, `restrictions` {canCreate, canShare, canEditOwn, banned, timeoutUntil}, `grade` (1–8; admins 10 / sub-admins 9), `createdAt`, `lastSeenAt`, `lastUserAgent`, `approvedBy`, `approvedAt`.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/users/{uid}",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user profile document",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreDocument" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED — not your document and not staff",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/roles/{uid}": {
+      "parameters": [
+        { "name": "uid", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "tags": ["metadata"],
+        "operationId": "getUserRole",
+        "summary": "Get roles/{uid} (own document or staff) — 404 means a regular user",
+        "description": "Only `admin` and `subadmin` entries exist here (Console-only, clients can never write). A missing document (404 NOT_FOUND) means a regular `user`. Fields: `role` (admin|subadmin).\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/roles/{uid}",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The role document { role: \"admin\" | \"subadmin\" }",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreDocument" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND — normal for a regular user (role = user)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/logs": {
+      "post": {
+        "tags": ["logs"],
+        "operationId": "appendAuditLog",
+        "summary": "Append an immutable audit log entry",
+        "description": "Firestore REST create: `POST .../documents/logs?documentId={logId}`. `logs` is append-only and immutable — nobody, not even an admin, may update or delete an entry, and only admins may read/list it. A signed-in caller must write their own identity: actorUid == own uid, actorEmail == the email in the ID token, actorRole == roleOf(uid) (user | subadmin | admin). `action` must match ^(auth|post|code|share|link|admin|security)[.][a-z_.]+$ (3–60 chars). `meta` is a string <= 4000 chars; `cookieId` 8–64 chars; `createdAt` within 10 minutes of now.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/logs?documentId={logId}",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "query",
+            "required": true,
+            "description": "Id of the new log entry (any unique id without '/')",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PostDocumentWrite" },
+              "example": {
+                "fields": {
+                  "actorUid": { "stringValue": "<your uid>" },
+                  "actorEmail": { "stringValue": "<the email in your ID token>" },
+                  "actorRole": { "stringValue": "user" },
+                  "action": { "stringValue": "post.view" },
+                  "targetType": { "stringValue": "post" },
+                  "targetId": { "stringValue": "user-owned-post" },
+                  "meta": { "stringValue": "{}" },
+                  "userAgent": { "stringValue": "your-client/1.0" },
+                  "cookieId": { "stringValue": "abcdefgh12345678" },
+                  "createdAt": { "integerValue": "1767268800000" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created log entry",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreDocument" } }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT — malformed body",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED — actor fields do not match the caller, or the entry fails validation",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/users/{uid}/activity_codes": {
+      "parameters": [
+        { "name": "uid", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "tags": ["logs"],
+        "operationId": "listActivityCodes",
+        "summary": "List copied-code activity (owner or admin)",
+        "description": "Collection read under users/{uid}. Each entry: `postId, postTitle, code, shell, recoveryOption, recoveryCode, copiedAt, userAgent, cookieId`. Clients may only create their own rows; update/delete is admin-only.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/users/{uid}/activity_codes",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection of activity_codes documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documents": { "type": "array", "items": { "$ref": "#/components/schemas/FirestoreDocument" } },
+                    "nextPageToken": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED — not the owner and not an admin",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/users/{uid}/activity_views": {
+      "parameters": [
+        { "name": "uid", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "tags": ["logs"],
+        "operationId": "listActivityViews",
+        "summary": "List viewed-post activity (owner or admin)",
+        "description": "Collection read under users/{uid}. Each entry: `postId, postTitle, shareId, viewedAt, userAgent, cookieId`. Clients may only create their own rows; update/delete is admin-only.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/users/{uid}/activity_views",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection of activity_views documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documents": { "type": "array", "items": { "$ref": "#/components/schemas/FirestoreDocument" } },
+                    "nextPageToken": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED — not the owner and not an admin",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/users/{uid}/activity_redirects": {
+      "parameters": [
+        { "name": "uid", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "tags": ["logs"],
+        "operationId": "listActivityRedirects",
+        "summary": "List external-link redirect activity (owner or admin)",
+        "description": "Collection read under users/{uid}. Each entry: `postId, postTitle, url, host, linkKind (tool|confer|external), linkLabel, trusted, blocked, policy (trusted|blocked|unlisted), redirectMode (direct|confirmed|blocked|admin_override), matchedRule, redirectedAt, userAgent, cookieId`. A non-admin can never write redirectMode admin_override; update/delete is admin-only.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/users/{uid}/activity_redirects",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection of activity_redirects documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documents": { "type": "array", "items": { "$ref": "#/components/schemas/FirestoreDocument" } },
+                    "nextPageToken": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          },
+          "403": {
+            "description": "PERMISSION_DENIED — not the owner and not an admin",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    },
+    "/documents/shareLinks/{shareId}": {
+      "parameters": [
+        { "name": "shareId", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^sh_[A-Za-z0-9_-]{5,61}$" } }
+      ],
+      "get": {
+        "tags": ["public"],
+        "operationId": "getShareLink",
+        "summary": "Get a share link (public, no token)",
+        "description": "Public document read so /share?id=… resolves for signed-out visitors (deleted links are returned too, so the UI can say 'Share link deleted'). Fields: `creatorUid, postId, createdAt, deleted, deletedAt, deletedBy, clickCount, quotaDate`.\nx-firestore-url: https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents/shareLinks/{shareId}",
+        "servers": [
+          { "url": "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)", "description": "Cloud Firestore REST v1" }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The share link document",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreDocument" } }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FirestoreError" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Firebase ID token (JWT, ~1 hour)",
+        "description": "`Authorization: Bearer <idToken>` from POST /accounts:signInWithPassword (or a refreshed id_token)."
+      }
+    },
+    "schemas": {
+      "SignInRequest": {
+        "type": "object",
+        "required": ["email", "password", "returnSecureToken"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string" },
+          "returnSecureToken": { "type": "boolean", "const": true }
+        }
+      },
+      "SignInResponse": {
+        "type": "object",
+        "required": ["localId", "email", "idToken", "refreshToken", "expiresIn"],
+        "properties": {
+          "kind": { "type": "string" },
+          "localId": { "type": "string", "description": "The user's uid" },
+          "email": { "type": "string" },
+          "displayName": { "type": "string" },
+          "idToken": { "type": "string", "description": "JWT, valid about 1 hour" },
+          "registered": { "type": "boolean" },
+          "refreshToken": { "type": "string" },
+          "expiresIn": { "type": "string", "description": "Seconds, e.g. \"3600\"" }
+        }
+      },
+      "RefreshTokenResponse": {
+        "type": "object",
+        "required": ["id_token", "refresh_token", "expires_in", "user_id"],
+        "properties": {
+          "access_token": { "type": "string" },
+          "expires_in": { "type": "string" },
+          "token_type": { "type": "string" },
+          "refresh_token": { "type": "string" },
+          "id_token": { "type": "string" },
+          "user_id": { "type": "string" },
+          "project_id": { "type": "string" }
+        }
+      },
+      "GoogleError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": { "type": "integer" },
+              "message": { "type": "string" },
+              "status": { "type": "string" },
+              "errors": { "type": "array", "items": { "type": "object" } }
+            }
+          }
+        }
+      },
+      "FirestoreError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "status"],
+            "properties": {
+              "code": { "type": "integer" },
+              "message": { "type": "string" },
+              "status": {
+                "type": "string",
+                "enum": ["UNAUTHENTICATED", "PERMISSION_DENIED", "FAILED_PRECONDITION", "NOT_FOUND", "INVALID_ARGUMENT", "RESOURCE_EXHAUSTED"]
+              }
+            }
+          }
+        },
+        "example": {
+          "error": {
+            "code": 403,
+            "message": "Missing or insufficient permissions.",
+            "status": "PERMISSION_DENIED"
+          }
+        }
+      },
+      "FieldValue": {
+        "type": "object",
+        "description": "Firestore typed value wrapper — exactly one of the properties is set.",
+        "properties": {
+          "stringValue": { "type": "string" },
+          "integerValue": { "type": "string", "pattern": "^-?[0-9]+$", "description": "int64 encoded as a JSON string" },
+          "doubleValue": { "type": "number" },
+          "booleanValue": { "type": "boolean" },
+          "nullValue": { "type": "null" },
+          "timestampValue": { "type": "string", "format": "date-time" },
+          "referenceValue": { "type": "string" },
+          "bytesValue": { "type": "string" },
+          "geoPointValue": {
+            "type": "object",
+            "properties": { "latitude": { "type": "number" }, "longitude": { "type": "number" } }
+          },
+          "arrayValue": {
+            "type": "object",
+            "properties": {
+              "values": { "type": "array", "items": { "$ref": "#/components/schemas/FieldValue" } }
+            }
+          },
+          "mapValue": {
+            "type": "object",
+            "properties": {
+              "fields": { "$ref": "#/components/schemas/Fields" }
+            }
+          }
+        }
+      },
+      "Fields": {
+        "type": "object",
+        "description": "Map of field name → Firestore typed value",
+        "additionalProperties": { "$ref": "#/components/schemas/FieldValue" }
+      },
+      "FirestoreDocument": {
+        "type": "object",
+        "required": ["name", "fields"],
+        "properties": {
+          "name": { "type": "string", "description": "projects/windows-manual-for-developers/databases/(default)/documents/<collection>/<id>" },
+          "fields": { "$ref": "#/components/schemas/Fields" },
+          "createTime": { "type": "string", "format": "date-time" },
+          "updateTime": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PostDocumentWrite": {
+        "type": "object",
+        "required": ["fields"],
+        "properties": {
+          "fields": {
+            "description": "For posts/{postId}: all 24 post fields (authorUid, authorName, category, shell, tags, title_en, title_ko, summary_en, summary_ko, body_en, body_ko, codeBlocks, toolLinks, confer, qa, viewCount, copyCount, deleted, deletedAt, deletedBy, createdAt, updatedAt, isSeed, minGrade). For PATCH: just the fields named in updateMask.fieldPaths.",
+            "$ref": "#/components/schemas/Fields"
+          }
+        }
+      },
+      "RunQueryRequest": {
+        "type": "object",
+        "required": ["structuredQuery"],
+        "properties": {
+          "structuredQuery": {
+            "type": "object",
+            "required": ["from"],
+            "properties": {
+              "from": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": { "collectionId": { "type": "string", "const": "posts" } }
+                }
+              },
+              "where": {
+                "type": "object",
+                "description": "fieldFilter { field{fieldPath}, op (EQUAL | LESS_THAN_OR_EQUAL | …), value (FieldValue) } or compositeFilter { op: \"AND\", filters: [ … ] }",
+                "properties": {
+                  "fieldFilter": {
+                    "type": "object",
+                    "properties": {
+                      "field": { "type": "object", "properties": { "fieldPath": { "type": "string" } } },
+                      "op": { "type": "string", "enum": ["EQUAL", "LESS_THAN", "LESS_THAN_OR_EQUAL", "GREATER_THAN", "GREATER_THAN_OR_EQUAL", "NOT_EQUAL", "IN", "NOT_IN", "ARRAY_CONTAINS"] },
+                      "value": { "$ref": "#/components/schemas/FieldValue" }
+                    }
+                  },
+                  "compositeFilter": {
+                    "type": "object",
+                    "properties": {
+                      "op": { "type": "string", "const": "AND" },
+                      "filters": { "type": "array", "items": { "type": "object" } }
+                    }
+                  }
+                }
+              },
+              "limit": { "type": "integer", "minimum": 1 },
+              "orderBy": {
+                "type": "array",
+                "description": "Avoid adding orderBy for non-admin queries: it needs an extra composite index.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": { "type": "object", "properties": { "fieldPath": { "type": "string" } } },
+                    "direction": { "type": "string", "enum": ["ASCENDING", "DESCENDING"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "RunQueryResponseItem": {
+        "type": "object",
+        "properties": {
+          "document": { "$ref": "#/components/schemas/FirestoreDocument" },
+          "readTime": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}

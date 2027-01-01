@@ -17,14 +17,17 @@ Windows Manual For Developers — UI E2E tests (Playwright, local 127.0.0.1 mock
   admin re-auth hard delete, seed official posts, export JSON/CSV.
 · Screenshots are written to /workspace/downloads/winmanual-*.png
 """
+import copy
 import json
 import os
 import re
 import sys
 import threading
 import time
+import urllib.request
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import sync_playwright
 
@@ -122,7 +125,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         # emulate GitHub Pages directory redirects: /share?id=.. -> /share/?id=.., /admin -> /admin/
         path, _, query = self.path.partition("?")
-        for d in ("/share", "/admin"):
+        for d in ("/share", "/admin", "/api"):
             if path == d:
                 loc = d + "/" + (("?" + query) if query else "")
                 self.send_response(301)
@@ -215,6 +218,501 @@ def build_seed(include_admin_share=False):
     return {"fs": fs, "accounts": ACCOUNTS}
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# Firebase REST mock for the /api/ portal tests: Identity Toolkit + Secure Token +
+# Firestore REST (v1). Intercepted with page.route inside make_context(); never
+# touches the real network. Mirrors the role/grade query proof of the real rules.
+# ═══════════════════════════════════════════════════════════════════════════
+FS_REST_PREFIX = "https://firestore.googleapis.com/v1/projects/windows-manual-for-developers/databases/(default)/documents"
+POST_KEYS = ["authorUid", "authorName", "category", "shell", "tags", "title_en", "title_ko", "summary_en", "summary_ko",
+             "body_en", "body_ko", "codeBlocks", "toolLinks", "confer", "qa", "viewCount", "copyCount", "deleted",
+             "deletedAt", "deletedBy", "createdAt", "updatedAt", "isSeed", "minGrade"]
+FS_CORS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+}
+
+
+def _rest_typed(v):
+    if v is None:
+        return {"nullValue": None}
+    if isinstance(v, bool):
+        return {"booleanValue": v}
+    if isinstance(v, int):
+        return {"integerValue": str(v)}
+    if isinstance(v, float):
+        return {"doubleValue": v}
+    if isinstance(v, str):
+        return {"stringValue": v}
+    if isinstance(v, list):
+        return {"arrayValue": ({"values": [_rest_typed(x) for x in v]} if v else {})}
+    if isinstance(v, dict):
+        return {"mapValue": {"fields": {k: _rest_typed(x) for k, x in v.items()}}}
+    return {"nullValue": None}
+
+
+def _rest_plain(v):
+    if not isinstance(v, dict):
+        return None
+    if "stringValue" in v:
+        return v["stringValue"]
+    if "integerValue" in v:
+        return int(v["integerValue"])
+    if "doubleValue" in v:
+        return float(v["doubleValue"])
+    if "booleanValue" in v:
+        return bool(v["booleanValue"])
+    if "nullValue" in v:
+        return None
+    if "timestampValue" in v:
+        return v["timestampValue"]
+    if "arrayValue" in v:
+        return [_rest_plain(x) for x in ((v["arrayValue"] or {}).get("values") or [])]
+    if "mapValue" in v:
+        return {k: _rest_plain(x) for k, x in (((v["mapValue"] or {}).get("fields")) or {}).items()}
+    if "referenceValue" in v:
+        return str(v["referenceValue"]).rsplit("/", 1)[-1]
+    return None
+
+
+def _rest_fields_plain(fields):
+    return {k: _rest_plain(v) for k, v in (fields or {}).items()}
+
+
+def _hdr(headers, name):
+    for k, v in (headers or {}).items():
+        if k.lower() == name:
+            return v
+    return ""
+
+
+def _api_extract_filters(where):
+    """Flatten a Firestore structuredQuery.where (fieldFilter / compositeFilter AND) to (field, op, plain value)."""
+    out = []
+
+    def walk(node):
+        if not isinstance(node, dict):
+            return
+        if "fieldFilter" in node:
+            ff = node.get("fieldFilter") or {}
+            field = ((ff.get("field") or {}).get("fieldPath")) or ""
+            out.append((field, ff.get("op", ""), _rest_plain(ff.get("value") or {})))
+        if "compositeFilter" in node:
+            for f in ((node.get("compositeFilter") or {}).get("filters") or []):
+                walk(f)
+
+    walk(where)
+    return out
+
+
+def _api_match_filters(doc, filters):
+    for f, op, val in filters:
+        dv = doc.get(f)
+        if op == "EQUAL":
+            if dv != val:
+                return False
+        elif op == "LESS_THAN_OR_EQUAL":
+            if dv is None or isinstance(dv, bool) or dv > val:
+                return False
+        elif op == "LESS_THAN":
+            if dv is None or isinstance(dv, bool) or dv >= val:
+                return False
+        elif op == "GREATER_THAN_OR_EQUAL":
+            if dv is None or isinstance(dv, bool) or dv < val:
+                return False
+        elif op == "GREATER_THAN":
+            if dv is None or isinstance(dv, bool) or dv <= val:
+                return False
+    return True
+
+
+class RestMock:
+    """In-memory mock of the three Google REST hosts used by /api/index.html."""
+
+    def __init__(self, seed):
+        seed = seed or {}
+        self.fs = copy.deepcopy(seed.get("fs", {}))
+        self.accounts = copy.deepcopy(seed.get("accounts", {}))
+        self.email_to_uid = {v["email"]: uid for uid, v in self.accounts.items()}
+        self.serial = 0
+        self.id_tokens = {}
+        self.refresh_tokens = {}
+        self.last_token = {}
+        self.token_history = {}
+        self.calls = []
+
+    def issue(self, uid):
+        self.serial += 1
+        tok = "mockid_%s_%d" % (uid, self.serial)
+        rt = "mockrt_%s_%d" % (uid, self.serial)
+        self.id_tokens[tok] = uid
+        self.refresh_tokens[rt] = uid
+        self.last_token[uid] = tok
+        self.token_history.setdefault(uid, []).append(tok)
+        return tok, rt
+
+    # ── rule helpers (same derivation as firestore.rules) ──
+    def role_of(self, uid):
+        d = self.fs.get("roles/" + str(uid)) or {}
+        r = d.get("role")
+        return r if r in ("admin", "subadmin") else "user"
+
+    def grade_of(self, uid):
+        r = self.role_of(uid)
+        if r == "admin":
+            return 10
+        if r == "subadmin":
+            return 9
+        p = self.fs.get("users/" + str(uid)) or {}
+        g = p.get("grade")
+        return g if isinstance(g, int) and not isinstance(g, bool) and 1 <= g <= 8 else 1
+
+    def lockdown_on(self):
+        return bool((self.fs.get("siteControl/state") or {}).get("lockdown"))
+
+    def readonly_on(self):
+        return bool((self.fs.get("siteControl/state") or {}).get("readOnly"))
+
+    def _fs_err(self, code, status, message):
+        return code, FS_CORS, json.dumps({"error": {"code": code, "message": message, "status": status}})
+
+    def _doc_json(self, path, doc):
+        return {
+            "name": "projects/windows-manual-for-developers/databases/(default)/documents/" + path,
+            "fields": {k: _rest_typed(v) for k, v in doc.items()},
+            "createTime": "2027-01-01T00:00:00Z",
+            "updateTime": "2027-01-01T00:00:00Z",
+        }
+
+    def _col_docs(self, colpath):
+        pre = colpath + "/"
+        return [(k, v) for k, v in self.fs.items() if k.startswith(pre) and "/" not in k[len(pre):]]
+
+    def _can_read_post(self, uid, doc):
+        if uid is None:
+            role, g, staff = "anon", 1, False
+        else:
+            role = self.role_of(uid)
+            g = self.grade_of(uid)
+            staff = role in ("admin", "subadmin")
+        if role == "admin":
+            return True
+        if (not staff) and self.lockdown_on():
+            return False
+        if doc.get("deleted") is True and not staff:
+            return False
+        return g >= doc.get("minGrade", 1)
+
+    def _can_create_post(self, uid, d):
+        if uid is None:
+            return False
+        role = self.role_of(uid)
+        if role == "admin":
+            if d.get("isSeed") is True and d.get("authorUid") != uid:
+                return False
+            return True
+        if d.get("isSeed") is True:
+            return False
+        p = self.fs.get("users/" + uid) or {}
+        r = p.get("restrictions") or {}
+        if p.get("status") != "approved" or r.get("banned") or not r.get("canCreate"):
+            return False
+        if (r.get("timeoutUntil") or 0) > int(time.time() * 1000):
+            return False
+        if self.lockdown_on() or self.readonly_on():
+            return False
+        if d.get("authorUid") != uid:
+            return False
+        if d.get("deleted") is not False or d.get("deletedAt") != 0 or d.get("deletedBy") != "":
+            return False
+        if d.get("viewCount") != 0 or d.get("copyCount") != 0:
+            return False
+        if d.get("createdAt") != d.get("updatedAt"):
+            return False
+        if d.get("minGrade", 99) > self.grade_of(uid):
+            return False
+        if set(d.keys()) != set(POST_KEYS):
+            return False
+        return True
+
+    def _can_update(self, uid, path, before, after):
+        role = self.role_of(uid)
+        if role == "admin":
+            return True
+        if not path.startswith("posts/"):
+            return False
+        keys = set(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+        if keys and keys <= {"deleted", "deletedAt", "deletedBy", "updatedAt"}:
+            is_staff = role == "subadmin"
+            own = before.get("authorUid") == uid
+            if after.get("deleted") is True and before.get("deleted") is not True:
+                # soft-delete: the author of the post, or staff
+                if not (is_staff or own):
+                    return False
+                return after.get("deletedAt", 0) > 0 and after.get("deletedBy") == uid and after.get("updatedAt", 0) >= before.get("updatedAt", 0)
+            if after.get("deleted") is False and before.get("deleted") is True:
+                # restore: staff only (sub-admin / admin) — an author can soft-delete but not restore
+                if not is_staff:
+                    return False
+                return after.get("deletedAt") == 0 and after.get("deletedBy") == "" and after.get("updatedAt", 0) >= before.get("updatedAt", 0)
+            return False
+        if role == "user" and before.get("authorUid") == uid:
+            p = self.fs.get("users/" + uid) or {}
+            r = p.get("restrictions") or {}
+            if p.get("status") != "approved" or r.get("banned") or not r.get("canEditOwn") or self.lockdown_on() or self.readonly_on():
+                return False
+            if before.get("deleted") is True:
+                return False
+            if set(after.keys()) != set(POST_KEYS):
+                return False
+            if after.get("authorUid") != before.get("authorUid") or after.get("createdAt") != before.get("createdAt"):
+                return False
+            if after.get("viewCount") != before.get("viewCount") or after.get("copyCount") != before.get("copyCount"):
+                return False
+            if after.get("minGrade", 99) > self.grade_of(uid):
+                return False
+            if after.get("updatedAt", 0) < before.get("updatedAt", 0):
+                return False
+            return True
+        return False
+
+    # ── request router ──
+    def handle(self, request):
+        method = request.method
+        url = request.url
+        post = request.post_data
+        if method == "OPTIONS":
+            return 204, FS_CORS, ""
+        call = {"host": urlparse(url).netloc, "method": method, "url": url}
+        self.calls.append(call)
+        try:
+            if "identitytoolkit.googleapis.com" in url:
+                return self._identity(method, url, post, call)
+            if "securetoken.googleapis.com" in url:
+                return self._securetoken(method, url, post, call)
+            if "firestore.googleapis.com" in url:
+                return self._firestore(method, url, post, request.headers, call)
+        except Exception as e:  # never let the mock crash a test silently
+            return 500, FS_CORS, json.dumps({"error": {"code": 500, "status": "INTERNAL", "message": "mock error: " + str(e)}})
+        return self._fs_err(404, "NOT_FOUND", "mock: unknown host")
+
+    def _identity(self, method, url, post, call):
+        body = {}
+        try:
+            body = json.loads(post or "{}")
+        except Exception:
+            body = {}
+        call["body"] = body
+        email = str(body.get("email", ""))
+        pw = str(body.get("password", ""))
+        uid = self.email_to_uid.get(email)
+        if method != "POST" or ":signInWithPassword" not in url or not uid or self.accounts[uid]["password"] != pw:
+            return 400, FS_CORS, json.dumps({"error": {"code": 400, "message": "INVALID_PASSWORD", "errors": [{"message": "INVALID_PASSWORD", "domain": "global", "reason": "invalid"}]}})
+        tok, rt = self.issue(uid)
+        call["uid"] = uid
+        prof = self.fs.get("users/" + uid) or {}
+        return 200, FS_CORS, json.dumps({
+            "kind": "identitytoolkit#VerifyPasswordResponse", "localId": uid, "email": email,
+            "displayName": prof.get("displayName", ""), "idToken": tok, "registered": True,
+            "refreshToken": rt, "expiresIn": "3600",
+        })
+
+    def _securetoken(self, method, url, post, call):
+        data = parse_qs(post or "")
+        if not data:
+            try:
+                j = json.loads(post or "{}")
+                data = {k: [str(v)] for k, v in j.items()}
+            except Exception:
+                data = {}
+        call["form"] = {k: v[0] for k, v in data.items()}
+        grant = (data.get("grant_type") or [""])[0]
+        rt = (data.get("refresh_token") or [""])[0]
+        uid = self.refresh_tokens.get(rt)
+        if method != "POST" or grant != "refresh_token" or not uid:
+            return 400, FS_CORS, json.dumps({"error": {"code": 400, "message": "INVALID_REFRESH_TOKEN", "status": "INVALID_ARGUMENT"}})
+        tok, rt2 = self.issue(uid)
+        call["uid"] = uid
+        return 200, FS_CORS, json.dumps({
+            "access_token": tok, "expires_in": "3600", "token_type": "Bearer", "refresh_token": rt2,
+            "id_token": tok, "user_id": uid, "project_id": "windows-manual-for-developers",
+        })
+
+    def _firestore(self, method, url, post, headers, call):
+        auth = _hdr(headers, "authorization")
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        uid = self.id_tokens.get(token) if token else None
+        if token and uid is None:
+            return self._fs_err(401, "UNAUTHENTICATED", "Request had invalid authentication credentials.")
+        call["uid"] = uid
+        rest = url[len(FS_REST_PREFIX):] if url.startswith(FS_REST_PREFIX) else (url.split("/documents", 1)[1] if "/documents" in url else "")
+        path, _, query = rest.partition("?")
+        qs = parse_qs(query)
+        body = {}
+        if post:
+            try:
+                body = json.loads(post)
+            except Exception:
+                body = {}
+        call["path"] = path
+        call["query"] = {k: v for k, v in qs.items()}
+        call["json"] = body
+        if method == "POST" and path == ":runQuery":
+            return self._run_query(uid, body)
+        if method == "POST":
+            return self._create(uid, path.lstrip("/"), qs, body)
+        if method == "GET":
+            return self._get(uid, path.lstrip("/"))
+        if method == "PATCH":
+            return self._patch(uid, path.lstrip("/"), qs, body)
+        if method == "DELETE":
+            p = path.lstrip("/")
+            if p in self.fs:
+                if uid is not None and self.role_of(uid) == "admin":
+                    del self.fs[p]
+                    return 200, FS_CORS, "{}"
+                return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+            return self._fs_err(404, "NOT_FOUND", "Document not found: " + p)
+        return self._fs_err(400, "INVALID_ARGUMENT", "mock: unsupported method")
+
+    def _run_query(self, uid, body):
+        sq = body.get("structuredQuery") or {}
+        frm = sq.get("from") or []
+        col = (frm[0] or {}).get("collectionId", "") if frm else ""
+        if col != "posts":
+            return self._fs_err(400, "FAILED_PRECONDITION", "mock: only posts runQuery is supported")
+        filters = _api_extract_filters(sq.get("where"))
+        role = "anon" if uid is None else self.role_of(uid)
+        if role == "admin":
+            pass
+        elif role == "subadmin":
+            ok = any(f == "minGrade" and op == "LESS_THAN_OR_EQUAL" and isinstance(val, int) and not isinstance(val, bool) and val <= 9 for f, op, val in filters)
+            if not ok:
+                return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+        else:
+            if self.lockdown_on():
+                return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+            g = 1 if uid is None else self.grade_of(uid)
+            ok_del = any(f == "deleted" and op == "EQUAL" and val is False for f, op, val in filters)
+            ok_grade = any(f == "minGrade" and op == "LESS_THAN_OR_EQUAL" and isinstance(val, int) and not isinstance(val, bool) and val <= g for f, op, val in filters)
+            if not (ok_del and ok_grade):
+                return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+        limit = sq.get("limit")
+        out = []
+        for key, doc in self._col_docs("posts"):
+            if _api_match_filters(doc, filters):
+                out.append({"document": self._doc_json(key, doc), "readTime": "2027-01-01T00:00:00Z"})
+                if isinstance(limit, int) and len(out) >= limit:
+                    break
+        out.append({"readTime": "2027-01-01T00:00:00Z"})
+        return 200, FS_CORS, json.dumps(out)
+
+    def _doc_read_allowed(self, uid, path):
+        if path == "siteControl/state":
+            return True
+        if path.startswith("taxonomy/main/categories/") or path.startswith("taxonomy/main/shells/"):
+            return True
+        if path.startswith("shareLinks/"):
+            return True
+        if path == "gradeNames/main":
+            return uid is not None
+        if path.startswith("trustedDomains/main/hosts/"):
+            return uid is not None
+        if path.startswith("posts/"):
+            return self._can_read_post(uid, self.fs[path])
+        if path.startswith("users/"):
+            parts = path.split("/")
+            target = parts[1]
+            if len(parts) == 2:
+                return uid is not None and (uid == target or self.role_of(uid) in ("admin", "subadmin"))
+            return uid is not None and (uid == target or self.role_of(uid) == "admin")
+        if path.startswith("roles/"):
+            target = path.split("/")[1]
+            return uid is not None and (uid == target or self.role_of(uid) in ("admin", "subadmin"))
+        return uid is not None
+
+    def _get(self, uid, path):
+        if path in self.fs:
+            if not self._doc_read_allowed(uid, path):
+                return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+            return 200, FS_CORS, json.dumps(self._doc_json(path, self.fs[path]))
+        # collection list?
+        docs = self._col_docs(path)
+        if path in ("taxonomy/main/categories", "taxonomy/main/shells"):
+            ok = True
+        elif path == "trustedDomains/main/hosts":
+            ok = uid is not None
+        elif path.startswith("users/") and "/activity_" in path:
+            target = path.split("/")[1]
+            ok = uid is not None and (uid == target or self.role_of(uid) == "admin")
+        elif path == "posts":
+            ok = uid is not None and self.role_of(uid) == "admin"
+        elif path in ("users", "roles"):
+            ok = uid is not None and self.role_of(uid) in ("admin", "subadmin")
+        else:
+            ok = False
+        if ok:
+            return 200, FS_CORS, json.dumps({"documents": [self._doc_json(k, v) for k, v in docs]} if docs else {})
+        if docs:
+            return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+        return self._fs_err(404, "NOT_FOUND", "Document not found: " + path)
+
+    def _create(self, uid, colpath, qs, body):
+        doc_id = (qs.get("documentId") or [None])[0]
+        if not doc_id:
+            self.serial += 1
+            doc_id = "auto_%d" % self.serial
+        plain = _rest_fields_plain(body.get("fields") or {})
+        full = colpath + "/" + doc_id
+        if full in self.fs:
+            return self._fs_err(409, "ALREADY_EXISTS", "Document already exists: " + full)
+        if colpath == "posts":
+            if not self._can_create_post(uid, plain):
+                return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+        elif colpath == "logs":
+            ok = False
+            if uid is not None:
+                prof = self.fs.get("users/" + uid) or {}
+                email = prof.get("email") or (self.accounts.get(uid) or {}).get("email")
+                ok = (plain.get("actorUid") == uid and plain.get("actorEmail") == email and plain.get("actorRole") == self.role_of(uid))
+            if not ok:
+                return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+        elif colpath.startswith("users/") and "/activity_" in colpath:
+            target = colpath.split("/")[1]
+            if not (uid is not None and (uid == target or self.role_of(uid) == "admin")):
+                return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+        elif uid is None:
+            return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+        self.fs[full] = plain
+        return 200, FS_CORS, json.dumps(self._doc_json(full, plain))
+
+    def _patch(self, uid, path, qs, body):
+        existing = self.fs.get(path)
+        if existing is None:
+            return self._fs_err(404, "NOT_FOUND", "Document not found: " + path)
+        if uid is None:
+            return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+        plain = _rest_fields_plain(body.get("fields") or {})
+        mask = qs.get("updateMask.fieldPaths")
+        if mask:
+            new = dict(existing)
+            for fp in mask:
+                top = fp.split(".")[0]
+                if top in plain:
+                    new[top] = plain[top]
+                else:
+                    new.pop(top, None)
+        else:
+            new = dict(plain)
+        if not self._can_update(uid, path, existing, new):
+            return self._fs_err(403, "PERMISSION_DENIED", "Missing or insufficient permissions.")
+        self.fs[path] = new
+        return 200, FS_CORS, json.dumps(self._doc_json(path, new))
+
+
 def make_context(browser, seed, viewport, auth_uid=None, extra_init=""):
     ctx = browser.new_context(viewport=viewport, accept_downloads=True, permissions=["clipboard-read", "clipboard-write"])
     init = "window.__WM_MOCK_SEED = " + json.dumps(seed, ensure_ascii=False) + ";\n" + INIT_WRAPPERS
@@ -223,6 +721,8 @@ def make_context(browser, seed, viewport, auth_uid=None, extra_init=""):
     if extra_init:
         init += "\n" + extra_init
     ctx.add_init_script(init)
+    rest = RestMock(seed)
+    ctx.wm_rest = rest
 
     def handler(route):
         url = route.request.url
@@ -232,6 +732,10 @@ def make_context(browser, seed, viewport, auth_uid=None, extra_init=""):
                 return
             if "fonts.googleapis" in url or "fonts.gstatic" in url:
                 route.fulfill(status=200, content_type="text/css", body="")
+                return
+            if "identitytoolkit.googleapis.com" in url or "securetoken.googleapis.com" in url or "firestore.googleapis.com" in url:
+                status, hdrs, body = rest.handle(route.request)
+                route.fulfill(status=status, headers=hdrs, body=body)
                 return
             if url.startswith(BASE):
                 route.continue_()
@@ -296,7 +800,8 @@ def wait_toast(page, substr, timeout=4000):
 
 
 def footer_text(page):
-    return page.eval_on_selector(".site-footer", "el => el.textContent.trim()")
+    # the footer may also carry an "API" link beside the copyright — read the copyright span only
+    return page.eval_on_selector(".site-footer", "el => { const c = el.querySelector('.footer-copy'); return (c ? c.textContent : el.textContent).trim(); }")
 
 
 def today_str():
@@ -1796,25 +2301,25 @@ def build_activity_seed():
     fs = seed["fs"]
     fs["users/uid-user/activity_codes/code-user-1"] = {
         "postId": "sfc-scannow", "postTitle": "System File Checker (sfc /scannow)", "code": "sfc /scannow", "shell": "cmd",
-        "recoveryOption": "none", "recoveryCode": "", "copiedAt": now - 3600 * 1000,
+        "recoveryOption": "none", "recoveryCode": "", "copiedAt": now - 5000,
         "userAgent": "Mozilla/5.0 UserUA", "cookieId": "cookie-user-0001",
     }
     fs["users/uid-user/activity_views/view-user-1"] = {
-        "postId": "user-owned-post", "postTitle": "My test note", "shareId": "", "viewedAt": now - 3500 * 1000,
+        "postId": "user-owned-post", "postTitle": "My test note", "shareId": "", "viewedAt": now - 4000,
         "userAgent": "Mozilla/5.0 UserUA", "cookieId": "cookie-user-0001",
     }
     fs["users/uid-other/activity_codes/code-other-1"] = {
         "postId": "user-owned-post", "postTitle": "My test note", "code": "echo hello-other", "shell": "cmd",
-        "recoveryOption": "recoverable", "recoveryCode": "echo undo-other", "copiedAt": now - 3400 * 1000,
+        "recoveryOption": "recoverable", "recoveryCode": "echo undo-other", "copiedAt": now - 3000,
         "userAgent": "Mozilla/5.0 OtherUA", "cookieId": "cookie-other-0001",
     }
     fs["users/uid-other/activity_views/view-other-1"] = {
         "postId": "sfc-scannow", "postTitle": "System File Checker (sfc /scannow)", "shareId": "sh_visit0001",
-        "viewedAt": now - 3300 * 1000, "userAgent": "Mozilla/5.0 OtherUA", "cookieId": "cookie-other-0001",
+        "viewedAt": now - 2000, "userAgent": "Mozilla/5.0 OtherUA", "cookieId": "cookie-other-0001",
     }
     fs["shareVisits/visit-1"] = {
         "shareId": "sh_visit0001", "postId": "sfc-scannow", "creatorUid": "uid-other", "visitorUid": "uid-user",
-        "cookieId": "cookie-visit-0001", "visitedAt": now - 3200 * 1000, "userAgent": "Mozilla/5.0 VisitUA",
+        "cookieId": "cookie-visit-0001", "visitedAt": now - 1000, "userAgent": "Mozilla/5.0 VisitUA",
         "referrer": "https://example.test/ref",
     }
     return seed
@@ -3911,6 +4416,557 @@ def run_query_rules_e2e(browser):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# /api/ portal — login gate, Firebase Auth REST + Firestore REST Try-it console,
+# static AI files (llms.txt / openapi.json / docs.md), mobile layout
+# ═══════════════════════════════════════════════════════════════════════════
+def build_api_seed():
+    seed = build_seed()
+    fs = seed["fs"]
+    now = int(time.time() * 1000)
+    t0 = now - 3 * 24 * 3600 * 1000
+    fs["gradeNames/main"] = {
+        "names": {str(i): {"en": ("Admin" if i == 10 else "Sub-admin" if i == 9 else "Grade %d" % i),
+                           "ko": ("관리자" if i == 10 else "부관리자" if i == 9 else "%d등급" % i)} for i in range(1, 11)},
+        "updatedAt": t0, "updatedBy": "uid-admin",
+    }
+    fs["trustedDomains/main/hosts/example.com__exact"] = {
+        "host": "example.com", "policy": "trusted", "scope": "exact", "note": "",
+        "deleted": False, "addedAt": t0, "addedBy": "uid-admin", "deletedAt": 0, "deletedBy": "",
+    }
+    base = json.loads(json.dumps(fs["posts/bcdedit-safeboot-minimal-network"]))
+    p3 = dict(base); p3.update({"title_en": "API grade-3 post", "title_ko": "API 3등급 게시물", "minGrade": 3, "deleted": False})
+    fs["posts/api-grade3-post"] = p3
+    p10 = dict(base); p10.update({"title_en": "API grade-10 post", "title_ko": "API 10등급 게시물", "minGrade": 10, "deleted": False})
+    fs["posts/api-grade10-post"] = p10
+    pdel = dict(base); pdel.update({"title_en": "API soft-deleted post", "title_ko": "API 삭제된 게시물", "minGrade": 1, "deleted": True, "deletedAt": t0 + 1000, "deletedBy": "uid-admin"})
+    fs["posts/api-deleted-post"] = pdel
+    fs["users/uid-user"]["grade"] = 2
+    return seed
+
+
+def api_expected_ids(seed, role, grade=1):
+    """The post ids the Firestore list rule lets this role read with the documented query."""
+    out = []
+    for k, d in seed["fs"].items():
+        if not k.startswith("posts/") or "/" in k[len("posts/"):]:
+            continue
+        pid = k[len("posts/"):]
+        if role == "admin":
+            out.append(pid)
+        elif role == "subadmin":
+            if d.get("minGrade", 1) <= 9:
+                out.append(pid)
+        elif d.get("deleted") is False and d.get("minGrade", 1) <= grade:
+            out.append(pid)
+    return out
+
+
+def _api_serious(errors):
+    return [e for e in errors if not e.startswith("console.error: Failed to load resource")]
+
+
+def _api_goto_gate(page):
+    page.goto(BASE + "/api/")
+    page.wait_for_selector("#apiGate", state="visible")
+
+
+def _api_signin(page, email, password):
+    page.fill("#apiEmail", email)
+    page.fill("#apiPassword", password)
+    page.click("#apiSigninBtn")
+
+
+def _api_login(page, email, password):
+    _api_goto_gate(page)
+    _api_signin(page, email, password)
+    page.wait_for_selector("#apiDocs", state="visible")
+
+
+def _http_get_text(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "wm-local-e2e/1.0"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return r.status, r.read().decode("utf-8")
+
+
+def run_api_portal_e2e(browser):
+    seed = build_api_seed()
+
+    # ══ A. api:gate — signed-out login card, docs hidden ══
+    C.set_group("api:gate")
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800})
+    rest = ctx.wm_rest
+    errors = []
+    page = new_page(ctx, errors)
+    _api_goto_gate(page)
+    C.check("gate: signed-out visitor sees the sign-in card", page.is_visible("#apiGate") and page.is_visible("#apiSigninForm"))
+    C.check("gate: docs stay hidden until sign-in", page.eval_on_selector("#apiDocs", "el => el.hidden && getComputedStyle(el).display === 'none'") is True and not page.is_visible("#apiDocs"))
+    C.check("gate: no auth/firestore request fires while signed out", len(rest.calls) == 0, str(rest.calls[:3]))
+    C.check("gate: page title names the API portal", "API Portal" in page.title() and "Windows Manual" in page.title(), page.title())
+    brand = page.eval_on_selector("#brandLink", "el => ({path: new URL(el.href).pathname, logo: el.querySelector('img').getAttribute('src'), x: el.getBoundingClientRect().x, y: el.getBoundingClientRect().y})")
+    C.check("gate: logo top-left links to the manual root", brand["path"] == "/" and brand["logo"].endswith("assets/logo.png") and brand["x"] < 60 and brand["y"] < 60, json.dumps(brand))
+    C.check("gate: footer copyright exact", page.eval_on_selector(".site-footer .footer-copy", "el => el.textContent.trim()") == "© 2026 Jeong Jae Yun. All rights reserved.", page.inner_text(".site-footer"))
+    csp = page.eval_on_selector('meta[http-equiv="Content-Security-Policy"]', "el => el.getAttribute('content')") or ""
+    C.check("gate: CSP meta allows connect-src to the 3 Firebase hosts only", "default-src 'self'" in csp and "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com" in csp, csp)
+    C.check("gate: no external script tags (vanilla inline JS only)", page.evaluate("() => document.querySelectorAll('script[src]').length") == 0)
+    C.check("gate: login form has required email + password inputs", page.get_attribute("#apiEmail", "type") == "email" and page.get_attribute("#apiPassword", "type") == "password")
+    # language toggle EN <-> KO
+    page.click("#langBtn")
+    ko_title = page.inner_text("#gateTitle")
+    C.check("gate: language toggle switches the card to Korean", "API 포털" in ko_title and "로그인" in ko_title, ko_title)
+    en_title_attr = page.evaluate("() => document.cookie")
+    C.check("gate: language choice stored in the wm_lang cookie", "wm_lang=ko" in en_title_attr, en_title_attr)
+    page.click("#langBtn")
+    C.check("gate: language toggle returns to English", "API Portal" in page.inner_text("#gateTitle"), page.inner_text("#gateTitle"))
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-api-login.png"))
+    C.check("gate: zero console/page errors", len(_api_serious(errors)) == 0, str(_api_serious(errors)[:4]))
+
+    # ══ B. api:signin — wrong password, valid sign-in, session card, token copy, refresh, sign out ══
+    C.set_group("api:signin")
+    _api_signin(page, "user@wm.test", "wrong-password")
+    page.wait_for_selector("#apiSigninError", state="visible")
+    err_txt = page.inner_text("#apiSigninError")
+    C.check("signin: wrong password shows an error and keeps the gate", "Wrong email or password" in err_txt and page.is_visible("#apiGate") and not page.is_visible("#apiDocs"), err_txt)
+    C.check("signin: wrong password sent a real Identity Toolkit signInWithPassword request", any("identitytoolkit" in c["host"] and ":signInWithPassword" in c["url"] and c.get("body", {}).get("returnSecureToken") is True for c in rest.calls), str(rest.calls[:2]))
+    _api_signin(page, "user@wm.test", "userpw123")
+    page.wait_for_selector("#apiDocs", state="visible")
+    C.check("signin: valid sign-in reveals the docs and hides the gate", page.is_visible("#apiDocs") and not page.is_visible("#apiGate"))
+    C.check("signin: session card shows email", page.inner_text("#sessionEmail") == "user@wm.test", page.inner_text("#sessionEmail"))
+    C.check("signin: session card shows role user (no roles doc)", page.inner_text("#sessionRole") == "user", page.inner_text("#sessionRole"))
+    C.check("signin: session card shows grade from users/{{uid}}.grade (Grade 2)", page.inner_text("#sessionGrade").startswith("Grade 2"), page.inner_text("#sessionGrade"))
+    C.check("signin: session card shows uid", page.inner_text("#sessionUid") == "uid-user", page.inner_text("#sessionUid"))
+    cd_txt = page.inner_text("#tokenCountdown")
+    C.check("signin: token expiry countdown is ticking (mm:ss)", re.match(r"^\d{2}:\d{2}$", cd_txt) is not None, cd_txt)
+    C.check("signin: top bar shows the signed-in email", page.is_visible("#topUser") and page.inner_text("#topUser") == "user@wm.test")
+    paths = [c.get("path") for c in rest.calls if "firestore.googleapis.com" in c["host"]]
+    C.check("signin: status checked via Firestore REST users/{uid}, roles/{uid}, siteControl/state", "/users/uid-user" in paths and "/roles/uid-user" in paths and "/siteControl/state" in paths, str(paths))
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-api-portal.png"))
+    tok1 = rest.last_token.get("uid-user")
+    sec = page.evaluate("() => ({cookie: document.cookie, ls: JSON.stringify(localStorage), ss: JSON.stringify(sessionStorage)})")
+    C.check("signin: ID token is kept in memory only (not in cookie/localStorage/sessionStorage)", tok1 and tok1 not in sec["cookie"] and tok1 not in sec["ls"] and tok1 not in sec["ss"] and "mockid" not in sec["ls"], json.dumps(sec)[:200])
+    n_before = len(copied_list(page))
+    page.click("#copyTokenBtn")
+    page.wait_for_function("(n) => (window.__copied || []).length > n", arg=n_before)
+    C.check("signin: Copy my ID token copies the live idToken", copied_list(page)[-1] == tok1, str(copied_list(page)[-1])[:40])
+    page.wait_for_function("() => !document.getElementById('sessionMsg').hidden && document.getElementById('sessionMsg').textContent.length > 0")
+    C.check("signin: copy confirmation message shown", page.is_visible("#sessionMsg") and "copied" in page.inner_text("#sessionMsg").lower(), page.inner_text("#sessionMsg"))
+    # refresh token via Secure Token
+    page.click("#refreshTokenBtn")
+    deadline = time.time() + 6
+    while time.time() < deadline and rest.last_token.get("uid-user") == tok1:
+        page.wait_for_timeout(100)
+    tok2 = rest.last_token.get("uid-user")
+    C.check("signin: Refresh token calls securetoken.googleapis.com with grant_type=refresh_token", tok2 != tok1 and any("securetoken.googleapis.com" in c["host"] and c.get("form", {}).get("grant_type") == "refresh_token" for c in rest.calls), str(tok2))
+    page.wait_for_function("() => document.getElementById('sessionMsg').textContent.toLowerCase().indexOf('refreshed') >= 0")
+    n_before = len(copied_list(page))
+    page.click("#copyTokenBtn")
+    page.wait_for_function("(n) => (window.__copied || []).length > n", arg=n_before)
+    C.check("signin: after refresh, Copy my ID token returns the NEW token", copied_list(page)[-1] == tok2 and tok2 != tok1, str(copied_list(page)[-1])[:40])
+    C.check("signin: countdown restarted after refresh", re.match(r"^\d{2}:\d{2}$", page.inner_text("#tokenCountdown")) is not None, page.inner_text("#tokenCountdown"))
+    # sign out -> back to gate, token gone
+    page.click("#apiSignOutBtn")
+    page.wait_for_selector("#apiGate", state="visible")
+    C.check("signin: sign out returns to the login gate and hides the docs", page.is_visible("#apiGate") and not page.is_visible("#apiDocs") and page.eval_on_selector("#topUser", "el => el.hidden") is True)
+    C.check("signin: sign out clears the password field", page.input_value("#apiPassword") == "")
+    # pending account gate
+    _api_signin(page, "pend@wm.test", "pendpw123")
+    page.wait_for_selector("#apiAccessGate", state="visible")
+    C.check("signin: pending account gets the waiting-for-approval gate (docs hidden)", "Waiting for approval" in page.inner_text("#apiAccessTitle") and not page.is_visible("#apiDocs"), page.inner_text("#apiAccessTitle"))
+    page.click("#apiAccessSignOut")
+    page.wait_for_selector("#apiGate", state="visible")
+    # banned account gate
+    _api_signin(page, "banned@wm.test", "banpw123")
+    page.wait_for_selector("#apiAccessGate", state="visible")
+    C.check("signin: banned account gets the suspended gate (docs hidden)", "suspended" in page.inner_text("#apiAccessTitle").lower() and not page.is_visible("#apiDocs"), page.inner_text("#apiAccessTitle"))
+    page.click("#apiAccessSignOut")
+    page.wait_for_selector("#apiGate", state="visible")
+    C.check("signin: zero serious console/page errors", len(_api_serious(errors)) == 0, str(_api_serious(errors)[:4]))
+    ctx.close()
+
+    # rejected account gate
+    seed_rej = build_api_seed()
+    seed_rej["fs"]["users/uid-other"]["status"] = "rejected"
+    ctx_rej = make_context(browser, seed_rej, {"width": 1280, "height": 800})
+    errors = []
+    page = new_page(ctx_rej, errors)
+    _api_goto_gate(page)
+    _api_signin(page, "other@wm.test", "otherpw123")
+    page.wait_for_selector("#apiAccessGate", state="visible")
+    C.check("signin: rejected account gets the account-rejected gate", "rejected" in page.inner_text("#apiAccessTitle").lower() and not page.is_visible("#apiDocs"), page.inner_text("#apiAccessTitle"))
+    page.click("#apiAccessSignOut")
+    page.wait_for_selector("#apiGate", state="visible")
+    C.check("signin: rejected account can sign out and switch accounts", page.is_visible("#apiSigninForm"))
+    ctx_rej.close()
+
+    # lockdown gate + admin bypass
+    seed_lock = build_api_seed()
+    seed_lock["fs"]["siteControl/state"]["lockdown"] = True
+    seed_lock["fs"]["siteControl/state"]["maintenanceMessage"] = "API maintenance window"
+    ctx_lock = make_context(browser, seed_lock, {"width": 1280, "height": 800})
+    errors = []
+    page = new_page(ctx_lock, errors)
+    _api_goto_gate(page)
+    _api_signin(page, "user@wm.test", "userpw123")
+    page.wait_for_selector("#apiMaintenance", state="visible")
+    C.check("signin: lockdown shows the maintenance gate with the message (docs hidden)", "API maintenance window" in page.inner_text("#apiMaintMsg") and not page.is_visible("#apiDocs"), page.inner_text("#apiMaintMsg"))
+    page.click("#apiMaintSignOut")
+    page.wait_for_selector("#apiGate", state="visible")
+    _api_signin(page, "admin@wm.test", "adminpw123")
+    page.wait_for_selector("#apiDocs", state="visible")
+    C.check("signin: admin bypasses lockdown and sees the docs", page.is_visible("#apiDocs") and page.inner_text("#sessionRole") == "admin" and "Grade 10" in page.inner_text("#sessionGrade"), page.inner_text("#sessionGrade"))
+    page.click("#apiSignOutBtn")
+    page.wait_for_selector("#apiGate", state="visible")
+    _api_signin(page, "admin2@wm.test", "admin2pw123")
+    page.wait_for_selector("#apiDocs", state="visible")
+    C.check("signin: a pending-status admin still bypasses every gate", page.is_visible("#apiDocs") and page.inner_text("#sessionRole") == "admin")
+    ctx_lock.close()
+
+    # ══ C. api:try_list — role-specific runQuery where clause + rendered titles ══
+    C.set_group("api:try_list")
+    for role, email, pw, grade in (("user", "user@wm.test", "userpw123", 2), ("subadmin", "sub@wm.test", "subpw123", 9), ("admin", "admin@wm.test", "adminpw123", 10)):
+        expected = api_expected_ids(seed, role, grade)
+        c2 = make_context(browser, seed, {"width": 1280, "height": 800})
+        r2 = c2.wm_rest
+        errors = []
+        p2 = new_page(c2, errors)
+        _api_login(p2, email, pw)
+        p2.click("#tryListBtn")
+        p2.wait_for_function("() => !document.getElementById('tryListResult').hidden || !document.getElementById('tryListError').hidden")
+        C.check("try_list[%s]: no error box" % role, p2.eval_on_selector("#tryListError", "el => el.hidden") is True, p2.inner_text("#tryListError") if p2.is_visible("#tryListError") else "")
+        qcalls = [c for c in r2.calls if c.get("path") == ":runQuery" and c.get("method") == "POST"]
+        C.check("try_list[%s]: one runQuery POST sent with the Bearer token" % role, len(qcalls) == 1 and qcalls[0].get("uid") is not None, str(len(qcalls)))
+        sq = qcalls[0]["json"]["structuredQuery"] if qcalls else {}
+        if role == "user":
+            w = sq.get("where") or {}
+            cf = w.get("compositeFilter") or {}
+            fl = cf.get("filters") or []
+            by_field = {}
+            for f in fl:
+                ff = (f or {}).get("fieldFilter") or {}
+                by_field[((ff.get("field") or {}).get("fieldPath")) or ""] = ff
+            C.check("try_list[user]: where is compositeFilter AND", cf.get("op") == "AND" and len(fl) == 2, json.dumps(w))
+            C.check("try_list[user]: deleted == false filter present", by_field.get("deleted", {}).get("op") == "EQUAL" and (by_field.get("deleted", {}).get("value") or {}).get("booleanValue") is False, json.dumps(w))
+            C.check("try_list[user]: minGrade <= own grade (2) filter present", by_field.get("minGrade", {}).get("op") == "LESS_THAN_OR_EQUAL" and str((by_field.get("minGrade", {}).get("value") or {}).get("integerValue")) == "2", json.dumps(w))
+        elif role == "subadmin":
+            w = sq.get("where") or {}
+            ff = w.get("fieldFilter") or {}
+            C.check("try_list[subadmin]: where is the single staff filter minGrade <= 9", ((ff.get("field") or {}).get("fieldPath")) == "minGrade" and ff.get("op") == "LESS_THAN_OR_EQUAL" and str((ff.get("value") or {}).get("integerValue")) == "9" and "compositeFilter" not in w, json.dumps(w))
+        else:
+            C.check("try_list[admin]: admin query is unfiltered (no where clause)", "where" not in sq, json.dumps(sq))
+        docs_json = json.loads(p2.eval_on_selector("#tryListJson", "el => el.textContent"))
+        ids = set(d["id"] for d in docs_json)
+        C.check("try_list[%s]: %d posts returned match the rules for this role" % (role, len(expected)), ids == set(expected) and len(docs_json) == len(expected), "got %d expected %d" % (len(docs_json), len(expected)))
+        C.check("try_list[%s]: count line shows the number returned" % role, str(len(expected)) in p2.inner_text("#tryListCount"), p2.inner_text("#tryListCount"))
+        lis = p2.eval_on_selector_all("#tryListTitles li", "els => els.map(e => ({id: e.getAttribute('data-id'), t: e.textContent}))")
+        C.check("try_list[%s]: first 5 titles rendered" % role, len(lis) == 5 and all(x["id"] in ids and len(x["t"]) > 10 for x in lis), str(lis[:2])[:200])
+        first_doc = next((d for d in docs_json if d["id"] == lis[0]["id"]), {}) if lis else {}
+        C.check("try_list[%s]: rendered first title matches its title_en" % role, first_doc and first_doc.get("title_en", "") in lis[0]["t"], str(lis[:1])[:200])
+        if role == "user":
+            C.check("try_list[user]: grade-3 and soft-deleted posts are excluded", "api-grade3-post" not in ids and "api-deleted-post" not in ids and "api-grade10-post" not in ids)
+        elif role == "subadmin":
+            C.check("try_list[subadmin]: soft-deleted included, grade-10 excluded", "api-deleted-post" in ids and "api-grade10-post" not in ids)
+        else:
+            C.check("try_list[admin]: soft-deleted and grade-10 posts included", "api-deleted-post" in ids and "api-grade10-post" in ids)
+        code_txt = p2.eval_on_selector("#tryCode", "el => el.textContent")
+        C.check("try_list[%s]: exact fetch() code shown, live token never printed" % role, ":runQuery" in code_txt and "Authorization" in code_txt and "mockid" not in code_txt, code_txt[:160])
+        if role == "user":
+            C.check("try_list[user]: code shows the composite filter it ran", "compositeFilter" in code_txt and "minGrade" in code_txt, code_txt[:200])
+            # full JSON toggle + download
+            C.check("try_list[user]: full JSON details toggle present with parsed JSON", p2.eval_on_selector("#tryListJsonDetails", "el => el.tagName") == "DETAILS" and len(docs_json) > 5)
+            C.check("try_list[user]: download button hidden until results arrive then visible", p2.is_visible("#tryListDownload"))
+            with p2.expect_download() as dl:
+                p2.click("#tryListDownload")
+            download = dl.value
+            C.check("try_list[user]: download suggests wm-visible-posts.json", download.suggested_filename == "wm-visible-posts.json", download.suggested_filename)
+            dpath = download.path()
+            downloaded = json.load(open(dpath, encoding="utf-8"))
+            C.check("try_list[user]: downloaded JSON holds all returned posts", len(downloaded) == len(expected) and set(d["id"] for d in downloaded) == set(expected))
+        C.check("try_list[%s]: zero serious console/page errors" % role, len(_api_serious(errors)) == 0, str(_api_serious(errors)[:4]))
+        c2.close()
+
+    # ══ D/E/F. api:get_post, api:meta, api:docs — signed in as grade-2 user ══
+    c3 = make_context(browser, seed, {"width": 1280, "height": 800})
+    r3 = c3.wm_rest
+    errors = []
+    p3 = new_page(c3, errors)
+    _api_login(p3, "user@wm.test", "userpw123")
+
+    C.set_group("api:get_post")
+    p3.fill("#tryPostId", "user-owned-post")
+    p3.click("#tryGetBtn")
+    p3.wait_for_function("() => { const el = document.getElementById('tryGetResult'); return !el.hidden && el.textContent.indexOf('user-owned-post') >= 0; }")
+    got_txt = p3.eval_on_selector("#tryGetResult", "el => el.textContent")
+    got = json.loads(got_txt)
+    C.check("get_post: GET /documents/posts/user-owned-post returns the converted post", got.get("id") == "user-owned-post" and got.get("title_en") == "My test note" and got.get("title_ko") == "내 테스트 노트" and got.get("minGrade") == 1 and got.get("deleted") is False, got_txt[:200])
+    get_calls = [c for c in r3.calls if c.get("method") == "GET" and c.get("path") == "/posts/user-owned-post"]
+    C.check("get_post: real Firestore REST GET sent with the caller's uid token", len(get_calls) == 1 and get_calls[0].get("uid") == "uid-user", str(len(get_calls)))
+    code_get = p3.eval_on_selector("#tryCode", "el => el.textContent")
+    C.check("get_post: exact fetch() code shown for this URL (token redacted)", (FS_REST_PREFIX + "/posts/user-owned-post") in code_get and "Authorization" in code_get and "mockid" not in code_get, code_get[:200])
+    # restricted post -> 403 PERMISSION_DENIED shown
+    p3.fill("#tryPostId", "api-grade3-post")
+    p3.click("#tryGetBtn")
+    p3.wait_for_function("() => document.getElementById('tryGetResult').textContent.indexOf('PERMISSION_DENIED') >= 0")
+    C.check("get_post: post below the caller's grade shows PERMISSION_DENIED", "PERMISSION_DENIED" in p3.inner_text("#tryGetResult") and "error" in (p3.get_attribute("#tryGetResult", "class") or ""), p3.inner_text("#tryGetResult")[:160])
+    p3.fill("#tryPostId", "api-deleted-post")
+    p3.click("#tryGetBtn")
+    p3.wait_for_function("() => document.getElementById('tryGetResult').textContent.indexOf('PERMISSION_DENIED') >= 0 && document.getElementById('tryCode').textContent.indexOf('api-deleted-post') >= 0")
+    C.check("get_post: soft-deleted post is denied for a regular user", "PERMISSION_DENIED" in p3.inner_text("#tryGetResult"), p3.inner_text("#tryGetResult")[:160])
+    p3.fill("#tryPostId", "no-such-post-xyz")
+    p3.click("#tryGetBtn")
+    p3.wait_for_function("() => document.getElementById('tryGetResult').textContent.indexOf('NOT_FOUND') >= 0")
+    C.check("get_post: unknown id shows NOT_FOUND", "NOT_FOUND" in p3.inner_text("#tryGetResult"), p3.inner_text("#tryGetResult")[:160])
+    p3.fill("#tryPostId", "")
+    p3.click("#tryGetBtn")
+    C.check("get_post: empty id asks for a post id instead of sending a request", "Enter a post id" in p3.inner_text("#tryGetResult"), p3.inner_text("#tryGetResult")[:120])
+
+    C.set_group("api:meta")
+    p3.click("#tryMetaBtn")
+    p3.wait_for_function("() => { const el = document.getElementById('tryMetaResult'); return !el.hidden && el.textContent.indexOf('siteControl') >= 0; }")
+    meta = json.loads(p3.eval_on_selector("#tryMetaResult", "el => el.textContent"))
+    C.check("meta: siteControl/state loaded and converted (lockdown false)", meta.get("siteControl", {}).get("lockdown") is False and meta.get("siteControl", {}).get("dailyShareLimit") == 3, json.dumps(meta)[:200])
+    C.check("meta: gradeNames/main loaded with 10 named grades", meta.get("gradeNames", {}).get("names", {}).get("10", {}).get("en") == "Admin" and len(meta.get("gradeNames", {}).get("names", {})) == 10, json.dumps(meta)[:200])
+    mpaths = [c.get("path") for c in r3.calls if "firestore.googleapis.com" in c["host"] and c.get("method") == "GET"]
+    C.check("meta: GET siteControl/state and gradeNames/main were sent", "/siteControl/state" in mpaths and "/gradeNames/main" in mpaths, str(mpaths[-4:]))
+    code_meta = p3.eval_on_selector("#tryCode", "el => el.textContent")
+    C.check("meta: exact fetch() code shown for both URLs (token redacted)", "/siteControl/state" in code_meta and "/gradeNames/main" in code_meta and "mockid" not in code_meta, code_meta[:200])
+    C.check("get_post/meta: zero serious console/page errors", len(_api_serious(errors)) == 0, str(_api_serious(errors)[:4]))
+
+    # ══ F. api:docs — documentation content, exact examples and copy buttons ══
+    C.set_group("api:docs")
+    for sec in ("ep-list", "ep-get", "ep-create", "ep-update", "ep-meta", "ep-logs", "ep-public", "sec-base", "sec-auth", "sec-errors", "sec-ai", "sec-session"):
+        C.check("docs: section #%s present and visible" % sec, p3.is_visible("#" + sec))
+    ai_txt = p3.inner_text("#sec-ai")
+    C.check("docs: AI box tells users to give /api/llms.txt first + links all 3 files", "llms.txt first" in ai_txt and p3.eval_on_selector_all("#docsLinks a", "els => els.map(e => e.getAttribute('href'))") == ["llms.txt", "openapi.json", "docs.md"], ai_txt[:160])
+    C.check("docs: base URLs include Identity Toolkit, Secure Token and Firestore REST", "identitytoolkit.googleapis.com/v1/accounts:signInWithPassword" in p3.inner_text("#sec-base") and "securetoken.googleapis.com/v1/token" in p3.inner_text("#sec-base") and FS_REST_PREFIX in p3.inner_text("#sec-base"))
+    # create example must carry exactly the 24 rules postKeys with valid types
+    ex = json.loads(p3.eval_on_selector("#c-create-body", "el => el.textContent"))
+    ex_plain = _rest_fields_plain(ex.get("fields") or {})
+    C.check("docs: create example has exactly the 24 postKeys the rules require", set(ex_plain.keys()) == set(POST_KEYS) and len(ex_plain) == 24, str(sorted(ex_plain.keys())))
+    C.check("docs: create example field types/values", isinstance(ex_plain.get("authorUid"), str) and isinstance(ex_plain.get("title_en"), str) and isinstance(ex_plain.get("title_ko"), str) and isinstance(ex_plain.get("tags"), list) and isinstance(ex_plain.get("codeBlocks"), list) and isinstance(ex_plain.get("toolLinks"), list) and isinstance(ex_plain.get("confer"), list) and isinstance(ex_plain.get("qa"), list) and ex_plain.get("viewCount") == 0 and ex_plain.get("copyCount") == 0 and ex_plain.get("deleted") is False and ex_plain.get("deletedAt") == 0 and ex_plain.get("deletedBy") == "" and ex_plain.get("isSeed") is False and ex_plain.get("minGrade") == 1 and isinstance(ex_plain.get("createdAt"), int) and ex_plain.get("createdAt") == ex_plain.get("updatedAt") and ex_plain.get("createdAt") > 0, json.dumps(ex_plain)[:240])
+    cb = (ex_plain.get("codeBlocks") or [{}])[0]
+    C.check("docs: create example code block carries a mandatory recoveryOption + recoveryCode", cb.get("recoveryOption") in ("recoverable", "irreversible", "none") and "recoveryCode" in cb and (cb.get("recoveryOption") != "recoverable" or len(cb.get("recoveryCode") or "") >= 1), json.dumps(cb))
+    q_user = json.loads(p3.eval_on_selector("#c-q-user", "el => el.textContent"))["structuredQuery"]["where"]["compositeFilter"]
+    q_sub = json.loads(p3.eval_on_selector("#c-q-sub", "el => el.textContent"))["structuredQuery"]["where"]
+    q_admin = json.loads(p3.eval_on_selector("#c-q-admin", "el => el.textContent"))["structuredQuery"]
+    C.check("docs: list-post examples show the 3 role queries (user AND, subadmin minGrade<=9, admin unfiltered)", q_user.get("op") == "AND" and len(q_user.get("filters")) == 2 and (q_sub.get("fieldFilter") or {}).get("op") == "LESS_THAN_OR_EQUAL" and "where" not in q_admin, json.dumps([q_admin])[:120])
+    for cid in ("c-signin-res", "c-get-res", "c-meta-res", "c-q-res"):
+        try:
+            json.loads(p3.eval_on_selector("#" + cid, "el => el.textContent"))
+            ok = True
+        except Exception:
+            ok = False
+        C.check("docs: JSON example #%s is valid JSON" % cid, ok)
+    C.check("docs: errors section explains PERMISSION_DENIED / FAILED_PRECONDITION / NOT_FOUND / UNAUTHENTICATED", all(k in p3.inner_text("#sec-errors") for k in ("PERMISSION_DENIED", "FAILED_PRECONDITION", "NOT_FOUND", "UNAUTHENTICATED")))
+    C.check("docs: auth section documents sign-in body, refresh and Bearer header", "returnSecureToken" in p3.inner_text("#sec-auth") and "grant_type=refresh_token" in p3.inner_text("#sec-auth") and "Authorization: Bearer" in p3.inner_text("#sec-auth"))
+    C.check("docs: list endpoint explains typed values + has JS and Python converters", "integerValue" in p3.inner_text("#ep-list") and "fromFsValue" in p3.eval_on_selector("#c-js-conv", "el => el.textContent") and "from_fs_value" in p3.eval_on_selector("#c-py-conv", "el => el.textContent"))
+    C.check("docs: update endpoint shows PATCH with updateMask + soft-delete + restore", "updateMask.fieldPaths" in p3.inner_text("#ep-update") and "booleanValue" in p3.eval_on_selector("#c-softdel", "el => el.textContent") and "booleanValue" in p3.eval_on_selector("#c-restore", "el => el.textContent"))
+    C.check("docs: metadata endpoint lists siteControl, gradeNames, taxonomy, trustedDomains", all(k in p3.inner_text("#ep-meta") for k in ("siteControl/state", "gradeNames/main", "taxonomy/main/categories", "trustedDomains/main/hosts")))
+    C.check("docs: logs endpoint mentions append-only logs + activity_codes/views/redirects", all(k in p3.inner_text("#ep-logs") for k in ("append-only", "activity_codes", "activity_views", "activity_redirects")))
+    C.check("docs: public endpoint mentions shareLinks get", "shareLinks/{shareId}" in p3.inner_text("#ep-public"))
+    # copy buttons copy the exact URL
+    n_before = len(copied_list(p3))
+    p3.click('button.copy-btn[data-copy="u-fs"]')
+    p3.wait_for_function("(n) => (window.__copied || []).length > n", arg=n_before)
+    C.check("docs: copy button for the Firestore base URL copies the exact URL", copied_list(p3)[-1] == FS_REST_PREFIX, str(copied_list(p3)[-1])[:120])
+    n_before = len(copied_list(p3))
+    p3.click('button.copy-btn[data-copy="u-getpost"]')
+    p3.wait_for_function("(n) => (window.__copied || []).length > n", arg=n_before)
+    C.check("docs: copy button for the get-post URL copies the templated URL", copied_list(p3)[-1] == FS_REST_PREFIX + "/posts/{postId}", str(copied_list(p3)[-1])[:120])
+    # admin-grade read of a grade-10 post in the same context is done in a fresh admin ctx below
+    c3.close()
+
+    # admin can read a grade-10 post through Get post
+    c4 = make_context(browser, seed, {"width": 1280, "height": 800})
+    errors = []
+    p4 = new_page(c4, errors)
+    _api_login(p4, "admin@wm.test", "adminpw123")
+    p4.fill("#tryPostId", "api-grade10-post")
+    p4.click("#tryGetBtn")
+    p4.wait_for_function("() => { const el = document.getElementById('tryGetResult'); return !el.hidden && el.textContent.indexOf('api-grade10-post') >= 0; }")
+    C.check("get_post: admin reads a minGrade-10 post", "API grade-10 post" in p4.inner_text("#tryGetResult"), p4.inner_text("#tryGetResult")[:160])
+    c4.close()
+
+    # ══ W. api:write — the documented create / update / soft-delete / restore bodies work ══
+    C.set_group("api:write")
+    cw = make_context(browser, seed, {"width": 1280, "height": 800})
+    rw = cw.wm_rest
+    errors = []
+    pw = new_page(cw, errors)
+    _api_login(pw, "admin@wm.test", "adminpw123")
+    tok_admin = rw.last_token.get("uid-admin")
+    ex_txt = pw.eval_on_selector("#c-create-body", "el => el.textContent")
+    create_js = """async ([base, tok, exTxt, uid, docId, titleEn, minGrade]) => {
+      const ex = JSON.parse(exTxt);
+      const nowS = String(Date.now());
+      ex.fields.authorUid = { stringValue: uid };
+      ex.fields.title_en = { stringValue: titleEn };
+      ex.fields.createdAt = { integerValue: nowS };
+      ex.fields.updatedAt = { integerValue: nowS };
+      ex.fields.minGrade = { integerValue: String(minGrade) };
+      const res = await fetch(base + '/posts?documentId=' + docId, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify(ex) });
+      const j = await res.json();
+      return { ok: res.ok, status: res.status, name: j.name || null, error: j.error ? j.error.status : null };
+    }"""
+    rc = pw.evaluate(create_js, [FS_REST_PREFIX, tok_admin, ex_txt, "uid-admin", "api-created-post", "API created post", 1])
+    C.check("write: admin creates a post with the documented 24-field body (200, live document)", rc["ok"] and (rc["name"] or "").endswith("/posts/api-created-post"), json.dumps(rc))
+    rc_dup = pw.evaluate(create_js, [FS_REST_PREFIX, tok_admin, ex_txt, "uid-admin", "api-created-post", "dup", 1])
+    C.check("write: creating the same document id again is refused (ALREADY_EXISTS)", (not rc_dup["ok"]) and rc_dup["error"] == "ALREADY_EXISTS", json.dumps(rc_dup))
+    rq_js = """async ([base, tok]) => {
+      const res = await fetch(base + ':runQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'posts' }] } }) });
+      const rows = await res.json();
+      const out = {};
+      rows.forEach(function (r) { if (r && r.document) { const id = r.document.name.split('/').pop(); out[id] = { t: (r.document.fields.title_en || {}).stringValue || '', d: (r.document.fields.deleted || {}).booleanValue === true }; } });
+      return { ok: res.ok, count: Object.keys(out).length, post: out['api-created-post'] || null };
+    }"""
+    rq = pw.evaluate(rq_js, [FS_REST_PREFIX, tok_admin])
+    C.check("write: the new post is live immediately (admin runQuery returns it)", rq["ok"] and rq["post"] and rq["post"]["t"] == "API created post" and rq["post"]["d"] is False, json.dumps(rq)[:200])
+    patch_js = """async ([url, tok, body]) => {
+      const res = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify(body) });
+      const j = await res.json();
+      return { ok: res.ok, status: res.status, title: j.fields ? ((j.fields.title_en || {}).stringValue || null) : null, deleted: j.fields && j.fields.deleted ? j.fields.deleted.booleanValue : null, error: j.error ? j.error.status : null };
+    }"""
+    now_s = str(int(time.time() * 1000) + 10)
+    base_post_url = FS_REST_PREFIX + "/posts/api-created-post"
+    ur = pw.evaluate(patch_js, [base_post_url + "?updateMask.fieldPaths=title_en&updateMask.fieldPaths=updatedAt", tok_admin, {"fields": {"title_en": {"stringValue": "API revised title"}, "updatedAt": {"integerValue": now_s}}}])
+    C.check("write: PATCH with updateMask edits only the masked field", ur["ok"] and ur["title"] == "API revised title", json.dumps(ur))
+    sd_body = {"fields": {"deleted": {"booleanValue": True}, "deletedAt": {"integerValue": now_s}, "deletedBy": {"stringValue": "uid-admin"}, "updatedAt": {"integerValue": now_s}}}
+    sd = pw.evaluate(patch_js, [base_post_url + "?updateMask.fieldPaths=deleted&updateMask.fieldPaths=deletedAt&updateMask.fieldPaths=deletedBy&updateMask.fieldPaths=updatedAt", tok_admin, sd_body])
+    C.check("write: soft-delete PATCH (4 moderation keys) sets deleted true", sd["ok"] and sd["deleted"] is True, json.dumps(sd))
+    rs_body = {"fields": {"deleted": {"booleanValue": False}, "deletedAt": {"integerValue": "0"}, "deletedBy": {"stringValue": ""}, "updatedAt": {"integerValue": now_s}}}
+    rs = pw.evaluate(patch_js, [base_post_url + "?updateMask.fieldPaths=deleted&updateMask.fieldPaths=deletedAt&updateMask.fieldPaths=deletedBy&updateMask.fieldPaths=updatedAt", tok_admin, rs_body])
+    C.check("write: restore PATCH clears the soft-delete fields", rs["ok"] and rs["deleted"] is False, json.dumps(rs))
+    cw.close()
+
+    # a regular approved creator (grade 2, canCreate) may create their own post but not above their grade
+    cw2 = make_context(browser, seed, {"width": 1280, "height": 800})
+    rw2 = cw2.wm_rest
+    errors = []
+    pw2 = new_page(cw2, errors)
+    _api_login(pw2, "user@wm.test", "userpw123")
+    tok_user = rw2.last_token.get("uid-user")
+    ru = pw2.evaluate(create_js, [FS_REST_PREFIX, tok_user, ex_txt, "uid-user", "api-user-post", "User API post", 1])
+    C.check("write: approved creator with canCreate creates their own post (authorUid = own uid)", ru["ok"] and (ru["name"] or "").endswith("/posts/api-user-post"), json.dumps(ru))
+    ru3 = pw2.evaluate(create_js, [FS_REST_PREFIX, tok_user, ex_txt, "uid-user", "api-user-post-3", "Too high", 3])
+    C.check("write: a regular user cannot create a post above their own grade (403 PERMISSION_DENIED)", (not ru3["ok"]) and ru3["error"] == "PERMISSION_DENIED", json.dumps(ru3))
+    ru_other = pw2.evaluate(create_js, [FS_REST_PREFIX, tok_user, ex_txt, "uid-admin", "api-other-post", "Spoofed author", 1])
+    C.check("write: a regular user cannot set authorUid to someone else (403)", (not ru_other["ok"]) and ru_other["error"] == "PERMISSION_DENIED", json.dumps(ru_other))
+    user_post_url = FS_REST_PREFIX + "/posts/api-user-post"
+    now_u = str(int(time.time() * 1000) + 5)  # after the create's Date.now() so updatedAt stays monotonic
+    usd = pw2.evaluate(patch_js, [user_post_url + "?updateMask.fieldPaths=deleted&updateMask.fieldPaths=deletedAt&updateMask.fieldPaths=deletedBy&updateMask.fieldPaths=updatedAt", tok_user, {"fields": {"deleted": {"booleanValue": True}, "deletedAt": {"integerValue": now_u}, "deletedBy": {"stringValue": "uid-user"}, "updatedAt": {"integerValue": now_u}}}])
+    C.check("write: the author can soft-delete their own post", usd["ok"] and usd["deleted"] is True, json.dumps(usd))
+    urs = pw2.evaluate(patch_js, [user_post_url + "?updateMask.fieldPaths=deleted&updateMask.fieldPaths=deletedAt&updateMask.fieldPaths=deletedBy&updateMask.fieldPaths=updatedAt", tok_user, {"fields": {"deleted": {"booleanValue": False}, "deletedAt": {"integerValue": "0"}, "deletedBy": {"stringValue": ""}, "updatedAt": {"integerValue": now_u}}}])
+    C.check("write: restore is staff-only — the author cannot restore (403)", (not urs["ok"]) and urs["error"] == "PERMISSION_DENIED", json.dumps(urs))
+    log_js = """async ([base, tok, uid, role, email, docId]) => {
+      const body = { fields: {
+        actorUid: { stringValue: uid }, actorEmail: { stringValue: email }, actorRole: { stringValue: role },
+        action: { stringValue: 'post.view' }, targetType: { stringValue: 'post' }, targetId: { stringValue: 'user-owned-post' },
+        meta: { stringValue: '{}' }, userAgent: { stringValue: 'api-e2e/1.0' }, cookieId: { stringValue: 'abcdefgh12345678' },
+        createdAt: { integerValue: String(Date.now()) } } };
+      const res = await fetch(base + '/logs?documentId=' + docId, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify(body) });
+      const j = await res.json();
+      return { ok: res.ok, status: res.status, error: j.error ? j.error.status : null };
+    }"""
+    lg = pw2.evaluate(log_js, [FS_REST_PREFIX, tok_user, "uid-user", "user", "user@wm.test", "api-log-1"])
+    C.check("write: signed-in user appends an audit log with their own identity", lg["ok"], json.dumps(lg))
+    lg_bad = pw2.evaluate(log_js, [FS_REST_PREFIX, tok_user, "uid-other", "user", "user@wm.test", "api-log-2"])
+    C.check("write: an audit log entry with someone else's actorUid is denied (403)", (not lg_bad["ok"]) and lg_bad["error"] == "PERMISSION_DENIED", json.dumps(lg_bad))
+    C.check("write: zero serious console/page errors", len(_api_serious(errors)) == 0, str(_api_serious(errors)[:4]))
+    cw2.close()
+
+    # ══ G. api:static — the three public AI files ══
+    C.set_group("api:static")
+    st, llms = _http_get_text(BASE + "/api/llms.txt")
+    C.check("static: /api/llms.txt returns HTTP 200", st == 200)
+    C.check("static: llms.txt is llmstxt-style (H1 + blockquote) and names sign-in + base URL", llms.startswith("# Windows Manual For Developers") and "> " in llms[:600] and "accounts:signInWithPassword" in llms and "Authorization: Bearer" in llms and "databases/(default)/documents" in llms, llms[:160])
+    C.check("static: llms.txt lists every endpoint + links to docs.md and openapi.json", all(k in llms for k in (":runQuery", "/posts?documentId=", "updateMask.fieldPaths", "siteControl/state", "gradeNames/main", "taxonomy/main/categories", "trustedDomains/main/hosts", "/logs", "activity_views", "/shareLinks/", "/api/docs.md", "/api/openapi.json")), )
+    C.check("static: llms.txt documents the post fields, recoveryOption, minGrade and errors", all(k in llms for k in ("recoveryOption", "minGrade", "createdAt", "isSeed", "PERMISSION_DENIED", "FAILED_PRECONDITION", "NOT_FOUND")), )
+    st, oa_txt = _http_get_text(BASE + "/api/openapi.json")
+    oa = json.loads(oa_txt)
+    C.check("static: /api/openapi.json returns HTTP 200 and parses as JSON", st == 200 and isinstance(oa, dict))
+    C.check("static: openapi.json is OpenAPI 3.1.0 with an info block", oa.get("openapi") == "3.1.0" and "Windows Manual" in oa.get("info", {}).get("title", ""), str(oa.get("openapi")))
+    need_paths = ["/documents:runQuery", "/documents/posts", "/documents/posts/{postId}", "/documents/siteControl/state", "/documents/gradeNames/main", "/documents/taxonomy/main/categories", "/documents/trustedDomains/main/hosts", "/documents/logs", "/documents/shareLinks/{shareId}", "/accounts:signInWithPassword", "/token"]
+    C.check("static: openapi.json describes all API paths", all(p in oa.get("paths", {}) for p in need_paths), str(list(oa.get("paths", {}).keys()))[:200])
+    ops_ok = True; ops_n = 0
+    for pth, item in oa.get("paths", {}).items():
+        for mth in ("get", "post", "patch", "delete"):
+            op = item.get(mth)
+            if not isinstance(op, dict):
+                continue
+            ops_n += 1
+            if not op.get("operationId") or not op.get("responses") or not op.get("summary"):
+                ops_ok = False
+    C.check("static: every operation has operationId, summary and responses (%d operations)" % ops_n, ops_ok and ops_n >= 17, str(ops_n))
+    schemas = oa.get("components", {}).get("schemas", {})
+    C.check("static: openapi.json declares bearerAuth and the shared document/field schemas", "bearerAuth" in oa.get("components", {}).get("securitySchemes", {}) and all(k in schemas for k in ("SignInRequest", "SignInResponse", "RefreshTokenResponse", "FirestoreDocument", "Fields", "FieldValue", "PostDocumentWrite", "RunQueryRequest", "FirestoreError")), str(sorted(schemas.keys())))
+    C.check("static: openapi.json documents the runQuery role examples (user/subadmin/admin)", "compositeFilter" in oa_txt and "minGrade" in oa_txt and "examples" in oa_txt)
+    st, docs_md = _http_get_text(BASE + "/api/docs.md")
+    C.check("static: /api/docs.md returns HTTP 200", st == 200 and len(docs_md) > 4000)
+    C.check("static: docs.md has overview, quick-start curl, auth, typed values, schema, matrix, errors, limits, AI prompt", all(k in docs_md for k in ("Quick start", "signInWithPassword", "Bearer", "typed values", "recoveryOption", "Permissions matrix", "PERMISSION_DENIED", "FAILED_PRECONDITION", "NOT_FOUND", "Limits", "Example AI-agent prompt", "integerValue")))
+    C.check("static: docs.md lists all 24 post fields", all(k in docs_md for k in POST_KEYS))
+    st, api_html = _http_get_text(BASE + "/api/")
+    C.check("static: /api/ serves the portal page (login gate present in HTML)", st == 200 and 'id="apiGate"' in api_html and 'id="apiDocs" hidden' in api_html)
+    st, api_noslash = None, None
+    # GitHub-Pages-like redirect /api -> /api/
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k): return None
+    try:
+        op = urllib.request.build_opener(_NoRedirect).open(BASE + "/api", timeout=10)
+        api_noslash = (op.status, op.headers.get("Location"))
+    except Exception as e:
+        api_noslash = (getattr(e, "code", None), getattr(e, "headers", {}).get("Location") if getattr(e, "headers", None) else None)
+    C.check("static: /api (no trailing slash) redirects to /api/", api_noslash[0] in (301, 302) and api_noslash[1] == "/api/", str(api_noslash))
+
+    # ══ H. api:mobile — 390x844 layout, 44px tap targets, footer API link ══
+    C.set_group("api:mobile")
+    cm = make_context(browser, seed, {"width": 390, "height": 844})
+    errors = []
+    pm = new_page(cm, errors)
+    _api_goto_gate(pm)
+    C.check("mobile: login gate visible, zero horizontal overflow", pm.is_visible("#apiSigninForm") and no_overflow(pm), str(pm.evaluate("() => [window.innerWidth, document.documentElement.scrollWidth]")))
+    gate_btn_h = pm.eval_on_selector("#apiSigninBtn", "el => el.getBoundingClientRect().height")
+    C.check("mobile: sign-in button is a ≥44px tap target", gate_btn_h >= 44, str(gate_btn_h))
+    _api_signin(pm, "user@wm.test", "userpw123")
+    pm.wait_for_selector("#apiDocs", state="visible")
+    C.check("mobile: docs visible after sign-in, zero horizontal overflow", pm.is_visible("#apiDocs") and no_overflow(pm), str(pm.evaluate("() => [window.innerWidth, document.documentElement.scrollWidth]")))
+    pm.click("#tryListBtn")
+    pm.wait_for_function("() => !document.getElementById('tryListResult').hidden")
+    C.check("mobile: try-list result still has zero horizontal overflow", no_overflow(pm), str(pm.evaluate("() => [window.innerWidth, document.documentElement.scrollWidth]")))
+    tap = pm.evaluate("""(sels) => sels.map(s => { const els = Array.from(document.querySelectorAll(s)); return { s: s, n: els.length, minH: els.length ? Math.min.apply(null, els.map(e => e.getBoundingClientRect().height)) : 0 }; })""", ["#langBtn", "#copyTokenBtn", "#refreshTokenBtn", "#apiSignOutBtn", "#tryListBtn", "#tryGetBtn", "#tryMetaBtn", "#tryPostId", "#tryListDownload", "#docsLinks a", ".toc a", ".copy-btn"])
+    C.check("mobile: all primary buttons / links / inputs are ≥44px tap targets", all(t["n"] > 0 and t["minH"] >= 44 for t in tap), json.dumps(tap))
+    # single column layout: session grid collapses to 2 columns, card padding reduced
+    cols = pm.eval_on_selector(".session-grid", "el => getComputedStyle(el).gridTemplateColumns.split(' ').length")
+    C.check("mobile: session card uses the compact mobile grid", cols == 2, str(cols))
+    pm.evaluate("() => window.scrollTo(0, 0)")
+    pm.screenshot(path=os.path.join(DOWNLOADS, "winmanual-api-mobile.png"))
+    C.check("mobile: zero serious console/page errors", len(_api_serious(errors)) == 0, str(_api_serious(errors)[:4]))
+    cm.close()
+
+    # footer "API" link on desktop.html + mobile.html
+    C.set_group("api:footer")
+    for label, vp in (("desktop", {"width": 1280, "height": 800}), ("mobile", {"width": 390, "height": 844})):
+        cf = make_context(browser, seed, vp)
+        pf = new_page(cf, [])
+        pf.goto(BASE + ("/desktop.html" if label == "desktop" else "/mobile.html"))
+        pf.wait_for_selector(".site-footer a.footer-link")
+        fl = pf.eval_on_selector(".site-footer a.footer-link", "el => ({text: el.textContent.trim(), path: new URL(el.href).pathname, h: el.getBoundingClientRect().height})")
+        C.check("footer[%s]: small API link to /api/ present beside the copyright" % label, fl["text"] == "API" and fl["path"] == "/api/", json.dumps(fl))
+        C.check("footer[%s]: copyright text unchanged" % label, pf.eval_on_selector(".site-footer .footer-copy", "el => el.textContent.trim()") == "© 2026 Jeong Jae Yun. All rights reserved.")
+        if label == "mobile":
+            C.check("footer[mobile]: API link is a ≥44px tap target and page has no overflow", fl["h"] >= 44 and no_overflow(pf), json.dumps(fl))
+        cf.close()
+
+    # clicking the footer link on desktop opens the /api/ portal
+    C.set_group("api:footer")
+    cf2 = make_context(browser, seed, {"width": 1280, "height": 800})
+    pf2 = new_page(cf2, [])
+    pf2.goto(BASE + "/desktop.html")
+    pf2.wait_for_selector(".site-footer a.footer-link")
+    pf2.click(".site-footer a.footer-link")
+    pf2.wait_for_selector("#apiGate", state="visible")
+    C.check("footer: clicking API on desktop.html opens the /api/ login gate", pf2.url.rstrip("/").endswith("/api"), pf2.url)
+    cf2.close()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 BASE = ""
 
 
@@ -3929,7 +4985,7 @@ def main():
     print("Serving repo at " + BASE)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block, run_grades_user_e2e, run_grades_editor_e2e, run_grades_names_e2e, run_grades_user_admin_e2e, run_bulk_users_e2e, run_bulk_posts_trash_e2e, run_bulk_activity_e2e, run_domains_admin_e2e, run_domains_user_redirects_e2e, run_domains_roles_e2e, run_activity_redirects_admin_e2e, run_query_rules_e2e):
+        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block, run_grades_user_e2e, run_grades_editor_e2e, run_grades_names_e2e, run_grades_user_admin_e2e, run_bulk_users_e2e, run_bulk_posts_trash_e2e, run_bulk_activity_e2e, run_domains_admin_e2e, run_domains_user_redirects_e2e, run_domains_roles_e2e, run_activity_redirects_admin_e2e, run_query_rules_e2e, run_api_portal_e2e):
             print("== " + fn.__name__ + " ==", flush=True)
             try:
                 fn(browser)
