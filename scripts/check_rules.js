@@ -1475,6 +1475,149 @@ function runQueryProofSimulation(fsEngine) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
+   Admin full-access sweep (#17778): every collection x get/list/create/update/delete
+   under the harshest global state (readOnly + lockdown + zero dailyShareLimit + crippled
+   admin profile). Non-admin rules stay harsh in the same fixture.
+   ═══════════════════════════════════════════════════════════════════════ */
+function runAdminAccessSweep(fsEngine) {
+  setGroup('fs:admin_sweep');
+  const NOWA = Date.now();
+  const TODAYA = new Date(NOWA).toISOString().slice(0, 10);
+  const BASE = buildFsSeed().docs;
+  const edit = (obj, patch) => Object.assign({}, clone(obj), patch);
+  const D = clone(BASE);
+  const mkPost = (extra) => edit(D['posts/p1'], Object.assign({ authorUid: 'uid-g2', authorName: 'G2 Kid', viewCount: 0, copyCount: 0, createdAt: NOWA, updatedAt: NOWA, minGrade: 1 }, extra || {}));
+  D['posts/a-g10'] = mkPost({ minGrade: 10 });
+  D['posts/a-g10-del'] = mkPost({ minGrade: 10, deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' });
+  D['siteControl/state'] = Object.assign(clone(D['siteControl/state']), { readOnly: true, lockdown: true, autoApproveSignup: false, dailyShareLimit: 0, maintenanceMessage: 'maintenance', updatedAt: NOWA, updatedBy: 'uid-admin' });
+  // crippled admin profile (role doc stays admin): pending, banned, every permission flag false, timed out
+  D['users/uid-admin'] = edit(D['users/uid-admin'], { status: 'pending', approvedBy: '', approvedAt: 0, restrictions: { canCreate: false, canShare: false, canEditOwn: false, banned: true, timeoutUntil: NOWA + 3600000 }, grade: 10 });
+  const mkLog = (uid, email, role, action, extra) => Object.assign({ actorUid: uid, actorEmail: email, actorRole: role, action: action, targetType: 'post', targetId: 'p1', meta: '{}', userAgent: 'UA', cookieId: 'cookie-abc-12345', createdAt: NOWA }, extra || {});
+  const mkCode = (extra) => Object.assign({ postId: 'p1', postTitle: 'Title', code: 'echo hi', shell: 'cmd', recoveryOption: 'none', recoveryCode: '', copiedAt: NOWA, userAgent: 'UA', cookieId: 'cookie-abc-12345' }, extra || {});
+  const mkView = (extra) => Object.assign({ postId: 'p1', postTitle: 'Title', shareId: '', viewedAt: NOWA, userAgent: 'UA', cookieId: 'cookie-abc-12345' }, extra || {});
+  const mkVisit = (extra) => Object.assign({ shareId: 'sh_active_0001', postId: 'p1', creatorUid: 'uid-user', visitorUid: 'uid-user', cookieId: 'cookie-abc-12345', visitedAt: NOWA, userAgent: 'UA', referrer: '' }, extra || {});
+  const mkLink = (creatorUid, extra) => Object.assign({ creatorUid: creatorUid, postId: 'p1', createdAt: NOWA, deleted: false, deletedAt: 0, deletedBy: '', clickCount: 0, quotaDate: TODAYA }, extra || {});
+  const taxEntry = (uid, extra) => Object.assign({ en: 'BCD & Boot', ko: 'BCD · 부팅', order: 0, deleted: false, updatedAt: NOWA, updatedBy: uid }, extra || {});
+  const gnames = (uid, extra) => {
+    const names = {};
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].forEach((k) => { names[k] = { en: 'Level ' + k, ko: '레벨 ' + k }; });
+    return Object.assign({ names: names, updatedAt: NOWA, updatedBy: uid }, extra || {});
+  };
+  const ctl = (extra) => Object.assign({ readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '', updatedAt: NOWA, updatedBy: 'uid-admin' }, extra || {});
+  D['logs/a-log'] = mkLog('uid-user', EMAILS['uid-user'], 'user', 'post.view');
+  D['users/uid-user/activity_codes/a-code'] = mkCode();
+  D['users/uid-user/activity_views/a-view'] = mkView();
+  D['shareVisits/a-visit'] = mkVisit({});
+  D['taxonomy/main/categories/bcd'] = taxEntry('uid-admin');
+  D['taxonomy/main/shells/cmd'] = taxEntry('uid-admin');
+  D['gradeNames/main'] = gnames('uid-admin');
+  D['shareQuota/uid-user/days/' + TODAYA] = { count: 5 };
+  D['shareLinks/sh_active_0001'] = mkLink('uid-user', { clickCount: 3 });
+
+  const AUTH = {
+    admin: { uid: 'uid-admin', token: { email: EMAILS['uid-admin'] } },
+    g2: { uid: 'uid-g2', token: { email: EMAILS['uid-g2'] } },
+    subadmin: { uid: 'uid-sub', token: { email: EMAILS['uid-sub'] } },
+  };
+  const ctx = (roleKey, docsOverride) => ({ auth: AUTH[roleKey], now: NOWA, docs: docsOverride || D });
+  const aget = (p, docs) => fsEngine.checkGet(p, ctx('admin', docs)).allowed;
+  const acreate = (p, data, docs) => fsEngine.checkCreate(p, data, ctx('admin', docs)).allowed;
+  const aupdate = (p, after, docs) => { const dd = docs || D; return fsEngine.checkUpdate(p, dd[p], after, ctx('admin', dd)).allowed; };
+  const adel = (p, docs) => { const dd = docs || D; return fsEngine.checkDelete(p, dd[p], ctx('admin', dd)).allowed; };
+  const alist = (col, cons, docs) => fsEngine.checkListQuery(col, cons || [], ctx('admin', docs)).allowed;
+  const expect = (name, actual, expected) => check(name, actual === expected, 'expected ' + expected + ' got ' + actual);
+
+  // ── GET: every collection readable by admin, even under lockdown/readOnly/minGrade10/soft-deleted ──
+  expect('admin get posts/a-g10 (minGrade 10, lockdown, crippled admin) allowed', aget('posts/a-g10'), true);
+  expect('admin get posts/a-g10-del (minGrade 10 + soft-deleted + lockdown) allowed', aget('posts/a-g10-del'), true);
+  expect('admin get users/uid-user allowed', aget('users/uid-user'), true);
+  expect('admin get roles/uid-sub allowed', aget('roles/uid-sub'), true);
+  expect('admin get siteControl/state allowed', aget('siteControl/state'), true);
+  expect('admin get taxonomy/main/categories/bcd allowed', aget('taxonomy/main/categories/bcd'), true);
+  expect('admin get taxonomy/main/shells/cmd allowed', aget('taxonomy/main/shells/cmd'), true);
+  expect('admin get gradeNames/main allowed', aget('gradeNames/main'), true);
+  expect('admin get shareQuota/uid-user/days/{today} allowed', aget('shareQuota/uid-user/days/' + TODAYA), true);
+  expect('admin get shareLinks/sh_active_0001 allowed', aget('shareLinks/sh_active_0001'), true);
+  expect('admin get shareVisits/a-visit allowed', aget('shareVisits/a-visit'), true);
+  expect('admin get logs/a-log allowed', aget('logs/a-log'), true);
+  expect('admin get users/uid-user/activity_codes/a-code allowed', aget('users/uid-user/activity_codes/a-code'), true);
+  expect('admin get users/uid-user/activity_views/a-view allowed', aget('users/uid-user/activity_views/a-view'), true);
+
+  // ── LIST (query-proof): admin unfiltered list is provable on every list collection ──
+  expect('admin list posts (no filter) allowed', alist('posts'), true);
+  expect('admin list posts (app query: deleted == false) allowed', alist('posts', [{ field: 'deleted', op: '==', value: false }]), true);
+  expect('admin list users allowed', alist('users'), true);
+  expect('admin list roles allowed', alist('roles'), true);
+  expect('admin list shareLinks allowed', alist('shareLinks'), true);
+  expect('admin list shareVisits allowed', alist('shareVisits'), true);
+  expect('admin list logs allowed', alist('logs'), true);
+  expect('admin list users/uid-user/activity_codes allowed', alist('users/uid-user/activity_codes'), true);
+  expect('admin list users/uid-user/activity_views allowed', alist('users/uid-user/activity_views'), true);
+  expect('admin list shareQuota/uid-user/days allowed', alist('shareQuota/uid-user/days'), true);
+  expect('admin list taxonomy/main/categories allowed', alist('taxonomy/main/categories'), true);
+  expect('admin list taxonomy/main/shells allowed', alist('taxonomy/main/shells'), true);
+
+  // ── CREATE: every writable collection accepts an admin write under the harshest state ──
+  expect('admin create post (ordinary, readOnly+lockdown) allowed', acreate('posts/a-new', mkPost({ authorUid: 'uid-admin', authorName: 'Admin', isSeed: false })), true);
+  expect('admin create seeded post authored by self (lockdown) allowed', acreate('posts/a-new-seed', mkPost({ authorUid: 'uid-admin', authorName: 'Admin', isSeed: true })), true);
+  expect('admin create users/{uid} profile allowed', acreate('users/uid-new', mkUser('uid-new', 'new@wm.test', { grade: 1 })), true);
+  expect('admin create shareLinks (no quota doc, dailyShareLimit 0, readOnly, lockdown) allowed', acreate('shareLinks/sh_admin_sweep1', mkLink('uid-admin')), true);
+  expect('admin create shareQuota day allowed', acreate('shareQuota/uid-user/days/2099-01-01', { count: 1 }), true);
+  expect('admin create shareVisits (lockdown, visitorUid = admin uid) allowed', acreate('shareVisits/a-new-visit', mkVisit({ visitorUid: 'uid-admin' })), true);
+  expect('admin create activity_codes for another user allowed', acreate('users/uid-other/activity_codes/a-new-code', mkCode()), true);
+  expect('admin create activity_views for another user allowed', acreate('users/uid-other/activity_views/a-new-view', mkView()), true);
+  expect('admin create taxonomy category allowed', acreate('taxonomy/main/categories/drivers2', taxEntry('uid-admin', { en: 'Drivers', ko: '드라이버', order: 6 })), true);
+  expect('admin create taxonomy shell allowed', acreate('taxonomy/main/shells/zsh', taxEntry('uid-admin', { en: 'Zsh', ko: 'Zsh', order: 5 })), true);
+  expect('admin create gradeNames/main allowed', acreate('gradeNames/main', gnames('uid-admin'), (() => { const dd = clone(D); delete dd['gradeNames/main']; return dd; })()), true);
+  expect('admin create own admin log allowed', acreate('logs/a-new-log', mkLog('uid-admin', EMAILS['uid-admin'], 'admin', 'admin.lockdown')), true);
+  expect('admin create siteControl/state allowed (fresh project)', acreate('siteControl/state', ctl(), (() => { const dd = clone(D); delete dd['siteControl/state']; return dd; })()), true);
+
+  // ── UPDATE: every updateable collection accepts an admin update under the harshest state ──
+  expect('admin update any post content allowed', aupdate('posts/p3-other', edit(D['posts/p3-other'], { title_en: 'Admin sweep', updatedAt: NOWA })), true);
+  expect('admin update any user profile (restrictions too) allowed', aupdate('users/uid-user', edit(D['users/uid-user'], { displayName: 'Admin edit', restrictions: edit(D['users/uid-user'].restrictions, { banned: true }) })), true);
+  expect('admin update siteControl/state allowed', aupdate('siteControl/state', ctl({ readOnly: false })), true);
+  expect('admin update taxonomy category allowed', aupdate('taxonomy/main/categories/bcd', taxEntry('uid-admin', { deleted: true })), true);
+  expect('admin update taxonomy shell allowed', aupdate('taxonomy/main/shells/cmd', taxEntry('uid-admin', { en: 'CMD2' })), true);
+  expect('admin update gradeNames/main allowed', aupdate('gradeNames/main', gnames('uid-admin', { updatedAt: NOWA + 1 })), true);
+  expect('admin update shareQuota day allowed', aupdate('shareQuota/uid-user/days/' + TODAYA, { count: 6 }), true);
+  expect('admin update shareLinks (moderate/delete any) allowed', aupdate('shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
+  expect('admin update shareVisits soft-delete allowed', aupdate('shareVisits/a-visit', edit(D['shareVisits/a-visit'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
+  expect('admin update activity_codes soft-delete allowed', aupdate('users/uid-user/activity_codes/a-code', edit(D['users/uid-user/activity_codes/a-code'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
+  expect('admin update activity_views soft-delete allowed', aupdate('users/uid-user/activity_views/a-view', edit(D['users/uid-user/activity_views/a-view'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
+
+  // ── DELETE: admin hard delete on every deletable collection ──
+  expect('admin delete post allowed', adel('posts/a-g10-del'), true);
+  expect('admin delete user doc allowed', adel('users/uid-pending'), true);
+  expect('admin delete siteControl/state allowed', adel('siteControl/state'), true);
+  expect('admin delete taxonomy entry allowed', adel('taxonomy/main/categories/bcd'), true);
+  expect('admin delete gradeNames/main allowed', adel('gradeNames/main'), true);
+  expect('admin delete shareQuota day allowed', adel('shareQuota/uid-user/days/' + TODAYA), true);
+  expect('admin delete shareLinks allowed', adel('shareLinks/sh_active_0001'), true);
+  expect('admin delete shareVisits allowed', adel('shareVisits/a-visit'), true);
+  expect('admin delete activity_codes allowed', adel('users/uid-user/activity_codes/a-code'), true);
+  expect('admin delete activity_views allowed', adel('users/uid-user/activity_views/a-view'), true);
+
+  // ── documented immutable / Console-only exceptions (must stay closed even for admin) ──
+  expect('EXCEPTION: roles remain Console-only (admin create denied)', acreate('roles/uid-user', { role: 'admin' }), false);
+  expect('EXCEPTION: roles remain Console-only (admin update denied)', aupdate('roles/uid-sub', { role: 'admin' }), false);
+  expect('EXCEPTION: roles remain Console-only (admin delete denied)', adel('roles/uid-sub'), false);
+  expect('EXCEPTION: logs stay immutable (admin update denied)', aupdate('logs/a-log', edit(D['logs/a-log'], { meta: 'edited' })), false);
+  expect('EXCEPTION: logs stay immutable (admin delete denied)', adel('logs/a-log'), false);
+
+  // ── non-admin harshness in the SAME harsh state (no loosening) ──
+  check('harsh: grade-2 get p1 during lockdown DENIED', fsEngine.checkGet('posts/p1', ctx('g2')).allowed === false);
+  check('harsh: grade-2 get minGrade-10 post DENIED', fsEngine.checkGet('posts/a-g10', ctx('g2')).allowed === false);
+  check('harsh: subadmin get minGrade-10 post DENIED', fsEngine.checkGet('posts/a-g10', ctx('subadmin')).allowed === false);
+  check('harsh: subadmin get soft-deleted minGrade-1 post allowed (moderation, lockdown staff bypass)', fsEngine.checkGet('posts/p1', ctx('subadmin')).allowed === true);
+  check('harsh: grade-2 app posts query during lockdown DENIED by proof', fsEngine.checkListQuery('posts', [{ field: 'deleted', op: '==', value: false }, { field: 'minGrade', op: '<=', value: 2 }], ctx('g2')).allowed === false);
+  check('harsh: user unfiltered shareLinks list DENIED', fsEngine.checkListQuery('shareLinks', [], ctx('g2')).allowed === false);
+  check('harsh: user unfiltered shareVisits list DENIED', fsEngine.checkListQuery('shareVisits', [], ctx('g2')).allowed === false);
+  check('harsh: user unfiltered users list DENIED', fsEngine.checkListQuery('users', [], ctx('g2')).allowed === false);
+  check('harsh: subadmin unfiltered logs list DENIED', fsEngine.checkListQuery('logs', [], ctx('subadmin')).allowed === false);
+  check('harsh: user update siteControl DENIED', fsEngine.checkUpdate('siteControl/state', D['siteControl/state'], ctl({ updatedBy: 'uid-g2' }), ctx('g2')).allowed === false);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
    MAIN
    ═══════════════════════════════════════════════════════════════════════ */
 function main() {
@@ -1485,7 +1628,7 @@ function main() {
   try { fsRaw = fs.readFileSync(FS_PATH, 'utf8'); } catch (e) { console.log('!! cannot read Firestore rules: ' + e.message); }
 
   const fsInfo = checkFirestoreGrammar(fsRaw);
-  if (fsInfo.engine) { runFsSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); runQueryProofSimulation(fsInfo.engine); }
+  if (fsInfo.engine) { runFsSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); runQueryProofSimulation(fsInfo.engine); runAdminAccessSweep(fsInfo.engine); }
 
   console.log('\n── Results by group ──');
   Object.keys(groups).forEach((g) => {
