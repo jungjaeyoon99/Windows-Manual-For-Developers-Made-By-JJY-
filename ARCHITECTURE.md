@@ -17,7 +17,7 @@ document below is a single source of truth.
 | `roles/{uid}` | **Console-only.** Only `admin` and `subadmin` entries exist (`{ role: "admin" \| "subadmin" }`). **A missing document means a regular `user`.** Clients can never write here. |
 | `users/{uid}` | Merged profile + approval state: `email`, `displayName`, `status` (`pending` \| `approved` \| `rejected`), `lang` (`en` \| `ko`), `restrictions` (`canCreate`, `canShare`, `canEditOwn`, `banned`, `timeoutUntil`), `createdAt`, `lastSeenAt`, `lastUserAgent`, `approvedBy`, `approvedAt`. |
 | `siteControl/state` | Publicly readable site flags: `readOnly`, `lockdown`, `autoApproveSignup`, `dailyShareLimit` (0–100), `maintenanceMessage`, `updatedAt`, `updatedBy`. Admin-only write. |
-| `taxonomy/main/categories/{id}` | Admin-managed categories (`{ en, ko, order, deleted, updatedAt, updatedBy }`). Public read, admin-only write, strict validation. Built-in defaults (bcd, recovery, system, tools, compare, general) are the fallback only while no doc exists for that id. |
+| `taxonomy/main/categories/{id}` | Admin-managed categories (`{ en, ko, order, deleted, updatedAt, updatedBy }`). Public read, admin-only write, strict validation. Built-in defaults (bcd, recovery, system, tools, compare, general) are the fallback only while no doc exists for that id. Admin-created categories join the same collection — e.g. `educational-institution` (`{ en: "Educational institution", ko: "교육 기관", order: 6, deleted: false }`) is required in Firestore for the 61 school & academy seed posts to be valid for non-admin editors (admin bypasses validation). |
 | `taxonomy/main/shells/{id}` | Admin-managed shell types (same shape; built-in fallback: cmd, powershell, both, tool). Soft-remove = `deleted: true` (doc kept, restorable). |
 | `shareQuota/{uid}/days/{YYYY-MM-DD}` | `{ count }` — daily share-link counter per user. Owner atomic `+1` only, capped at `siteControl/state.dailyShareLimit` for plain users; `admin` and `subadmin` are unlimited (count still tracked). |
 | `shareLinks/{shareId}` | Share links: `creatorUid`, `postId`, `createdAt`, `deleted`, `deletedAt`, `deletedBy`, `clickCount`, `quotaDate`. |
@@ -166,7 +166,7 @@ admin/index.html      admin console (vertical left sidebar) + css/admin.css + js
 share/index.html      /share?id=… → router → desktop/mobile with ?share=
 js/app.js             shared core: inline firebaseConfig, auth, i18n (EN/KO), views, editor, share, logging
 js/admin.js           admin console logic (own inline firebaseConfig)
-seed/initial-posts.json   17 official EN/KO posts (seeded by admin "Seed Official Posts")
+seed/initial-posts.json   544 official EN/KO posts, ~4.5 MB (seeded by admin "Seed Official Posts"; includes 61 `educational-institution` school posts)
 assets/logo.png       brand logo (top-left on every page)
 scripts/              local verification tooling (rules simulation + Playwright mock E2E)
 404.html              404 → routes back to the app
@@ -227,11 +227,17 @@ scripts/              local verification tooling (rules simulation + Playwright 
    automatically (`approvedBy: ""`, `approvedAt == createdAt`).
 6. In `/admin/` → **Site Control**, save the initial settings (`dailyShareLimit`,
    `autoApproveSignup`, `readOnly`, `lockdown`, message). This creates `siteControl/state`.
-7. In `/admin/` → **Seed & Export** → **Seed Official Posts** (all 17) or **Custom Seed Official
-   Posts** (choose a subset) to write the official bilingual posts into Firestore. Each seeded
-   post is authored by the signed-in admin (`authorUid` = admin uid, `authorName` = admin
-   display name, `isSeed: true`). The first save in **Categories & Shells** migrates the built-in
-   category/shell defaults into `taxonomy/main/…`.
+7. In `/admin/` → **Seed & Export** → **Seed Official Posts** (all 544) or **Custom Seed Official
+   Posts** (choose a subset, with search/filter over title / ID / category / tag) to write the
+   official bilingual posts into Firestore. Writes go in Firestore batches of at most 500 (with a
+   per-post fallback), so the full set seeds in seconds. Each seeded post is authored by the
+   signed-in admin (`authorUid` = admin uid, `authorName` = admin display name, `isSeed: true`).
+   The first save in **Categories & Shells** migrates the built-in category/shell defaults into
+   `taxonomy/main/…`. The 61 school & academy posts use the admin-created category
+   `educational-institution` — keep `taxonomy/main/categories/educational-institution` in
+   Firestore (`en: "Educational institution"`, `ko: "교육 기관"`, `order: 6`, `deleted: false`)
+   so the Manual filter pill / editor dropdown / non-admin validation accept it; the built-in
+   fallback list only covers the 6 original categories.
 8. For a `subadmin`: create `roles/<uid>` → `{ role: "subadmin" }` in the Console. When they
    sign in, an admin (from `/admin/` → Users & Approvals) approves their `users/<uid>` doc;
    the approval records `approvedBy` as that admin's uid. A `subadmin` can only move plain user

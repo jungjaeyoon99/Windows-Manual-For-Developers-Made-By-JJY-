@@ -37,6 +37,7 @@
   window.__mockDenied = [];
   window.__mockFsOps = [];
   window.__mockRuleChecks = 0;
+  window.__mockBatchCommits = 0;
 
   /* ── rule engine (Firestore only) ── */
   const RULES = window.__WM_MOCK_RULES || null;
@@ -325,11 +326,72 @@
     return col;
   }
 
+  /* ── Firestore write batch (atomic, rules-evaluated like individual writes) ── */
+  function makeBatch() {
+    const ops = [];
+    const batch = {
+      set(ref, data) { ops.push({ type: 'set', ref: ref, data: data }); return batch; },
+      update(ref, patch) { ops.push({ type: 'update', ref: ref, patch: patch }); return batch; },
+      delete(ref) { ops.push({ type: 'delete', ref: ref }); return batch; },
+      commit() {
+        if (!ops.length) return Promise.resolve();
+        // Evaluate every write against a working copy first (Firestore batches are atomic).
+        const work = clone(FS);
+        const stampedAt = Date.now();
+        const ctxFor = () => ({ auth: authCtx(), now: stampedAt, docs: work });
+        const log = [];
+        for (let i = 0; i < ops.length; i++) {
+          const op = ops[i];
+          const docPath = String(op.ref.path || '');
+          const exists = Object.prototype.hasOwnProperty.call(work, docPath);
+          window.__mockRuleChecks++;
+          if (op.type === 'set') {
+            const clean = resolveSentinels(clone(op.data || {}), stampedAt);
+            const res = exists ? FS_ENGINE.checkUpdate(docPath, work[docPath], clean, ctxFor()) : FS_ENGINE.checkCreate(docPath, clean, ctxFor());
+            if (!res.allowed) return Promise.reject(fsDenied(exists ? 'update' : 'create', docPath));
+            work[docPath] = clean;
+            log.push({ op: exists ? 'update' : 'create', path: docPath });
+          } else if (op.type === 'update') {
+            if (!exists) return Promise.reject(fsDenied('update', docPath));
+            const after = clone(work[docPath]);
+            Object.keys(op.patch || {}).forEach((k) => {
+              const pv = op.patch[k];
+              if (pv && typeof pv === 'object' && typeof pv.__increment === 'number') after[k] = Number(after[k] || 0) + pv.__increment;
+              else after[k] = resolveSentinels(clone(pv), stampedAt);
+            });
+            const res = FS_ENGINE.checkUpdate(docPath, work[docPath], after, ctxFor());
+            if (!res.allowed) return Promise.reject(fsDenied('update', docPath));
+            work[docPath] = after;
+            log.push({ op: 'update', path: docPath, fields: Object.keys(op.patch || {}) });
+          } else if (op.type === 'delete') {
+            if (!exists) return Promise.reject(fsDenied('delete', docPath));
+            const res = FS_ENGINE.checkDelete(docPath, work[docPath], ctxFor());
+            if (!res.allowed) return Promise.reject(fsDenied('delete', docPath));
+            delete work[docPath];
+            log.push({ op: 'delete', path: docPath });
+          }
+        }
+        // All writes allowed → apply them to the live mock store, then notify listeners once.
+        log.forEach((entry) => {
+          if (entry.op === 'delete') delete FS[entry.path];
+          else FS[entry.path] = work[entry.path];
+          window.__mockFsOps.push(entry);
+          notifyFsListeners(entry.path);
+        });
+        saveFs();
+        window.__mockBatchCommits++;
+        return Promise.resolve();
+      },
+    };
+    return batch;
+  }
+
   /* ── firebase namespace (Auth + Firestore only — no database()) ── */
   const appObj = { name: '[DEFAULT]' };
   const firestoreObj = {
     collection(pathStr) { return fsCollection(pathStr); },
     doc(pathStr) { return fsDocRef(String(pathStr).split('/').filter(Boolean).join('/')); },
+    batch() { return makeBatch(); },
   };
   const firebase = {
     apps: [],

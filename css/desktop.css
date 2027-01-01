@@ -253,6 +253,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .post-card-title { margin: 0; font-size: 16.5px; line-height: 1.35; color: var(--text-strong); font-weight: 700; }
 .post-card-summary { margin: 0; color: var(--muted); font-size: 13.5px; flex: 1; }
 .post-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.post-card-foot > span:last-child { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .tag-chip { font-size: 11px; color: var(--muted); background: var(--bg3); border: 1px solid var(--border-soft); padding: 1px 8px; border-radius: 999px; }
 .badge {
   display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700;

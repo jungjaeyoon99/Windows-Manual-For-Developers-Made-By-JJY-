@@ -45,6 +45,14 @@ MOCK_JS = open(os.path.join(HERE, "mock_firebase.js"), encoding="utf-8").read()
 FS_ENGINE_JS = open(os.path.join(HERE, "firestore_rule_engine.js"), encoding="utf-8").read()
 FS_RULES_TEXT = open(FS_RULES_PATH, encoding="utf-8").read()
 SEED_POSTS = json.load(open(os.path.join(REPO, "seed", "initial-posts.json"), encoding="utf-8"))["posts"]
+SEED_N = len(SEED_POSTS)
+TOTAL_POSTS = SEED_N + 1  # official seed posts + 1 user-owned post in build_seed()
+SCHOOL_POSTS = [p for p in SEED_POSTS if p.get("category") == "educational-institution"]
+SCHOOL_N = len(SCHOOL_POSTS)
+SCHOOL_IDS = [p["id"] for p in reversed(SEED_POSTS) if p.get("category") == "educational-institution"]
+TOOL_IDS = [p["id"] for p in reversed(SEED_POSTS) if p.get("shell") == "tool"]
+RECOVERY_IDS = [p["id"] for p in reversed(SEED_POSTS) if p.get("category") == "recovery"]
+METRICS = {}
 
 MOCK_BUNDLE_JS = (
     "window.__WM_MOCK_RULES = " + json.dumps({"firestore": FS_RULES_TEXT}, ensure_ascii=False) + ";\n"
@@ -171,7 +179,11 @@ def build_seed(include_admin_share=False):
             "status": status, "lang": "en", "restrictions": restr, "createdAt": t0, "lastSeenAt": t0, "lastUserAgent": "Mozilla/5.0 seed",
             "approvedBy": "uid-admin" if status == "approved" else "", "approvedAt": t0 if status == "approved" else 0,
         }
-    # 17 official seed posts
+    # admin-created taxonomy category for the school & academy (Part G) posts
+    fs["taxonomy/main/categories/educational-institution"] = {
+        "en": "Educational institution", "ko": "교육 기관", "order": 6, "deleted": False, "updatedAt": t0, "updatedBy": "uid-admin",
+    }
+    # official seed posts (17 original + 527 merged on 2027-01-01)
     for i, p in enumerate(SEED_POSTS):
         doc = json.loads(json.dumps(p, ensure_ascii=False))
         doc.pop("id", None)
@@ -384,8 +396,15 @@ def run_desktop_main(browser):
     page.wait_for_selector("#view-manual", state="visible")
     page.wait_for_selector("#postGrid .post-card")
     cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
-    C.check("manual lists 18 posts (17 official + 1 user)", len(cards) == 18, str(len(cards)))
+    C.check("manual lists %d posts (%d official + 1 user)" % (TOTAL_POSTS, SEED_N), len(cards) == TOTAL_POSTS, str(len(cards)))
     C.check("manual list includes the yt-dlp detailed usage post", "yt-dlp-detailed-usage" in cards, str(cards[:5]))
+    C.check("manual list has no duplicate ids", len(cards) == len(set(cards)), str(len(cards) - len(set(cards))))
+    for want in ["hdmi-not-detected", "pstools-detailed-usage-examples", "termux-windows-connection", "vscode-usage-guide",
+                 "windows-sandbox-enable", "wifi-show-password-cmd", "windows-activation-license-key",
+                 "school-wifi-after-training", "school-projector-smartboard-hdmi", "cmd-basics-essential-commands"]:
+        C.check("manual list includes " + want, want in cards)
+    C.check("manual list includes all %d educational-institution school posts" % SCHOOL_N,
+            sum(1 for c in cards if c in SCHOOL_IDS) == SCHOOL_N, str(sum(1 for c in cards if c in SCHOOL_IDS)))
     C.check("admin tab hidden for normal user", page.eval_on_selector("#adminTab", "el => el.hidden") is True)
     C.check("profile shows display name", page.inner_text("#profileName") == "User Kid", page.inner_text("#profileName"))
     C.check("profile uses initial, no avatar photo", page.eval_on_selector("#profileInitial", "el => el.textContent") == "U" and page.eval_on_selector_all("#profileBtn img", "els => els.length") == 0)
@@ -402,18 +421,48 @@ def run_desktop_main(browser):
     C.check("search '0xc0000098' finds the winload.efi post", "fix-0xc0000098-winload-efi" in sc1 and len(sc1) >= 1, str(sc1))
     page.click("#searchClear")
     page.wait_for_timeout(150)
-    C.check("search clear restores 18 posts", len(page.eval_on_selector_all("#postGrid .post-card", "els => els")) == 18)
+    C.check("search clear restores %d posts" % TOTAL_POSTS, len(page.eval_on_selector_all("#postGrid .post-card", "els => els")) == TOTAL_POSTS)
     # shell filter
     page.click('#filterShell [data-shell="tool"]')
     page.wait_for_timeout(150)
     tool_cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
-    C.check("shell filter 'tool' shows only tool posts", tool_cards == ["yt-dlp-detailed-usage", "sysinternals-pstools"], str(tool_cards))
+    C.check("shell filter 'tool' shows only tool posts (%d)" % len(TOOL_IDS), tool_cards == TOOL_IDS, str(tool_cards[:6]))
     page.click('#filterShell [data-shell="all"]')
     page.click('#filterCategory [data-cat="recovery"]')
     page.wait_for_timeout(150)
     rec_cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
-    C.check("category filter 'recovery' shows 3 posts", len(rec_cards) == 3 and "sfc-scannow" in rec_cards and "fix-0xc0000098-winload-efi" in rec_cards, str(rec_cards))
+    C.check("category filter 'recovery' shows %d posts" % len(RECOVERY_IDS), rec_cards == RECOVERY_IDS and "sfc-scannow" in rec_cards and "fix-0xc0000098-winload-efi" in rec_cards, str(rec_cards[:8]))
     page.click('#filterCategory [data-cat="all"]')
+    page.wait_for_timeout(150)
+    # admin-created category pill (educational-institution) + filter
+    pill_pairs = page.eval_on_selector_all("#filterCategory .pill", "els => els.map(e => ({id: e.getAttribute('data-cat'), text: e.textContent.trim()}))")
+    pill_map = {p["id"]: p["text"] for p in pill_pairs}
+    C.check("manual category pills include the admin-created educational-institution pill with its EN label", pill_map.get("educational-institution") == "Educational institution", str(pill_map))
+    page.click('#filterCategory [data-cat="educational-institution"]')
+    page.wait_for_timeout(200)
+    school_cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("educational-institution pill shows exactly the %d school/academy posts" % SCHOOL_N, school_cards == SCHOOL_IDS and SCHOOL_N == 61 and "school-wifi-after-training" in school_cards, str(len(school_cards)))
+    page.click('#filterCategory [data-cat="all"]')
+    page.wait_for_timeout(150)
+    # school post search + full-list render timing
+    page.fill("#searchInput", "wifi-after-training")
+    page.wait_for_timeout(200)
+    sc_school = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("search 'wifi-after-training' finds school-wifi-after-training", "school-wifi-after-training" in sc_school, str(sc_school[:5]))
+    page.fill("#searchInput", "")
+    page.wait_for_timeout(150)
+    render_ms = page.evaluate("() => { const t0 = performance.now(); document.querySelector('#filterCategory [data-cat=\"all\"]').click(); return performance.now() - t0; }")
+    METRICS["manual_render_ms"] = round(render_ms, 1)
+    C.check("manual list renders %d cards within 5s (%.0f ms)" % (TOTAL_POSTS, render_ms), render_ms < 5000, str(render_ms))
+    search_ms = page.evaluate("() => { const si = document.querySelector('#searchInput'); const t0 = performance.now(); si.value = 'wifi'; si.dispatchEvent(new Event('input', { bubbles: true })); const ms = performance.now() - t0; si.value = ''; si.dispatchEvent(new Event('input', { bubbles: true })); return ms; }")
+    METRICS["manual_search_ms"] = round(search_ms, 1)
+    C.check("manual search across %d posts stays within 2s (%.0f ms)" % (SEED_N, search_ms), search_ms < 2000, str(search_ms))
+    page.wait_for_timeout(150)
+    page.fill("#searchInput", "wifi")
+    page.wait_for_timeout(200)
+    wifi_cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("search 'wifi' returns school + network posts", "school-wifi-after-training" in wifi_cards and "wifi-not-detected" in wifi_cards, str(wifi_cards[:8]))
+    page.fill("#searchInput", "")
     page.wait_for_timeout(150)
     page.fill("#searchInput", "winload.efi")
     page.wait_for_timeout(200)
@@ -717,7 +766,7 @@ def run_desktop_main(browser):
     C.check("author soft delete sets deleted/deletedBy", d.get("deleted") is True and d.get("deletedBy") == "uid-user" and d.get("deletedAt", 0) > 0)
     page.wait_for_selector("#view-manual", state="visible")
     after_ids = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
-    C.check("soft-deleted post disappears from manual list", new_post_id not in after_ids and len(after_ids) == 18, str(len(after_ids)))
+    C.check("soft-deleted post disappears from manual list", new_post_id not in after_ids and len(after_ids) == TOTAL_POSTS, str(len(after_ids)))
     page.fill("#searchInput", "Smoke Test Post Edited")
     page.wait_for_timeout(200)
     C.check("deleted post not searchable", page.eval_on_selector_all("#postGrid .post-card", "els => els.length") == 0 and page.is_visible("#manualEmpty"))
@@ -834,7 +883,7 @@ def run_mobile(browser):
     tab_h = page.eval_on_selector("#mainTabs .tab", "el => el.getBoundingClientRect().height")
     C.check("mobile tap targets >= 44px", tab_h >= 44, str(tab_h))
     card_count = page.eval_on_selector_all("#postGrid .post-card", "els => els.length")
-    C.check("mobile manual lists 18 single-column cards", card_count == 18 and page.eval_on_selector("#postGrid", "el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 1, str(card_count))
+    C.check("mobile manual lists %d single-column cards" % TOTAL_POSTS, card_count == TOTAL_POSTS and page.eval_on_selector("#postGrid", "el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 1, str(card_count))
     C.check("mobile search placeholder localized", "Search titles" in page.get_attribute("#searchInput", "placeholder"))
     page.wait_for_timeout(500)
     page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-mobile-home.png"))
@@ -1155,7 +1204,7 @@ def run_admin(browser):
     acts2 = page.eval_on_selector_all("#adminContent button", "els => els.map(e => e.getAttribute('data-act'))")
     C.check("Activity tab: only activity filter/delete controls",
             all(a in ("act-type", "act-clear", "refresh-activity", "act-soft", "act-restore", "act-hard", None) for a in acts2), str(acts2))
-    # standard seed (all 17) → missing post restored, authored by the signed-in admin
+    # standard seed (all official posts) → missing post restored, authored by the signed-in admin
     page.evaluate("() => window.__mockFsDelete('posts/sfc-scannow')")
     page.click('#sideNav [data-sec="posts"]')
     page.wait_for_selector("#adminContent [data-act='refresh-fs']")
@@ -1163,10 +1212,14 @@ def run_admin(browser):
     page.wait_for_function("() => !document.querySelector('tr[data-post-id=\"sfc-scannow\"]')")
     page.click('#sideNav [data-sec="seed"]')
     page.wait_for_selector("#seedOverwrite")
+    page.wait_for_function("() => ((document.querySelector('#admSeedCount') || {}).textContent || '').indexOf('%d official posts') >= 0" % SEED_N)
+    C.check("Seed panel text shows the real official post count (%d)" % SEED_N, ("%d official posts" % SEED_N) in page.inner_text("#admSeedCount"), page.inner_text("#admSeedCount"))
+    page.evaluate("() => { window.__mockBatchCommits = 0; }")
     page.click('[data-act="seed"]')
-    wait_toast(page, "Seeded 1 posts, skipped 16.", timeout=8000)
+    wait_toast(page, "Seeded 1 posts, skipped %d." % (SEED_N - 1), timeout=15000)
+    C.check("Seed Official Posts writes through Firestore batches (batch commits >= 1)", page.evaluate("() => window.__mockBatchCommits") >= 1, str(page.evaluate("() => window.__mockBatchCommits")))
     restored = fs_get(page, "posts/sfc-scannow")
-    C.check("Seed Official Posts restores missing post (17 official total)", restored is not None and restored.get("title_en", "").startswith("sfc /scannow"), str(restored.get("title_en") if restored else None))
+    C.check("Seed Official Posts restores missing post (%d official total)" % SEED_N, restored is not None and restored.get("title_en", "").startswith("sfc /scannow"), str(restored.get("title_en") if restored else None))
     C.check("seeded post authorUid == signed-in admin uid (not official-seed)", restored.get("authorUid") == "uid-admin" and restored.get("authorName") == "Admin" and restored.get("isSeed") is True, str({"authorUid": restored.get("authorUid"), "authorName": restored.get("authorName"), "isSeed": restored.get("isSeed")}))
     C.check("admin.seed_posts logged", any(d.get("action") == "admin.seed_posts" for p, d in fs_dump(page).items() if p.startswith("logs/")))
     page.wait_for_timeout(400)
@@ -1176,7 +1229,7 @@ def run_admin(browser):
     d = dl.value
     C.check("export posts JSON download filename", re.match(r"^posts-\d{4}-\d{2}-\d{2}\.json$", d.suggested_filename) is not None, d.suggested_filename)
     exported = json.loads(open(d.path(), encoding="utf-8").read())
-    C.check("exported posts JSON contains official posts", isinstance(exported, list) and len(exported) >= 17 and any(p.get("id") == "sfc-scannow" for p in exported), str(len(exported)))
+    C.check("exported posts JSON contains official posts", isinstance(exported, list) and len(exported) >= SEED_N and any(p.get("id") == "sfc-scannow" for p in exported), str(len(exported)))
     with page.expect_download() as dl:
         page.click('[data-act="export"][data-kind="users"][data-format="csv"]')
     d2 = dl.value
@@ -1214,7 +1267,7 @@ def run_admin(browser):
     page.wait_for_selector("#taxTable_categories")
     cat_ids = page.eval_on_selector_all('#taxTable_categories tr[data-tax-row]', "els => els.map(e => e.getAttribute('data-tax-id'))")
     shell_ids = page.eval_on_selector_all('#taxTable_shells tr[data-tax-row]', "els => els.map(e => e.getAttribute('data-tax-id'))")
-    C.check("taxonomy editor lists built-in default categories (fallback shown before first save)", cat_ids == ["bcd", "recovery", "system", "tools", "compare", "general"], str(cat_ids))
+    C.check("taxonomy editor lists built-in default categories + admin-created educational-institution", cat_ids == ["bcd", "recovery", "system", "tools", "compare", "general", "educational-institution"], str(cat_ids))
     C.check("taxonomy editor lists built-in default shells", shell_ids == ["cmd", "powershell", "both", "tool"], str(shell_ids))
     # add category
     page.fill("#taxNewId_categories", "drivers")
@@ -1235,7 +1288,7 @@ def run_admin(browser):
     page.fill("#taxNewEn_categories", "Bad"); page.fill("#taxNewKo_categories", "나쁨")
     page.click('#adminContent [data-act="tax-add"][data-tax-kind="categories"]')
     page.wait_for_selector("#taxErrors", state="visible")
-    C.check("taxonomy rejects an invalid id with validation feedback", "lowercase" in page.inner_text("#taxErrors").lower() and page.eval_on_selector_all('tr[data-tax-row="categories"]', "els => els.length") == 7, page.inner_text("#taxErrors"))
+    C.check("taxonomy rejects an invalid id with validation feedback", "lowercase" in page.inner_text("#taxErrors").lower() and page.eval_on_selector_all('tr[data-tax-row="categories"]', "els => els.length") == 8, page.inner_text("#taxErrors"))
     # duplicate id
     page.fill("#taxNewId_categories", "drivers")
     page.click('#adminContent [data-act="tax-add"][data-tax-kind="categories"]')
@@ -1246,9 +1299,11 @@ def run_admin(browser):
     page.fill('tr[data-tax-id="recovery"] input[data-tax-field="en"]', "Recovery & Repair Tools")
     # reorder: move drivers up one (swaps with general)
     page.click('tr[data-tax-id="drivers"] [data-act="tax-up"]')
+    page.wait_for_function("() => { const ids = Array.from(document.querySelectorAll('#taxTable_categories tr[data-tax-row]')).map(e => e.getAttribute('data-tax-id')); return ids.indexOf('drivers') === 6; }")
+    page.click('tr[data-tax-id="drivers"] [data-act="tax-up"]')
     page.wait_for_function("() => { const ids = Array.from(document.querySelectorAll('#taxTable_categories tr[data-tax-row]')).map(e => e.getAttribute('data-tax-id')); return ids.indexOf('drivers') === 5; }")
     order_ids = page.eval_on_selector_all('#taxTable_categories tr[data-tax-row]', "els => els.map(e => e.getAttribute('data-tax-id'))")
-    C.check("taxonomy reorder moves the entry up (order saved by position)", order_ids == ["bcd", "recovery", "system", "tools", "compare", "drivers", "general"], str(order_ids))
+    C.check("taxonomy reorder moves the entry up (order saved by position)", order_ids == ["bcd", "recovery", "system", "tools", "compare", "drivers", "general", "educational-institution"], str(order_ids))
     C.check("taxonomy rename kept in draft after reorder re-render", page.eval_on_selector('tr[data-tax-id="recovery"] input[data-tax-field="en"]', "el => el.value") == "Recovery & Repair Tools")
     # soft-remove compare
     page.click('tr[data-tax-id="compare"] [data-act="tax-remove"]')
@@ -1268,7 +1323,7 @@ def run_admin(browser):
     C.check("taxonomy rename persisted on built-in category", rc.get("en") == "Recovery & Repair Tools" and rc.get("order") == 1, str(rc))
     C.check("taxonomy soft-remove persisted as deleted:true (doc kept in Firestore)", cp.get("deleted") is True and cp.get("order") == 4, str(cp))
     C.check("taxonomy reorder persisted (general order 6)", gn.get("order") == 6, str(gn))
-    C.check("taxonomy save migrates all defaults into Firestore (7 categories, 5 shells)", len([p for p in fs_dump(page) if p.startswith("taxonomy/main/categories/")]) == 7 and len([p for p in fs_dump(page) if p.startswith("taxonomy/main/shells/")]) == 5, str(len([p for p in fs_dump(page) if p.startswith("taxonomy/main/")])))
+    C.check("taxonomy save migrates all defaults into Firestore (8 categories, 5 shells)", len([p for p in fs_dump(page) if p.startswith("taxonomy/main/categories/")]) == 8 and len([p for p in fs_dump(page) if p.startswith("taxonomy/main/shells/")]) == 5, str(len([p for p in fs_dump(page) if p.startswith("taxonomy/main/")])))
     C.check("admin.taxonomy_update logged", any(d.get("action") == "admin.taxonomy_update" and d.get("targetType") == "taxonomy" for p, d in fs_dump(page).items() if p.startswith("logs/")))
     # restore compare then save again
     page.wait_for_selector('tr[data-tax-id="compare"] [data-act="tax-restore"]')
@@ -1362,15 +1417,40 @@ def run_admin(browser):
     page.click('#sideNav [data-sec="seed"]')
     page.wait_for_selector('#adminContent [data-act="seed-custom-open"]')
     page.click('#adminContent [data-act="seed-custom-open"]')
+    t_pick0 = time.time()
     page.wait_for_selector("#seedPickList")
-    C.check("custom seed picker lists all 17 official posts with checkboxes", page.eval_on_selector_all("#seedPickList .seed-pick-cb", "els => els.length") == 17)
+    picker_ms = (time.time() - t_pick0) * 1000.0
+    METRICS["seed_picker_open_ms"] = round(picker_ms, 1)
+    C.check("custom seed picker opens %d rows under 5s (%.0f ms)" % (SEED_N, picker_ms), picker_ms < 5000, str(picker_ms))
+    C.check("custom seed picker lists all %d official posts with checkboxes" % SEED_N, page.eval_on_selector_all("#seedPickList .seed-pick-cb", "els => els.length") == SEED_N)
+    C.check("custom seed picker has a search box and shown/total counter (EN)", page.is_visible("#seedPickSearch") and ("%d of %d shown" % (SEED_N, SEED_N)) in page.inner_text("#seedPickShown"), page.inner_text("#seedPickShown"))
     ytdlp_pick = page.inner_text('#seedPickList [data-seed-row="yt-dlp-detailed-usage"]')
     C.check("custom seed picker lists the yt-dlp post", "yt-dlp" in ytdlp_pick and "tools" in ytdlp_pick.lower(), ytdlp_pick[:200])
     row_txt = page.inner_text('#seedPickList [data-seed-row="sfc-scannow"]')
     C.check("picker row shows title, category, shell and preview", "sfc /scannow" in row_txt and "recovery" in row_txt.lower() and "cmd" in row_txt.lower() and "System File Checker" in row_txt, row_txt[:200])
+    # search / filter by id, title, category and tag
+    page.fill("#seedPickSearch", "wifi-after-training")
+    page.wait_for_timeout(150)
+    vis_rows = page.eval_on_selector_all("#seedPickList .seed-pick-row", "els => els.filter(e => e.style.display !== 'none').map(e => e.getAttribute('data-seed-row'))")
+    C.check("picker search 'wifi-after-training' narrows to school-wifi-after-training", vis_rows == ["school-wifi-after-training"], str(vis_rows))
+    C.check("picker shown counter reflects the filter (1 of %d shown)" % SEED_N, ("1 of %d shown" % SEED_N) in page.inner_text("#seedPickShown"), page.inner_text("#seedPickShown"))
     page.click('#modalRoot [data-act="seed-sel-all"]')
-    page.wait_for_function("() => document.querySelectorAll('#seedPickList .seed-pick-cb:checked').length === 17")
-    C.check("Select all checks 17 and updates the counter", "17 selected" in page.inner_text("#seedSelCount"), page.inner_text("#seedSelCount"))
+    page.wait_for_timeout(150)
+    checked_filtered = page.evaluate("() => Array.from(document.querySelectorAll('#seedPickList .seed-pick-cb')).filter((el) => el.checked).map((el) => el.getAttribute('data-seed-id'))")
+    C.check("Select all under a filter checks only the visible row", checked_filtered == ["school-wifi-after-training"], str(checked_filtered))
+    page.fill("#seedPickSearch", "educational-institution")
+    page.wait_for_timeout(150)
+    vis_edu = page.eval_on_selector_all("#seedPickList .seed-pick-row", "els => els.filter(e => e.style.display !== 'none').length")
+    C.check("picker search by category 'educational-institution' finds the %d school posts" % SCHOOL_N, vis_edu == SCHOOL_N and ("%d of %d shown" % (SCHOOL_N, SEED_N)) in page.inner_text("#seedPickShown"), str(vis_edu))
+    page.fill("#seedPickSearch", "school-staffroom-printer")
+    page.wait_for_timeout(150)
+    C.check("picker search by id finds school-staffroom-printer", page.eval_on_selector_all("#seedPickList .seed-pick-row", "els => els.filter(e => e.style.display !== 'none').map(e => e.getAttribute('data-seed-row'))") == ["school-staffroom-printer"])
+    page.fill("#seedPickSearch", "")
+    page.wait_for_timeout(200)
+    C.check("picker search clear restores all %d rows" % SEED_N, page.eval_on_selector_all("#seedPickList .seed-pick-row", "els => els.filter(e => e.style.display !== 'none').length") == SEED_N)
+    page.click('#modalRoot [data-act="seed-sel-all"]')
+    page.wait_for_function("(n) => document.querySelectorAll('#seedPickList .seed-pick-cb:checked').length === n", arg=SEED_N)
+    C.check("Select all checks %d and updates the counter" % SEED_N, ("%d selected" % SEED_N) in page.inner_text("#seedSelCount"), page.inner_text("#seedSelCount"))
     page.click('#modalRoot [data-act="seed-sel-none"]')
     page.wait_for_function("() => document.querySelectorAll('#seedPickList .seed-pick-cb:checked').length === 0")
     C.check("Select none clears all selections", "0 selected" in page.inner_text("#seedSelCount"))
@@ -1480,7 +1560,7 @@ def mk_tax_entry(en, ko, order, deleted=False, uid="uid-admin", now=None):
 
 
 def taxonomy_docs(now):
-    cats = [("bcd", "BCD & Boot", "BCD · 부팅"), ("recovery", "Recovery & Repair", "복구 · 수리"), ("system", "Windows Tools", "Windows 도구"), ("tools", "External Tools", "외부 도구"), ("compare", "Comparisons", "비교"), ("general", "General", "일반"), ("drivers", "Drivers & Devices", "드라이버 · 장치")]
+    cats = [("bcd", "BCD & Boot", "BCD · 부팅"), ("recovery", "Recovery & Repair", "복구 · 수리"), ("system", "Windows Tools", "Windows 도구"), ("tools", "External Tools", "외부 도구"), ("compare", "Comparisons", "비교"), ("general", "General", "일반"), ("educational-institution", "Educational institution", "교육 기관"), ("drivers", "Drivers & Devices", "드라이버 · 장치")]
     shells = [("cmd", "CMD", "CMD"), ("powershell", "PowerShell", "PowerShell"), ("both", "CMD + PS", "CMD + PS"), ("tool", "Tool", "도구"), ("bash", "Bash", "Bash")]
     out = {}
     for i, (cid, en, ko) in enumerate(cats):
@@ -1504,8 +1584,9 @@ def run_taxonomy_e2e(browser):
     pills = page.eval_on_selector_all("#filterCategory .pill", "els => els.map(e => ({id: e.getAttribute('data-cat'), text: e.textContent.trim()}))")
     ids = [p["id"] for p in pills]
     labels = {p["id"]: p["text"] for p in pills}
-    C.check("manual category pills use admin taxonomy order with custom entry appended", ids == ["all", "bcd", "recovery", "system", "tools", "general", "drivers"], str(ids))
+    C.check("manual category pills use admin taxonomy order with custom entries appended", ids == ["all", "bcd", "recovery", "system", "tools", "general", "educational-institution", "drivers"], str(ids))
     C.check("custom category pill shows its EN label", labels.get("drivers") == "Drivers & Devices", str(labels))
+    C.check("educational-institution pill shows its admin-entered EN label", labels.get("educational-institution") == "Educational institution", str(labels))
     C.check("soft-removed category (compare) is hidden from filter pills", "compare" not in ids)
     sp = page.eval_on_selector_all("#filterShell .pill", "els => els.map(e => ({id: e.getAttribute('data-shell'), text: e.textContent.trim()}))")
     sids = [p["id"] for p in sp]
@@ -1530,10 +1611,14 @@ def run_taxonomy_e2e(browser):
     opts = page.eval_on_selector_all('select[data-path="category"] option', "els => els.map(e => e.value)")
     sopts = page.eval_on_selector_all('select[data-path="shell"] option', "els => els.map(e => e.value)")
     bopts = page.eval_on_selector_all('select[data-path="codeBlocks.0.shell"] option', "els => els.map(e => e.value)")
-    C.check("editor category dropdown lists admin-managed categories (custom included, soft-removed excluded)", opts == ["bcd", "recovery", "system", "tools", "general", "drivers"], str(opts))
+    C.check("editor category dropdown lists admin-managed categories (custom included, soft-removed excluded)", opts == ["bcd", "recovery", "system", "tools", "general", "educational-institution", "drivers"], str(opts))
     C.check("editor shell dropdown lists admin-managed shells (custom bash included)", sopts == ["cmd", "powershell", "both", "tool", "bash"], str(sopts))
     C.check("code block shell dropdown lists admin-managed shells", bopts == ["cmd", "powershell", "both", "tool", "bash"], str(bopts))
     C.check("editor category option shows the custom EN label", "Drivers & Devices" in page.eval_on_selector('select[data-path="category"] option[value="drivers"]', "el => el.textContent"))
+    C.check("editor category option shows the educational-institution label", "Educational institution" in page.eval_on_selector('select[data-path="category"] option[value="educational-institution"]', "el => el.textContent"))
+    r_edu = page.evaluate("""async () => { try { const n = Date.now(); await firebase.firestore().collection('posts').doc('edu-rules-check').set({authorUid:'uid-user', authorName:'User Kid', category:'educational-institution', shell:'cmd', tags:[], title_en:'Edu rules check', title_ko:'교육 규칙 확인', summary_en:'', summary_ko:'', body_en:'', body_ko:'', codeBlocks:[], toolLinks:[], confer:[], qa:[], viewCount:0, copyCount:0, deleted:false, deletedAt:0, deletedBy:'', createdAt:n, updatedAt:n, isSeed:false}); return 'allowed'; } catch (e) { return String(e && e.code || e); } }""")
+    C.check("mock rules allow a plain user post in educational-institution via its taxonomy doc", r_edu == "allowed", str(r_edu))
+    page.evaluate("() => window.__mockFsDelete('posts/edu-rules-check')")
     # create a post with the custom category + shell (rules accept it)
     fill_editor_basic(page, "Custom taxonomy post", "커스텀 분류 게시물")
     page.select_option('select[data-path="category"]', "drivers")
@@ -2380,10 +2465,13 @@ def main():
     print("\n── Results by group ──")
     for g, v in C.groups.items():
         print("  " + g.ljust(24) + " %d/%d" % (v["pass"], v["pass"] + v["fail"]) + ("  FAIL %d" % v["fail"] if v["fail"] else ""))
+    print("\n── Metrics ──")
+    for k, v in METRICS.items():
+        print("  " + str(k) + ": " + str(v))
     print("\nTOTAL: %d/%d passed, %d failed" % (C.passed, C.passed + C.failed, C.failed))
     try:
         with open(JSON_OUT, "w", encoding="utf-8") as f:
-            json.dump({"generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "passed": C.passed, "failed": C.failed, "groups": C.groups, "failures": C.failures}, f, ensure_ascii=False, indent=2)
+            json.dump({"generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "passed": C.passed, "failed": C.failed, "groups": C.groups, "failures": C.failures, "metrics": METRICS}, f, ensure_ascii=False, indent=2)
     except Exception as e:
         print("could not write json:", e)
     sys.exit(1 if C.failed else 0)

@@ -78,6 +78,7 @@
       'adm.tax.errId': 'ID must be lowercase letters, digits, “-” or “_” (1–30 chars).', 'adm.tax.errDup': 'Duplicate ID: {id}', 'adm.tax.errLabel': 'EN and KO labels are required (max 60 chars).', 'adm.tax.errNone': 'Fix the validation errors before saving.', 'adm.tax.up': 'Move up', 'adm.tax.down': 'Move down',
       'adm.seed.customTitle': 'Custom Seed Official Posts', 'adm.seed.customText': 'Pick only the official posts you want to seed. Selected posts are written to Cloud Firestore with you (the signed-in admin) as the author (authorUid = your UID). Existing posts are skipped unless Overwrite is checked.',
       'adm.seed.customButton': '🎯 Custom Seed Official Posts', 'adm.seed.selectAll': 'Select all', 'adm.seed.selectNone': 'Select none', 'adm.seed.selected': '{n} selected', 'adm.seed.run': 'Seed selected posts', 'adm.seed.noneSelected': 'Select at least one post.',
+      'adm.seed.searchPh': 'Search by title, ID, category or tag…', 'adm.seed.shown': '{shown} of {total} shown',
       'adm.seed.customDone': 'Seeded {written} of {selected} selected posts, skipped {skipped}.', 'adm.seed.exists': 'exists', 'adm.seed.authorNote': 'Seeded posts are authored by the signed-in admin (authorUid = your UID, isSeed = true).',
       'adm.email': 'Email',
       'adm.noUsers': 'No users match.', 'adm.noPosts': 'No posts yet.', 'adm.noLogs': 'No logs yet.', 'adm.noLinks': 'No share links yet.', 'adm.noTrash': 'Trash is empty.',
@@ -98,7 +99,7 @@
       'adm.trash.posts': 'Deleted posts', 'adm.trash.links': 'Deleted share links',
       'adm.reauth.title': 'Confirm password to hard delete', 'adm.reauth.text': 'Permanent deletion cannot be undone. Enter your password to re-authenticate.',
       'adm.reauth.password': 'Your password', 'adm.reauth.confirm': 'Re-authenticate & hard delete', 'adm.reauth.wrong': 'Wrong password. Nothing was deleted.', 'adm.reauth.done': 'Permanently deleted.', 'adm.reauth.failed': 'Re-authentication or deletion failed.',
-      'adm.seed.title': 'Seed official posts', 'adm.seed.text': 'Loads seed/initial-posts.json and writes the 17 official posts into Cloud Firestore. Existing posts are skipped unless Overwrite is checked.',
+      'adm.seed.title': 'Seed official posts', 'adm.seed.text': 'Loads seed/initial-posts.json and writes the {n} official posts into Cloud Firestore. Existing posts are skipped unless Overwrite is checked.',
       'adm.seed.overwrite': 'Overwrite existing posts', 'adm.seed.button': '🌱 Seed Official Posts', 'adm.seed.done': 'Seeded {written} posts, skipped {skipped}.', 'adm.seed.failed': 'Seed failed.',
       'adm.export.title': 'Export data', 'adm.export.text': 'Download posts, users, logs, and activity as JSON or CSV.',
       'adm.export.posts': 'Posts', 'adm.export.users': 'Users', 'adm.export.logs': 'Audit logs', 'adm.export.activity': 'Activity',
@@ -161,6 +162,7 @@
       'adm.tax.errId': 'ID는 소문자·숫자·“-”·“_”만 가능합니다 (1–30자).', 'adm.tax.errDup': '중복된 ID: {id}', 'adm.tax.errLabel': 'EN·KO 라벨은 필수입니다 (최대 60자).', 'adm.tax.errNone': '저장 전에 검증 오류를 수정하세요.', 'adm.tax.up': '위로', 'adm.tax.down': '아래로',
       'adm.seed.customTitle': '공식 게시물 선택 시드', 'adm.seed.customText': '시드할 공식 게시물만 선택하세요. 선택한 게시물은 현재 로그인한 관리자 본인을 작성자로 기록됩니다(authorUid = 내 UID). 기존 게시물은 덮어쓰기를 체크하지 않으면 건너뜁니다.',
       'adm.seed.customButton': '🎯 공식 게시물 선택 시드', 'adm.seed.selectAll': '전체 선택', 'adm.seed.selectNone': '전체 해제', 'adm.seed.selected': '{n}개 선택', 'adm.seed.run': '선택한 게시물 시드', 'adm.seed.noneSelected': '게시물을 하나 이상 선택하세요.',
+      'adm.seed.searchPh': '제목 · ID · 카테고리 · 태그로 검색…', 'adm.seed.shown': '{total}개 중 {shown}개 표시',
       'adm.seed.customDone': '선택한 {selected}개 중 {written}개 기록, {skipped}개 건너뜀.', 'adm.seed.exists': '존재함', 'adm.seed.authorNote': '시드 게시물의 작성자는 로그인한 관리자입니다(authorUid = 내 UID, isSeed = true).',
       'adm.noUsers': '조건에 맞는 사용자가 없습니다.', 'adm.noPosts': '게시물이 없습니다.', 'adm.noLogs': '로그가 없습니다.', 'adm.noLinks': '공유 링크가 없습니다.', 'adm.noTrash': '휴지통이 비어 있습니다.',
       'adm.subadminNote': '부관리자 계정은 관리자·부관리자 계정을 수정할 수 없습니다.',
@@ -180,7 +182,7 @@
       'adm.trash.posts': '삭제된 게시물', 'adm.trash.links': '삭제된 공유 링크',
       'adm.reauth.title': '영구 삭제 비밀번호 확인', 'adm.reauth.text': '영구 삭제는 되돌릴 수 없습니다. 비밀번호를 입력해 다시 인증하세요.',
       'adm.reauth.password': '비밀번호', 'adm.reauth.confirm': '재인증 후 영구 삭제', 'adm.reauth.wrong': '비밀번호가 틀렸습니다. 아무것도 삭제되지 않았습니다.', 'adm.reauth.done': '영구 삭제했습니다.', 'adm.reauth.failed': '재인증 또는 삭제에 실패했습니다.',
-      'adm.seed.title': '공식 게시물 시드', 'adm.seed.text': 'seed/initial-posts.json의 17개 공식 게시물을 Cloud Firestore에 기록합니다. 기존 게시물은 덮어쓰기를 체크하지 않으면 건너뜁니다.',
+      'adm.seed.title': '공식 게시물 시드', 'adm.seed.text': 'seed/initial-posts.json의 {n}개 공식 게시물을 Cloud Firestore에 기록합니다. 기존 게시물은 덮어쓰기를 체크하지 않으면 건너뜁니다.',
       'adm.seed.overwrite': '기존 게시물 덮어쓰기', 'adm.seed.button': '🌱 공식 게시물 시드 실행', 'adm.seed.done': '{written}개 기록, {skipped}개 건너뜀.', 'adm.seed.failed': '시드 실패.',
       'adm.export.title': '데이터 내보내기', 'adm.export.text': '게시물·사용자·로그·활동을 JSON 또는 CSV로 내려받습니다.',
       'adm.export.posts': '게시물', 'adm.export.users': '사용자', 'adm.export.logs': '감사 로그', 'adm.export.activity': '활동',
@@ -230,7 +232,7 @@
     siteControl: { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' },
     taxonomy: { categories: {}, shells: {} },
     users: {}, roles: {}, shareLinks: {}, shareQuotaToday: {},
-    posts: [], logs: [], fsLoaded: false,
+    posts: [], logs: [], fsLoaded: false, seedTotal: null, seedTotalLoading: false,
     activityData: { codes: [], views: [], visits: [], loaded: false }, activityLoading: false,
     myProfile: null, dataUnsubs: [], roleUnsub: null, profileUnsub: null, quotaTimer: null,
     ui: { userFilter: 'all', userQuery: '', postFilter: 'live', postQuery: '', logQuery: '', logPrefix: 'all', permUid: '', usersView: 'list', excelEdits: {}, excelErrors: [], taxDraft: null, taxDirty: false, taxErrors: '',
@@ -778,11 +780,13 @@
     try {
       posts = await loadSeedPosts();
     } catch (e) { toast(t('adm.seed.failed'), 'red'); return; }
+    state.seedTotal = posts.length;
     await refreshPostsCache();
     const existing = new Set(state.posts.map((p) => p.id));
     const author = seedAuthor();
     let written = 0, skipped = 0, failed = 0, selected = 0;
     const now = Date.now();
+    const queue = [];
     for (let i = 0; i < posts.length; i++) {
       const src = posts[i];
       const id = src.id;
@@ -797,10 +801,30 @@
       doc.isSeed = true;
       doc.createdAt = now + i;
       doc.updatedAt = now + i;
-      try {
-        await fdb.collection('posts').doc(id).set(doc);
-        written++;
-      } catch (e) { failed++; console.warn('[WM Admin] seed failed for ' + id, e); }
+      queue.push({ id: id, doc: doc });
+    }
+    // Write in Firestore batches of at most 500 writes (the Firestore batch limit) so seeding
+    // 500+ official posts completes in seconds. If a batch is rejected as a whole, retry that
+    // chunk post-by-post so per-post failures are still reported.
+    for (let b = 0; b < queue.length; b += 500) {
+      const chunk = queue.slice(b, b + 500);
+      let batchOk = false;
+      if (typeof fdb.batch === 'function') {
+        try {
+          const batch = fdb.batch();
+          chunk.forEach((item) => { batch.set(fdb.collection('posts').doc(item.id), item.doc); });
+          await batch.commit();
+          written += chunk.length;
+          batchOk = true;
+        } catch (e) { console.warn('[WM Admin] seed batch failed (' + chunk.length + ' posts); retrying one by one', e); }
+      }
+      if (batchOk) continue;
+      for (let j = 0; j < chunk.length; j++) {
+        try {
+          await fdb.collection('posts').doc(chunk[j].id).set(chunk[j].doc);
+          written++;
+        } catch (e) { failed++; console.warn('[WM Admin] seed failed for ' + chunk[j].id, e); }
+      }
     }
     logAction('admin.seed_posts', 'post', only ? 'official-seed-custom' : 'official-seed', {
       written: written, skipped: skipped, failed: failed, overwrite: overwrite, custom: !!only,
@@ -815,12 +839,14 @@
     if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
     let posts;
     try { posts = await loadSeedPosts(); } catch (e) { toast(t('adm.seed.failed'), 'red'); return; }
+    state.seedTotal = posts.length;
     await refreshPostsCache();
     const existing = new Set(state.posts.map((p) => p.id));
     const rows = posts.map((p) => {
       const title = p.title_en || p.title_ko || p.id;
       const prev = String(p.summary_en || p.summary_ko || '').slice(0, 110);
-      return '<label class="seed-pick-row" data-seed-row="' + escAttr(p.id) + '">' +
+      const hay = [p.id, p.title_en, p.title_ko, p.category, taxLabel('categories', p.category), p.shell, taxLabel('shells', p.shell)].concat(p.tags || []).join(' ').toLowerCase();
+      return '<label class="seed-pick-row" data-seed-row="' + escAttr(p.id) + '" data-seed-search="' + escAttr(hay) + '">' +
         '<input type="checkbox" class="seed-pick-cb" data-seed-id="' + escAttr(p.id) + '">' +
         '<span class="seed-pick-main"><b>' + esc(title) + '</b>' +
         '<span class="mono">' + esc(p.id) + ' · ' + esc(taxLabel('categories', p.category)) + ' · ' + esc(taxLabel('shells', p.shell)) + (existing.has(p.id) ? ' · ' + esc(t('adm.seed.exists')) : '') + '</span>' +
@@ -829,16 +855,33 @@
     openModal(
       '<div class="modal-head"><h3>' + esc(t('adm.seed.customTitle')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div>' +
       '<div class="modal-body"><p class="panel-hint">' + esc(t('adm.seed.customText')) + '</p>' +
-      '<div class="toolbar"><button class="btn small" type="button" data-act="seed-sel-all">' + esc(t('adm.seed.selectAll')) + '</button>' +
+      '<div class="toolbar"><input type="search" class="seed-pick-search" id="seedPickSearch" autocomplete="off" placeholder="' + escAttr(t('adm.seed.searchPh')) + '">' +
+      '<button class="btn small" type="button" data-act="seed-sel-all">' + esc(t('adm.seed.selectAll')) + '</button>' +
       '<button class="btn small" type="button" data-act="seed-sel-none">' + esc(t('adm.seed.selectNone')) + '</button>' +
-      '<span class="mono" id="seedSelCount">0 selected</span></div>' +
+      '<span class="mono" id="seedSelCount">0 selected</span>' +
+      '<span class="mono" id="seedPickShown"></span></div>' +
       '<div class="seed-pick-list" id="seedPickList">' + rows + '</div>' +
       '<label class="check-pill" style="margin-top:10px"><input type="checkbox" id="seedCustomOverwrite"> ' + esc(t('adm.seed.overwrite')) + '</label>' +
       '</div>' +
       '<div class="modal-foot"><button class="btn ghost" type="button" data-close>' + esc(t('adm.cancel')) + '</button>' +
       '<button class="btn primary" type="button" id="seedCustomRun">' + esc(t('adm.seed.run')) + '</button></div>'
     );
+    filterSeedPicker('');
     updateSeedSelCount();
+  }
+  function filterSeedPicker(q) {
+    const needle = String(q || '').trim().toLowerCase();
+    let shown = 0;
+    const rows = $$('#seedPickList .seed-pick-row');
+    rows.forEach((row) => {
+      const hit = !needle || (row.getAttribute('data-seed-search') || '').indexOf(needle) >= 0;
+      row.hidden = !hit;
+      row.style.display = hit ? '' : 'none';
+      if (hit) shown++;
+    });
+    const el = $('#seedPickShown');
+    if (el) el.textContent = t('adm.seed.shown', { shown: shown, total: rows.length });
+    return shown;
   }
   function updateSeedSelCount() {
     const el = $('#seedSelCount'); if (!el) return;
@@ -1790,7 +1833,16 @@
 
   function renderSeed() {
     if (!isAdmin()) return '<div class="warn-box">' + esc(t('adm.action.denied')) + '</div>';
-    let h = '<div class="panel"><h2>' + esc(t('adm.seed.title')) + '</h2><p class="panel-hint">' + esc(t('adm.seed.text')) + '</p><p class="panel-hint">' + esc(t('adm.seed.authorNote')) + '</p>' +
+    if ((state.seedTotal === null || state.seedTotal === undefined) && !state.seedTotalLoading) {
+      state.seedTotalLoading = true;
+      loadSeedPosts().then((ps) => {
+        state.seedTotal = ps.length;
+        const el = $('#admSeedCount');
+        if (el) el.textContent = t('adm.seed.text', { n: state.seedTotal });
+      }).catch(() => {}).then(() => { state.seedTotalLoading = false; });
+    }
+    const seedN = (state.seedTotal === null || state.seedTotal === undefined) ? '…' : state.seedTotal;
+    let h = '<div class="panel"><h2>' + esc(t('adm.seed.title')) + '</h2><p class="panel-hint" id="admSeedCount">' + esc(t('adm.seed.text', { n: seedN })) + '</p><p class="panel-hint">' + esc(t('adm.seed.authorNote')) + '</p>' +
       '<div class="checks" style="margin-bottom:12px"><label class="check-pill"><input type="checkbox" id="seedOverwrite"> ' + esc(t('adm.seed.overwrite')) + '</label></div>' +
       '<button class="btn primary" type="button" data-act="seed">' + esc(t('adm.seed.button')) + '</button></div>';
     h += '<div class="panel"><h2>' + esc(t('adm.seed.customTitle')) + '</h2><p class="panel-hint">' + esc(t('adm.seed.customText')) + '</p>' +
@@ -1885,7 +1937,7 @@
     const btn = e.target.closest('[data-act]');
     if (btn) {
       const act = btn.getAttribute('data-act');
-      if (act === 'seed-sel-all') { $$('#seedPickList .seed-pick-cb').forEach((el) => { el.checked = true; }); updateSeedSelCount(); return; }
+      if (act === 'seed-sel-all') { $$('#seedPickList .seed-pick-row').forEach((row) => { if (!row.hidden) { const cb = $('.seed-pick-cb', row); if (cb) cb.checked = true; } }); updateSeedSelCount(); return; }
       if (act === 'seed-sel-none') { $$('#seedPickList .seed-pick-cb').forEach((el) => { el.checked = false; }); updateSeedSelCount(); return; }
     }
     if (e.target.closest('#seedCustomRun')) { runCustomSeed(); return; }
@@ -1894,6 +1946,10 @@
   function onModalChange(e) {
     const el = e.target;
     if (el && el.classList && el.classList.contains('seed-pick-cb')) updateSeedSelCount();
+  }
+  function onModalInput(e) {
+    const el = e.target;
+    if (el && el.id === 'seedPickSearch') filterSeedPicker(el.value);
   }
 
   /* ── delegated click handler for adminContent ── */
@@ -1991,7 +2047,7 @@
       content.addEventListener('keydown', onExcelKeydown);
     }
     const modalRoot = $('#modalRoot');
-    if (modalRoot) { modalRoot.addEventListener('click', onModalClick); modalRoot.addEventListener('change', onModalChange); }
+    if (modalRoot) { modalRoot.addEventListener('click', onModalClick); modalRoot.addEventListener('change', onModalChange); modalRoot.addEventListener('input', onModalInput); }
     window.addEventListener('hashchange', applyHash);
     const refresh = $('#admRefreshBtn');
     if (refresh) refresh.addEventListener('click', () => { state.fsLoaded = false; loadFirestore(); if (isAdmin()) scheduleQuotaRefresh(); });

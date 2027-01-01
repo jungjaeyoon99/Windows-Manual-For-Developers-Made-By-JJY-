@@ -190,6 +190,7 @@ table.xl-tbl th, table.xl-tbl td { padding: 5px 4px; vertical-align: middle; }
 .tax-add input:first-child { max-width: 190px; }
 
 /* custom seed picker */
+.seed-pick-search { flex: 1 1 100%; max-width: none !important; }
 .seed-pick-list { max-height: 44vh; overflow-y: auto; border: 1px solid var(--border-soft); border-radius: 10px; padding: 4px; }
 .seed-pick-row { display: flex; gap: 8px; align-items: flex-start; padding: 7px 8px; border-bottom: 1px solid var(--border-soft); cursor: pointer; }
 .seed-pick-row:last-child { border-bottom: 0; }

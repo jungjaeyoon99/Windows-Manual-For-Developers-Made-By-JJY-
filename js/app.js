@@ -617,7 +617,7 @@
   function postMatches(p, q) {
     if (!q) return true;
     const needle = q.toLowerCase();
-    const parts = [p.title_en, p.title_ko, p.summary_en, p.summary_ko, p.category, p.authorName].concat(p.tags || []);
+    const parts = [p.id, p.title_en, p.title_ko, p.summary_en, p.summary_ko, p.category, p.authorName].concat(p.tags || []);
     (p.codeBlocks || []).forEach((b) => { parts.push(b.label_en, b.label_ko, b.code, b.recoveryCode); });
     (p.toolLinks || []).forEach((tl) => { parts.push(tl.name, tl.desc_en, tl.desc_ko, tl.url); });
     (p.qa || []).forEach((qa) => { parts.push(qa.q_en, qa.q_ko, qa.a_en, qa.a_ko); });

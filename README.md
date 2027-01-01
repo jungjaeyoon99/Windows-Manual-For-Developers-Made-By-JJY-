@@ -73,7 +73,10 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   types (`taxonomy/main/categories/{id}`, `taxonomy/main/shells/{id}`) — add, rename (EN + KO
   labels), reorder, soft-remove and restore. The Manual page filter pills and the Create/Edit
   editor dropdowns read this list live; posts validate `category`/`shell` against it
-  (built-in defaults stay the fallback until the first save, which migrates them).
+  (built-in defaults stay the fallback until the first save, which migrates them). Admin-created
+  entries such as `educational-institution` — **Educational institution / 교육 기관**, created for
+  the school & academy posts — join the Manual filter pills and the editor dropdowns as soon as
+  their taxonomy doc exists.
 - **Users & Approvals — Excel / Spreadsheet Edit mode**: a dense inline-editable table
   (displayName, status, lang, restriction checkboxes, timeoutUntil, Permissions →) with
   keyboard Tab/Enter navigation, per-cell validation, bulk **Save changes**, CSV export and
@@ -83,10 +86,13 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
 - **Status can go back to `pending`**: users can be set to Pending / Approved / Rejected; going
   to `pending` or `rejected` clears `approvedBy`/`approvedAt` and the user gets the pending gate
   again (logged as `admin.user_pending` / `admin.user_approve` / `admin.user_reject`).
-- **Custom Seed Official Posts**: pick any subset of the 17 official posts (Select all / none,
-  Overwrite option) and seed only those. Every seeded post is authored by the signed-in admin
-  (`authorUid` = admin uid, `authorName` = admin display name, `isSeed: true`); rules only allow
-  a real `admin` role holder to create/re-seed `isSeed` posts with their own uid as author.
+- **Custom Seed Official Posts**: pick any subset of the 544 official posts (instant search box
+  filtering by title / ID / category / tag with a shown-of-total count, Select all / none for the
+  visible rows, Overwrite option) and seed only those. Every seeded post is authored by the
+  signed-in admin (`authorUid` = admin uid, `authorName` = admin display name, `isSeed: true`);
+  rules only allow a real `admin` role holder to create/re-seed `isSeed` posts with their own
+  uid as author. Seeding writes in Firestore batches of up to 500 (with a per-post fallback), so
+  all 544 posts seed in seconds.
 - **Site Control**: Read-Only mode, Full Lockdown (maintenance wall), auto-approve signups,
   daily share limit, maintenance message — live for every open client (Firestore snapshots).
 - **Admin self-approve**: an `admin` whose own profile is still `pending`/`rejected` gets an
@@ -97,11 +103,27 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
 - **Cloud Firestore only** — no Realtime Database SDK, no RTDB connection URL, no mirrors.
 - **Logging**: `auth.*`, `post.*`, `code.copy`, `share.*`, `admin.*`, `security.*` with
   User-Agent and cookie id (append-only, immutable `logs`).
-- **17 official seeded posts** (`seed/initial-posts.json`) covering BCDEdit Safe Mode, bootlog,
-  basevideo, bootstatuspolicy, enumeration, export/import, `/delete`, the raw BCD registry hive,
-  SFC, DISM, `0xc0000098`/`winload.efi`, Safe-Mode comparison, `shutdown -s -f -t 0` (the
-  irreversible example), Sysinternals PsTools, Windows Sandbox / VirtualBox, and the detailed
-  bilingual yt-dlp usage guide (install, formats, audio, subtitles, playlists).
+- **544 official seeded posts** (`seed/initial-posts.json`, ~4.5 MB, all bilingual EN/KO with
+  recovery options and Q&A). The original 17 cover BCDEdit Safe Mode, bootlog, basevideo,
+  bootstatuspolicy, enumeration, export/import, `/delete`, the raw BCD registry hive, SFC, DISM,
+  `0xc0000098`/`winload.efi`, Safe-Mode comparison, `shutdown -s -f -t 0` (the irreversible
+  example), Sysinternals PsTools, Windows Sandbox / VirtualBox and the detailed yt-dlp usage guide
+  (install, formats, audio, subtitles, playlists). The 527 manuals merged on 2027-01-01 add:
+  - **Display / audio / devices / power** — HDMI not detected, DisplayPort no signal, audio with
+    no sound, battery health report, resolution & refresh rate;
+  - **Network, Wi-Fi & firewall** — Wi-Fi not detected, showing a saved Wi-Fi password from CMD,
+    Windows activation / license key info, OpenSSH server on Windows;
+  - **Recovery, disks & Windows Update** — `chkdsk` scan/repair, BitLocker status, WSL install &
+    usage, Windows Sandbox enable, Hyper-V;
+  - **CMD & PowerShell** — essential CMD commands (`tasklist`, `taskkill`, `net user`, …),
+    PowerShell basics & pipelines, Defender via PowerShell/CMD, 300+ command references;
+  - **Developer tools** — detailed PsTools usage + examples, Termux ↔ Windows connection, VS Code
+    usage guide, Git essentials, `winget`, Python/pip/venv on Windows;
+  - **Daily Windows** — `ms-settings:` URI shortcuts, shutdown/restart/sleep commands, Explorer /
+    taskbar restart fixes, temp cleanup;
+  - **School & academy teacher scenarios** — 61 posts under the admin-created category
+    `educational-institution` (**Educational institution / 교육 기관**), e.g.
+    `school-wifi-after-training`, `school-projector-smartboard-hdmi`, `school-staffroom-printer`.
 
 ## Repository layout
 
