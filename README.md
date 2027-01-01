@@ -16,7 +16,8 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   `index.html` is a tiny fast router that picks one (viewport ≤768px / mobile UA / saved
   `wm_view_mode`) while preserving `?share=`, `?post=` and `#hash`.
 - **Logo top-left** on desktop, mobile and admin.
-- **Profile menu** (text initial — no avatar photo): Change Password, Language (EN / 한국어),
+- **Profile menu** (text initial — no avatar photo): role badge, **grade badge** (`Grade 2 ·
+  Helper` / `2등급 · 도우미` from `gradeNames/main`), Change Password, Language (EN / 한국어),
   View Mode (Auto / Desktop / Mobile), Sign Out.
 - **Auth & approval**: Email/Password sign-up asks the preferred language first; new accounts are
   `pending` until an admin approves them (or `autoApproveSignup` is turned on). Clear
@@ -77,8 +78,30 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   entries such as `educational-institution` — **Educational institution / 교육 기관**, created for
   the school & academy posts — join the Manual filter pills and the editor dropdowns as soon as
   their taxonomy doc exists.
+- **10-tier grade system (#17510, #17523, #17537, #17597, #17618)**: grades 1–10 (higher = more
+  access). **Admin = Grade 10** and **Sub-admin = Grade 9** are fixed by role and can never be
+  changed; regular users are assigned **Grades 1–8 by an admin only** (sub-admins see grades
+  read-only and cannot write `grade`; rules deny it). New signups always start at **Grade 1**.
+  Each user's grade + name shows in their account settings (`Grade 2 · Helper`), the admin
+  Users table (list + Excel + Permissions) and the admin-managed **Grades** tab (EN/KO names for
+  1–10 stored in `gradeNames/main`, defaults `Grade N` / `N등급`).
+- **Post visibility (`minGrade`)**: every post has a minimum viewing grade 1–10. Readers see a
+  post only when their grade ≥ `minGrade` (5 → grades 5–10 can view; 10 → admin only); admin
+  bypasses every restriction in rules and UI. Authors pick a visibility from 1..their own grade
+  in the Create/Edit editor (admin: 1–10), restricted posts carry a `🔒 Grade N+` badge, and
+  restricted direct links / share links show a graceful "Grade-restricted post" message.
+- **Bulk admin operations — every bulk action requires admin password re-auth (re-auth modal;
+  wrong password blocks, nothing is written)**: Users & Approvals (checkbox column + header
+  select-all/clear, bulk Set grade 1–8 / Approve / Reject / Pending, `admin.bulk_user_*`),
+  Posts Moderation (checkbox column + select-all/clear, per-row visibility select, bulk Set
+  visibility grade 1–10 / Soft delete, Backfill missing minGrade → 1,
+  `admin.bulk_post_*`), Trash & Hard Delete (bulk Restore / Set visibility grade / Hard delete,
+  `admin.bulk_trash_*`) and Activity (checkbox column, header select-all/clear respecting the
+  current filters, bulk Soft delete / Restore / Hard delete, `admin.bulk_activity_*`). Audit
+  Logs stays immutable with no checkboxes.
 - **Users & Approvals — Excel / Spreadsheet Edit mode**: a dense inline-editable table
-  (displayName, status, lang, restriction checkboxes, timeoutUntil, Permissions →) with
+  (displayName, **grade** 1–8 select, status, lang, restriction checkboxes, timeoutUntil,
+  Permissions →) with
   keyboard Tab/Enter navigation, per-cell validation, bulk **Save changes**, CSV export and
   CSV/TSV paste staging. Sub-admins see only the status column editable (plain users only).
 - **Users & Approvals → Permissions →**: every eligible row jumps straight to Permissions &

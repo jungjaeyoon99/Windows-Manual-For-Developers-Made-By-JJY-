@@ -195,12 +195,48 @@ function checkFirestoreGrammar(fsRaw) {
   check('logs stay append-only immutable (allow update, delete: if false) even for admin',
     /match\s+\/logs\/\{logId\}\s*\{[\s\S]*?allow\s+update,\s+delete:\s*if\s+false/.test(fsRaw));
 
+  // ── 2027-01 #17510/#17523/#17537/#17597: 10-tier grade system + post visibility + grade names ──
+  check('gradeOf helper: role-derived admin=10 / subadmin=9, else users/{uid}.grade (1..8, default 1)',
+    /function\s+gradeOf\(uid\)\s*\{[\s\S]{0,300}r == 'admin' \? 10 : \(r == 'subadmin' \? 9 : 0\)[\s\S]{0,300}u\.get\('grade', 1\)[\s\S]{0,160}g is int && g >= 1 && g <= 8 \? g : 1/.test(fsRaw));
+  check('viewerGrade: signed-out visitors count as Grade 1',
+    /function\s+viewerGrade\(\)\s*\{[\s\S]{0,90}return isSignedIn\(\) \? gradeOf\(request\.auth\.uid\) : 1;/.test(fsRaw));
+  check('validUserGrade: admin=10, subadmin=9 fixed; regular target grade int 1..8 only (9/10 rejected)',
+    /function\s+validUserGrade\(uid, d\)\s*\{[\s\S]{0,170}r == 'admin' \? \(g == null \|\| g == 10\)[\s\S]{0,100}r == 'subadmin' \? \(g == null \|\| g == 9\)[\s\S]{0,140}g == null \|\| \(g is int && g >= 1 && g <= 8\)/.test(fsRaw));
+  check('users update branches use validUserFor (schema + role-fixed grade validation)',
+    (fsRaw.match(/validUserFor\(uid, request\.resource\.data\)/g) || []).length >= 5);
+  check('users create (signup) must explicitly write grade == 1',
+    /validUserGrade\(uid, request\.resource\.data\)\s*&&\s*request\.resource\.data\.get\('grade', null\) == 1/.test(fsRaw));
+  check('subadmin update branch still limited to approval trio keys (cannot write grade)',
+    /isStaff\(\)[\s\S]{0,340}validUserFor\(uid, request\.resource\.data\)[\s\S]{0,240}affectedKeys\(\)\.hasOnly\(\['status', 'approvedBy', 'approvedAt'\]\)/.test(fsRaw));
+  check('posts get/list: admin bypass first, then lockdown/deleted gates + viewerGrade() >= minGrade (default 1)',
+    /match\s+\/posts\/\{postId\}\s*\{[\s\S]*?allow\s+get:\s*if\s+isAdmin\(\)\s*\|\|\s*\(\(!lockdownOn\(\) \|\| isStaff\(\)\)\s*&&\s*\(resource\.data\.get\('deleted', false\) != true \|\| isStaff\(\)\)\s*&&\s*viewerGrade\(\) >= resource\.data\.get\('minGrade', 1\)\)[\s\S]{0,400}allow\s+list:\s*if\s+isAdmin\(\)\s*\|\|\s*\(\(!lockdownOn\(\) \|\| isStaff\(\)\)\s*&&\s*\(resource\.data\.get\('deleted', false\) != true \|\| isStaff\(\)\)\s*&&\s*viewerGrade\(\) >= resource\.data\.get\('minGrade', 1\)\)/.test(fsRaw));
+  check('posts validate minGrade int 1..10 and postKeys includes minGrade',
+    /d\.minGrade is int && d\.minGrade >= 1 && d\.minGrade <= 10/.test(fsRaw) && /'isSeed', 'minGrade'\]/.test(fsRaw));
+  check('non-admin post create/update limited to minGrade <= own gradeOf(uid)',
+    (fsRaw.match(/request\.resource\.data\.minGrade <= gradeOf\(request\.auth\.uid\)/g) || []).length === 2);
+  check('gradeNames/main: signed-in read, admin-only validated write, delete admin-only',
+    /match\s+\/gradeNames\/\{docId\}\s*\{[\s\S]{0,90}allow\s+get,\s*list:\s*if\s+docId == 'main' && isSignedIn\(\)[\s\S]{0,150}allow\s+create,\s+update:\s*if\s+docId == 'main'\s*&&\s*isAdmin\(\)\s*&&\s*validGradeNames\(request\.resource\.data\)[\s\S]{0,90}allow\s+delete:\s*if\s+docId == 'main' && isAdmin\(\);/.test(fsRaw));
+  check('validGradeNames: names map has exactly the 10 grade keys, each {en, ko} <= 40 chars, updatedBy self',
+    /function\s+validGradeNames\(d\)[\s\S]{0,230}d\.names\.size\(\) == 10[\s\S]{0,160}d\.names\.keys\(\)\.hasAll\(gradeNameKeys\(\)\)[\s\S]{0,900}validGradeNameEntry\(d\.names\.get\('10', null\)\)[\s\S]{0,160}d\.updatedBy == request\.auth\.uid/.test(fsRaw) &&
+    /function\s+validGradeNameEntry\(e\)[\s\S]{0,240}e\.en is string && e\.en\.size\(\) <= 40[\s\S]{0,80}e\.ko is string && e\.ko\.size\(\) <= 40/.test(fsRaw));
+  check('admin bypass sweep: activity_codes / activity_views create allow isAdmin()',
+    /match\s+\/users\/\{uid\}\/activity_codes\/\{logId\}\s*\{[\s\S]*?allow\s+create:\s*if\s+isAdmin\(\)\s*\|\|/.test(fsRaw) &&
+    /match\s+\/users\/\{uid\}\/activity_views\/\{logId\}\s*\{[\s\S]*?allow\s+create:\s*if\s+isAdmin\(\)\s*\|\|/.test(fsRaw));
+  check('admin bypass sweep: every writable collection block still carries an isAdmin() path',
+    ['users', 'posts', 'shareLinks', 'shareQuota', 'shareVisits', 'taxonomy', 'siteControl', 'gradeNames', 'users/{uid}/activity_codes'].every(function (k) {
+      var re = new RegExp('match\\s+\\/' + k.replace(/[{}]/g, '\\$&') + '[\\/\\s][\\s\\S]*?\\n    \\}');
+      var m = fsRaw.match(re);
+      return !!m && /isAdmin\(\)/.test(m[0]);
+    }));
+
   return { size, engine, stats: v };
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
    PART 2. Firestore role simulation (admin / subadmin / user / pending / anon)
    ═══════════════════════════════════════════════════════════════════════ */
+/* 10-tier grade fixtures: regular users graded 2/3/5/8 (legacy users have no `grade` field). */
+const GRADE_USERS = { 'uid-g2': ['g2@wm.test', 2], 'uid-g3': ['g3@wm.test', 3], 'uid-g5': ['g5@wm.test', 5], 'uid-g8': ['g8@wm.test', 8] };
 function mkUser(uid, email, extra) {
   return Object.assign({
     email: email,
@@ -221,6 +257,7 @@ const EMAILS = {
   'uid-user': 'user@wm.test', 'uid-other': 'other@wm.test', 'uid-banned': 'banned@wm.test',
   'uid-noperm': 'noperm@wm.test', 'uid-timed': 'timed@wm.test', 'uid-pending': 'pending@wm.test',
   'uid-other-admin': 'otheradmin@wm.test',
+  'uid-g2': 'g2@wm.test', 'uid-g3': 'g3@wm.test', 'uid-g5': 'g5@wm.test', 'uid-g8': 'g8@wm.test',
 };
 
 function buildFsSeed() {
@@ -228,7 +265,7 @@ function buildFsSeed() {
     authorUid: authorUid, authorName: 'Jeong Jae Yun', category: 'bcd', shell: 'cmd', tags: ['bcdedit'],
     title_en: 'Title EN', title_ko: '제목 KO', summary_en: 'Summary', summary_ko: '요약',
     body_en: 'Body EN text', body_ko: '본문 KO', codeBlocks: [], toolLinks: [], confer: [], qa: [],
-    viewCount: 0, copyCount: 0, deleted: false, deletedAt: 0, deletedBy: '', createdAt: T0, updatedAt: T0, isSeed: false,
+    viewCount: 0, copyCount: 0, deleted: false, deletedAt: 0, deletedBy: '', createdAt: T0, updatedAt: T0, isSeed: false, minGrade: 1,
   }, extra || {});
   const mkLink = (creatorUid, extra) => Object.assign({
     creatorUid: creatorUid, postId: 'p1', createdAt: T0, deleted: false, deletedAt: 0, deletedBy: '',
@@ -242,18 +279,22 @@ function buildFsSeed() {
     'roles/uid-sub2': { role: 'subadmin' },
     'roles/uid-other-admin': { role: 'admin' },
 
-    // users — single merged profile document
-    'users/uid-admin': mkUser('uid-admin', EMAILS['uid-admin']),
-    'users/uid-admin2': mkUser('uid-admin2', EMAILS['uid-admin2'], { status: 'pending', approvedBy: '', approvedAt: 0 }),
-    'users/uid-sub': mkUser('uid-sub', EMAILS['uid-sub']),
-    'users/uid-sub2': mkUser('uid-sub2', EMAILS['uid-sub2']),
-    'users/uid-user': mkUser('uid-user', EMAILS['uid-user']),
-    'users/uid-other': mkUser('uid-other', EMAILS['uid-other']),
+    // users — single merged profile document (staff carry role grade 10/9; regular users grade 1..8)
+    'users/uid-admin': mkUser('uid-admin', EMAILS['uid-admin'], { grade: 10 }),
+    'users/uid-admin2': mkUser('uid-admin2', EMAILS['uid-admin2'], { status: 'pending', approvedBy: '', approvedAt: 0, grade: 10 }),
+    'users/uid-sub': mkUser('uid-sub', EMAILS['uid-sub'], { grade: 9 }),
+    'users/uid-sub2': mkUser('uid-sub2', EMAILS['uid-sub2'], { grade: 9 }),
+    'users/uid-user': mkUser('uid-user', EMAILS['uid-user'], { grade: 1 }),
+    'users/uid-other': mkUser('uid-other', EMAILS['uid-other'], { grade: 1 }),
+    'users/uid-g2': mkUser('uid-g2', EMAILS['uid-g2'], { grade: 2 }),
+    'users/uid-g3': mkUser('uid-g3', EMAILS['uid-g3'], { grade: 3 }),
+    'users/uid-g5': mkUser('uid-g5', EMAILS['uid-g5'], { grade: 5 }),
+    'users/uid-g8': mkUser('uid-g8', EMAILS['uid-g8'], { grade: 8 }),
     'users/uid-banned': mkUser('uid-banned', EMAILS['uid-banned'], { restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: true, timeoutUntil: 0 } }),
     'users/uid-noperm': mkUser('uid-noperm', EMAILS['uid-noperm'], { restrictions: { canCreate: false, canShare: false, canEditOwn: false, banned: false, timeoutUntil: 0 } }),
     'users/uid-timed': mkUser('uid-timed', EMAILS['uid-timed'], { restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: FUTURE } }),
     'users/uid-pending': mkUser('uid-pending', EMAILS['uid-pending'], { status: 'pending', approvedBy: '', approvedAt: 0 }),
-    'users/uid-other-admin': mkUser('uid-other-admin', EMAILS['uid-other-admin']),
+    'users/uid-other-admin': mkUser('uid-other-admin', EMAILS['uid-other-admin'], { grade: 10 }),
 
     'siteControl/state': { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 3, maintenanceMessage: '', updatedAt: T0, updatedBy: 'uid-admin' },
     ['shareQuota/uid-user/days/' + TODAY]: { count: 1 },
@@ -286,6 +327,10 @@ function runFsSimulation(fsEngine) {
     admin: { uid: 'uid-admin', token: { email: EMAILS['uid-admin'] } },
     admin2: { uid: 'uid-admin2', token: { email: EMAILS['uid-admin2'] } },
     otherAdmin: { uid: 'uid-other-admin', token: { email: EMAILS['uid-other-admin'] } },
+    g2: { uid: 'uid-g2', token: { email: EMAILS['uid-g2'] } },
+    g3: { uid: 'uid-g3', token: { email: EMAILS['uid-g3'] } },
+    g5: { uid: 'uid-g5', token: { email: EMAILS['uid-g5'] } },
+    g8: { uid: 'uid-g8', token: { email: EMAILS['uid-g8'] } },
   };
   const ctx = (roleKey, docsOverride) => ({ auth: AUTH[roleKey], now: NOW2, docs: docsOverride || SEED.docs });
   const get = (roleKey, p, docs) => fsEngine.checkGet(p, ctx(roleKey, docs)).allowed;
@@ -623,7 +668,7 @@ function runFsSimulation(fsEngine) {
   const signupUser = (patch) => edit({
     email: 'fresh@wm.test', displayName: 'Fresh Kid', status: 'pending', lang: 'ko',
     restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 },
-    createdAt: NOW2, lastSeenAt: NOW2, lastUserAgent: 'Mozilla/5.0 Test', approvedBy: '', approvedAt: 0,
+    createdAt: NOW2, lastSeenAt: NOW2, lastUserAgent: 'Mozilla/5.0 Test', approvedBy: '', approvedAt: 0, grade: 1,
   }, patch || {});
   expect('user', 'signup: signed-in user cannot create another uid doc', create('user', 'users/uid-fresh', signupUser(), undefined), false);
   expect('user', 'signup: fresh uid creates pending users doc allowed', fsEngine.checkCreate('users/uid-fresh', signupUser(), { auth: signupAuth, now: NOW2, docs: D }).allowed, true);
@@ -961,6 +1006,274 @@ function runFsSimulation(fsEngine) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
+   PART 3. 10-tier grades + post visibility + grade names + bulk ops (#17510/#17523/#17537/#17597)
+   ═══════════════════════════════════════════════════════════════════════ */
+function runGradeMatrixSimulation(fsEngine) {
+  const NOWG = Date.now();
+  const BASE = buildFsSeed().docs;
+  const mk = (extra) => Object.assign(clone(BASE['posts/p1']), { authorUid: 'uid-admin', authorName: 'Admin', viewCount: 0, copyCount: 0, createdAt: T0, updatedAt: T0, minGrade: 1 }, extra || {});
+  const D = clone(BASE);
+  D['posts/g1'] = mk({ minGrade: 1 });
+  D['posts/g3'] = mk({ minGrade: 3 });
+  D['posts/g5'] = mk({ minGrade: 5 });
+  D['posts/g8'] = mk({ minGrade: 8 });
+  D['posts/g9'] = mk({ minGrade: 9 });
+  D['posts/g10'] = mk({ minGrade: 10 });
+  D['posts/g5-del'] = mk({ minGrade: 5, deleted: true, deletedAt: T0, deletedBy: 'uid-admin' });
+  D['posts/g-legacy'] = mk({}); delete D['posts/g-legacy'].minGrade; // legacy doc without minGrade
+  D['posts/auth-g3'] = mk({ authorUid: 'uid-g3', authorName: 'G3 Kid', minGrade: 3 });
+  D['posts/auth-g5'] = mk({ authorUid: 'uid-g5', authorName: 'G5 Kid', minGrade: 5 });
+  D['posts/auth-user'] = mk({ authorUid: 'uid-user', authorName: 'User Kid', minGrade: 1 });
+  ['uid-g2', 'uid-g3', 'uid-g5', 'uid-g8', 'uid-user'].forEach((u) => { D['shareQuota/' + u + '/days/' + TODAY] = { count: 1 }; });
+
+  const AUTH = {
+    anon: null,
+    pending: { uid: 'uid-pending', token: { email: EMAILS['uid-pending'] } },
+    user: { uid: 'uid-user', token: { email: EMAILS['uid-user'] } },
+    banned: { uid: 'uid-banned', token: { email: EMAILS['uid-banned'] } },
+    subadmin: { uid: 'uid-sub', token: { email: EMAILS['uid-sub'] } },
+    subadmin2: { uid: 'uid-sub2', token: { email: EMAILS['uid-sub2'] } },
+    admin: { uid: 'uid-admin', token: { email: EMAILS['uid-admin'] } },
+    admin2: { uid: 'uid-admin2', token: { email: EMAILS['uid-admin2'] } },
+    g2: { uid: 'uid-g2', token: { email: EMAILS['uid-g2'] } },
+    g3: { uid: 'uid-g3', token: { email: EMAILS['uid-g3'] } },
+    g5: { uid: 'uid-g5', token: { email: EMAILS['uid-g5'] } },
+    g8: { uid: 'uid-g8', token: { email: EMAILS['uid-g8'] } },
+  };
+  const ctx = (roleKey, docsOverride, now) => ({ auth: AUTH[roleKey], now: now || NOWG, docs: docsOverride || D });
+  const get = (roleKey, p, docs) => fsEngine.checkGet(p, ctx(roleKey, docs)).allowed;
+  const list = (roleKey, colPath, docs) => {
+    const d = docs || D;
+    const prefix = colPath + '/';
+    const keys = Object.keys(d).filter((p) => p.indexOf(prefix) === 0 && p.slice(prefix.length).indexOf('/') < 0);
+    const arr = keys.map((p) => ({ __id: p.split('/').pop(), data: d[p] }));
+    return fsEngine.checkList(colPath, arr, ctx(roleKey, d)).allowed;
+  };
+  const create = (roleKey, p, data, docs) => fsEngine.checkCreate(p, data, ctx(roleKey, docs)).allowed;
+  const update = (roleKey, p, after, docs) => { const d = docs || D; return fsEngine.checkUpdate(p, d[p], after, ctx(roleKey, d)).allowed; };
+  const del = (roleKey, p, docs) => { const d = docs || D; return fsEngine.checkDelete(p, d[p], ctx(roleKey, d)).allowed; };
+  function expect(roleKey, name, actual, expected) {
+    check('[' + roleKey + '] ' + name, actual === expected, 'expected ' + expected + ' got ' + actual);
+  }
+  const edit = (obj, patch) => Object.assign({}, clone(obj), patch);
+  const G = D;
+  const rules = () => G['siteControl/state'].updatedBy;
+  void rules;
+  const mkControl = (extra) => Object.assign({ readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 3, maintenanceMessage: '', updatedAt: NOWG, updatedBy: 'uid-admin' }, extra || {});
+  const gnames = (uid, extra) => {
+    const names = {};
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].forEach((k) => { names[k] = { en: 'Level ' + k, ko: '레벨 ' + k }; });
+    return Object.assign({ names: names, updatedAt: NOWG, updatedBy: uid || 'uid-admin' }, extra || {});
+  };
+  const gnEdit = (fn) => { const g = gnames('uid-admin', { updatedAt: NOWG + 1 }); fn(g); return g; };
+
+  const mkPost = (authorUid, extra) => edit(G['posts/g1'], Object.assign({ authorUid: authorUid, authorName: 'Tester', viewCount: 0, copyCount: 0, createdAt: NOWG, updatedAt: NOWG, minGrade: 1 }, extra || {}));
+  const mkLink = (creatorUid, extra) => Object.assign({ creatorUid: creatorUid, postId: 'g1', createdAt: NOWG, deleted: false, deletedAt: 0, deletedBy: '', clickCount: 0, quotaDate: TODAY }, extra || {});
+  const mkViewLog = (extra) => Object.assign({ postId: 'g1', postTitle: 'Title', shareId: '', viewedAt: NOWG, userAgent: 'Mozilla/5.0 Test', cookieId: 'cookie-abc-12345' }, extra || {});
+  const mkCodeLog = (extra) => Object.assign({ postId: 'g1', postTitle: 'Title', code: 'bcdedit /enum', shell: 'cmd', recoveryOption: 'none', recoveryCode: '', copiedAt: NOWG, userAgent: 'Mozilla/5.0 Test', cookieId: 'cookie-abc-12345' }, extra || {});
+  const gradeUser = (uid, grade, patch) => edit(D['users/' + uid], Object.assign({ grade: grade }, patch || {}));
+
+  /* ── A. grade model: role-fixed 10/9, regular 1..8, only admin writes ── */
+  setGroup('fs:grades:model');
+  // admin sets regular user grade 1..8
+  expect('admin', 'admin sets regular user grade 3', update('admin', 'users/uid-g2', gradeUser('uid-g2', 3)), true);
+  expect('admin', 'admin sets regular user grade 8', update('admin', 'users/uid-g2', gradeUser('uid-g2', 8)), true);
+  expect('admin', 'admin sets regular user grade 1', update('admin', 'users/uid-g2', gradeUser('uid-g2', 1)), true);
+  expect('admin', 'admin sets regular user grade 9 DENIED', update('admin', 'users/uid-g2', gradeUser('uid-g2', 9)), false);
+  expect('admin', 'admin sets regular user grade 10 DENIED', update('admin', 'users/uid-g2', gradeUser('uid-g2', 10)), false);
+  expect('admin', 'admin sets regular user grade 0 DENIED', update('admin', 'users/uid-g2', gradeUser('uid-g2', 0)), false);
+  expect('admin', 'admin sets regular user grade 11 DENIED', update('admin', 'users/uid-g2', gradeUser('uid-g2', 11)), false);
+  expect('admin', 'admin sets regular user grade 1.5 (non-int) DENIED', update('admin', 'users/uid-g2', gradeUser('uid-g2', 1.5)), false);
+  expect('admin', 'admin sets regular user grade "3" (string) DENIED', update('admin', 'users/uid-g2', gradeUser('uid-g2', '3')), false);
+  expect('admin', 'admin sets regular user grade 4 + displayName in one write allowed', update('admin', 'users/uid-g2', edit(gradeUser('uid-g2', 4), { displayName: 'G2 Pro' })), true);
+  expect('admin', 'admin sets grade on legacy user doc lacking grade (uid-pending) allowed', update('admin', 'users/uid-pending', edit(D['users/uid-pending'], { grade: 4 })), true);
+  expect('admin', 'admin edits regular user displayName leaving grade unchanged allowed', update('admin', 'users/uid-g2', edit(D['users/uid-g2'], { displayName: 'Renamed Kid' })), true);
+  expect('admin', 'admin create user doc with grade 5 allowed (admin full power)', create('admin', 'users/uid-newbyadmin', edit(D['users/uid-user'], { email: 'newbyadmin@wm.test', grade: 5 })), true);
+  // staff grades fixed 10 / 9
+  expect('admin', 'admin cannot change another admin grade 10 -> 3 DENIED', update('admin', 'users/uid-admin2', edit(D['users/uid-admin2'], { grade: 3 })), false);
+  expect('admin', 'admin cannot change own admin grade 10 -> 3 DENIED', update('admin', 'users/uid-admin', edit(D['users/uid-admin'], { grade: 3 })), false);
+  expect('admin', 'admin cannot set admin target grade 9 DENIED', update('admin', 'users/uid-other-admin', edit(D['users/uid-other-admin'], { grade: 9 })), false);
+  expect('admin', 'admin editing admin displayName while keeping grade 10 allowed', update('admin', 'users/uid-admin2', edit(D['users/uid-admin2'], { displayName: 'Admin Two X' })), true);
+  expect('admin', 'admin cannot change subadmin grade 9 -> 3 DENIED', update('admin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 3 })), false);
+  expect('admin', 'admin cannot change subadmin grade 9 -> 10 DENIED', update('admin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 10 })), false);
+  expect('admin', 'admin sets subadmin grade to its fixed 9 allowed (no-op)', update('admin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 9 })), true);
+  expect('admin', 'admin sets subadmin grade 9 + displayName allowed', update('admin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 9, displayName: 'Sub Kid Pro' })), true);
+  // subadmin can NEVER write grade (#17597: only admin changes grades)
+  expect('subadmin', 'subadmin sets regular user grade 3 DENIED (only admin changes grades)', update('subadmin', 'users/uid-g2', edit(D['users/uid-g2'], { grade: 3 })), false);
+  expect('subadmin', 'subadmin sets regular user grade + approve in one write DENIED', update('subadmin', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedBy: 'uid-sub', approvedAt: NOWG, grade: 5 })), false);
+  expect('subadmin', 'subadmin sets own subadmin grade 3 DENIED', update('subadmin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 3 })), false);
+  expect('subadmin', 'subadmin approve regular user without touching grade still allowed', update('subadmin', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedBy: 'uid-sub', approvedAt: NOWG })), true);
+  expect('subadmin', 'subadmin sets regular user grade 9 DENIED', update('subadmin', 'users/uid-g2', edit(D['users/uid-g2'], { grade: 9 })), false);
+  // regular user can never change their own grade
+  expect('g2', 'user changes own grade 2 -> 8 DENIED', update('g2', 'users/uid-g2', edit(D['users/uid-g2'], { grade: 8 })), false);
+  expect('g2', 'user changes own grade together with lang DENIED', update('g2', 'users/uid-g2', edit(D['users/uid-g2'], { grade: 8, lang: 'ko' })), false);
+  expect('user', 'user (grade 1) changes own grade -> 8 DENIED', update('user', 'users/uid-user', edit(D['users/uid-user'], { grade: 8 })), false);
+  expect('user', 'user sets someone else grade DENIED', update('user', 'users/uid-other', edit(D['users/uid-other'], { grade: 8 })), false);
+  expect('g2', 'user own lang update still allowed (grade untouched)', update('g2', 'users/uid-g2', edit(D['users/uid-g2'], { lang: 'ko' })), true);
+  expect('user', 'legacy user (no grade field) self lang update allowed', update('user', 'users/uid-user', edit((() => { const u = clone(D['users/uid-user']); delete u.grade; return u; })(), { lang: 'ko' }), Object.assign(clone(D), { 'users/uid-user': (() => { const u = clone(D['users/uid-user']); delete u.grade; return u; })() })), true);
+  expect('pending', 'pending user cannot set own grade on signup-style update DENIED', update('pending', 'users/uid-pending', edit(D['users/uid-pending'], { grade: 8 })), false);
+  // signup create forces grade 1
+  const signupAuth = { uid: 'uid-fresh', token: { email: 'fresh@wm.test' } };
+  const signupUser = (patch) => edit({
+    email: 'fresh@wm.test', displayName: 'Fresh Kid', status: 'pending', lang: 'ko',
+    restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 },
+    createdAt: NOWG, lastSeenAt: NOWG, lastUserAgent: 'Mozilla/5.0 Test', approvedBy: '', approvedAt: 0, grade: 1,
+  }, patch || {});
+  const signupCreate = (patch, docs) => fsEngine.checkCreate('users/uid-fresh', signupUser(patch), { auth: signupAuth, now: NOWG, docs: docs || D }).allowed;
+  expect('user', 'signup create with grade 1 allowed', signupCreate(), true);
+  expect('user', 'signup create with grade 3 DENIED', signupCreate({ grade: 3 }), false);
+  expect('user', 'signup create with grade 8 DENIED', signupCreate({ grade: 8 }), false);
+  expect('user', 'signup create with grade 9 DENIED', signupCreate({ grade: 9 }), false);
+  expect('user', 'signup create with grade 10 DENIED', signupCreate({ grade: 10 }), false);
+  expect('user', 'signup create with grade 0 DENIED', signupCreate({ grade: 0 }), false);
+  expect('user', 'signup create with grade "1" (string) DENIED', signupCreate({ grade: '1' }), false);
+  expect('user', 'signup create WITHOUT grade field DENIED', (() => { const u = signupUser(); delete u.grade; return fsEngine.checkCreate('users/uid-fresh', u, { auth: signupAuth, now: NOWG, docs: D }).allowed; })(), false);
+  expect('user', 'signup create (auto-approved) with grade 1 allowed', signupCreate({ status: 'approved', approvedAt: NOWG }, edit(D, { 'siteControl/state': mkControl({ autoApproveSignup: true }) })), true);
+
+  /* ── B. post visibility read matrix ── */
+  setGroup('fs:grades:read');
+  const readerGrade = { anon: 1, pending: 1, user: 1, g2: 2, g3: 3, g5: 5, g8: 8, subadmin: 9, admin: 10 };
+  const postGrades = { 'posts/g1': 1, 'posts/g3': 3, 'posts/g5': 5, 'posts/g8': 8, 'posts/g9': 9, 'posts/g10': 10 };
+  Object.keys(readerGrade).forEach((rk) => {
+    Object.keys(postGrades).forEach((pp) => {
+      const g = postGrades[pp];
+      const rg = readerGrade[rk];
+      const allowed = (rk === 'admin') || (rk === 'subadmin' ? rg >= g : rg >= g);
+      expect(rk, 'read ' + pp + ' (minGrade ' + g + ') ' + (allowed ? 'allowed' : 'DENIED'), get(rk, pp), allowed);
+    });
+  });
+  expect('g2', 'grade 2 reads legacy post without minGrade (default 1) allowed', get('g2', 'posts/g-legacy'), true);
+  expect('anon', 'anon reads legacy post without minGrade (default 1) allowed', get('anon', 'posts/g-legacy'), true);
+  expect('g5', 'grade 5 denied reading soft-deleted minGrade-5 post', get('g5', 'posts/g5-del'), false);
+  expect('subadmin', 'subadmin reads soft-deleted post (moderation) allowed', get('subadmin', 'posts/g5-del'), true);
+  expect('admin', 'admin reads soft-deleted minGrade-10 post allowed', get('admin', 'posts/g10'), true);
+  const lockDocs = edit(D, { 'siteControl/state': mkControl({ lockdown: true }) });
+  expect('g5', 'grade 5 denied reading minGrade-1 post during lockdown', get('g5', 'posts/g1', lockDocs), false);
+  expect('subadmin', 'subadmin reads during lockdown allowed (existing gate)', get('subadmin', 'posts/g9', lockDocs), true);
+  expect('admin', 'admin reads minGrade-10 post during lockdown allowed (bypass)', get('admin', 'posts/g10', lockDocs), true);
+  // list: all docs visible to the reader passes, any higher-grade doc in the result denies
+  const onlyG3 = (() => { const dd = clone(D); ['g1', 'g5', 'g8', 'g9', 'g10', 'g5-del', 'p2-del'].forEach((k) => delete dd['posts/' + k]); delete dd['posts/g-legacy']; ['auth-g5'].forEach((k) => delete dd['posts/' + k]); return dd; })();
+  expect('g3', 'grade 3 lists only minGrade <= 3 posts allowed', list('g3', 'posts', onlyG3), true);
+  expect('g3', 'grade 3 list including a minGrade-5 post DENIED', list('g3', 'posts', D), false);
+  expect('g2', 'grade 2 list including minGrade-3 post DENIED', list('g2', 'posts', onlyG3), false);
+  expect('subadmin', 'subadmin list including minGrade-9 post (no minGrade-10) allowed', list('subadmin', 'posts', (() => { const dd = clone(D); delete dd['posts/g10']; return dd; })()), true);
+  expect('subadmin', 'subadmin list including minGrade-10 post DENIED', list('subadmin', 'posts', D), false);
+  expect('admin', 'admin lists all posts including minGrade-10 and deleted allowed (bypass)', list('admin', 'posts', D), true);
+  expect('g3', 'viewCount +1 on minGrade-5 post by grade-3 user DENIED', update('g3', 'posts/g5', edit(D['posts/g5'], { viewCount: 1 })), false);
+  expect('g5', 'viewCount +1 on minGrade-5 post by grade-5 user allowed', update('g5', 'posts/g5', edit(D['posts/g5'], { viewCount: 1 })), true);
+  expect('admin', 'admin viewCount +1 on minGrade-10 post allowed', update('admin', 'posts/g10', edit(D['posts/g10'], { viewCount: 1 })), true);
+
+  /* ── C. author create / edit visibility caps ── */
+  setGroup('fs:grades:author');
+  expect('g3', 'grade 3 creates post with minGrade 3 allowed', create('g3', 'posts/p-new', mkPost('uid-g3', { minGrade: 3 })), true);
+  expect('g3', 'grade 3 creates post with minGrade 1 allowed', create('g3', 'posts/p-new', mkPost('uid-g3', { minGrade: 1 })), true);
+  expect('g3', 'grade 3 creates post with minGrade 4 DENIED', create('g3', 'posts/p-new', mkPost('uid-g3', { minGrade: 4 })), false);
+  expect('g3', 'grade 3 creates post with minGrade 8 DENIED', create('g3', 'posts/p-new', mkPost('uid-g3', { minGrade: 8 })), false);
+  expect('g3', 'grade 3 creates post with minGrade 10 DENIED', create('g3', 'posts/p-new', mkPost('uid-g3', { minGrade: 10 })), false);
+  expect('g3', 'grade 3 creates post WITHOUT minGrade DENIED (required key)', create('g3', 'posts/p-new', (() => { const p = mkPost('uid-g3'); delete p.minGrade; return p; })()), false);
+  expect('g3', 'grade 3 creates post with minGrade 0 DENIED', create('g3', 'posts/p-new', mkPost('uid-g3', { minGrade: 0 })), false);
+  expect('g3', 'grade 3 creates post with minGrade 11 DENIED', create('g3', 'posts/p-new', mkPost('uid-g3', { minGrade: 11 })), false);
+  expect('g3', 'grade 3 creates post with minGrade 1.5 DENIED', create('g3', 'posts/p-new', mkPost('uid-g3', { minGrade: 1.5 })), false);
+  expect('g3', 'grade 3 creates post with minGrade "2" DENIED', create('g3', 'posts/p-new', mkPost('uid-g3', { minGrade: '2' })), false);
+  expect('user', 'grade 1 user creates post with minGrade 1 allowed', create('user', 'posts/p-new', mkPost('uid-user', { minGrade: 1 })), true);
+  expect('user', 'grade 1 user creates post with minGrade 2 DENIED', create('user', 'posts/p-new', mkPost('uid-user', { minGrade: 2 })), false);
+  expect('subadmin', 'subadmin author creates post with minGrade 9 allowed', create('subadmin', 'posts/p-sub', mkPost('uid-sub', { minGrade: 9 })), true);
+  expect('subadmin', 'subadmin author creates post with minGrade 10 DENIED', create('subadmin', 'posts/p-sub', mkPost('uid-sub', { minGrade: 10 })), false);
+  expect('admin', 'admin creates post with minGrade 10 allowed', create('admin', 'posts/p-a10', mkPost('uid-admin', { minGrade: 10 })), true);
+  expect('admin', 'admin creates post WITHOUT minGrade allowed (admin bypass, full power)', create('admin', 'posts/p-a-nomg', (() => { const p = mkPost('uid-admin'); delete p.minGrade; return p; })()), true);
+  // author edits own post
+  expect('g3', 'author grade 3 edits own post keeping minGrade 3 allowed', update('g3', 'posts/auth-g3', edit(D['posts/auth-g3'], { title_en: 'Edited', updatedAt: NOWG })), true);
+  expect('g3', 'author grade 3 lowers own post minGrade 3 -> 1 allowed', update('g3', 'posts/auth-g3', edit(D['posts/auth-g3'], { minGrade: 1, updatedAt: NOWG })), true);
+  expect('g3', 'author grade 3 raises own post minGrade 3 -> 4 DENIED', update('g3', 'posts/auth-g3', edit(D['posts/auth-g3'], { minGrade: 4, updatedAt: NOWG })), false);
+  expect('g3', 'author grade 3 raises own post minGrade 3 -> 10 DENIED', update('g3', 'posts/auth-g3', edit(D['posts/auth-g3'], { minGrade: 10, updatedAt: NOWG })), false);
+  expect('g3', 'author grade 3 edits another user post DENIED', update('g3', 'posts/auth-user', edit(D['posts/auth-user'], { title_en: 'Hacked', updatedAt: NOWG })), false);
+  expect('g3', 'author cannot change minGrade through the soft-delete branch DENIED', update('g3', 'posts/auth-g3', edit(D['posts/auth-g3'], { deleted: true, deletedAt: NOWG, deletedBy: 'uid-g3', updatedAt: NOWG, minGrade: 1 })), false);
+  expect('g3', 'author soft delete own post (minGrade unchanged) allowed', update('g3', 'posts/auth-g3', edit(D['posts/auth-g3'], { deleted: true, deletedAt: NOWG, deletedBy: 'uid-g3', updatedAt: NOWG })), true);
+  const g5Lowered = edit(D, { 'users/uid-g5': edit(D['users/uid-g5'], { grade: 3 }) });
+  expect('g5', 'author whose grade was lowered to 3 can no longer read own minGrade-5 post', get('g5', 'posts/auth-g5', g5Lowered), false);
+  expect('g5', 'author whose grade was lowered to 3 cannot edit keeping minGrade 5 DENIED', update('g5', 'posts/auth-g5', edit(D['posts/auth-g5'], { title_en: 'Still mine', updatedAt: NOWG }), g5Lowered), false);
+  expect('g5', 'author whose grade was lowered can edit after lowering minGrade to 3 allowed', update('g5', 'posts/auth-g5', edit(D['posts/auth-g5'], { title_en: 'Still mine', minGrade: 3, updatedAt: NOWG }), g5Lowered), true);
+  expect('subadmin', 'subadmin staff soft-delete branch cannot change minGrade DENIED', update('subadmin', 'posts/auth-user', edit(D['posts/auth-user'], { deleted: true, deletedAt: NOWG, deletedBy: 'uid-sub', updatedAt: NOWG, minGrade: 5 })), false);
+  expect('subadmin', 'subadmin soft delete of another post (minGrade unchanged) allowed', update('subadmin', 'posts/g3', edit(D['posts/g3'], { deleted: true, deletedAt: NOWG, deletedBy: 'uid-sub', updatedAt: NOWG })), true);
+  expect('subadmin', 'subadmin cannot edit minGrade via full update on another user post DENIED', update('subadmin', 'posts/g3', edit(D['posts/g3'], { minGrade: 1, updatedAt: NOWG })), false);
+  expect('admin', 'admin sets any post minGrade 1 -> 10 allowed', update('admin', 'posts/g1', edit(D['posts/g1'], { minGrade: 10, updatedAt: NOWG })), true);
+  expect('admin', 'admin sets another user post minGrade 5 allowed', update('admin', 'posts/auth-user', edit(D['posts/auth-user'], { minGrade: 5, updatedAt: NOWG })), true);
+  expect('admin', 'admin sets minGrade 0 DENIED even for admin? (admin bypass allows)', update('admin', 'posts/g1', edit(D['posts/g1'], { minGrade: 0, updatedAt: NOWG })), true);
+  expect('admin', 'admin batch-style update minGrade + updatedAt on read-only + lockdown still allowed', update('admin', 'posts/g5', edit(D['posts/g5'], { minGrade: 3, updatedAt: NOWG }), edit(D, { 'siteControl/state': mkControl({ readOnly: true, lockdown: true }) })), true);
+
+  /* ── D. share links / activity follow the post's grade ── */
+  setGroup('fs:grades:share_activity');
+  expect('g2', 'grade 2 creates share link for minGrade-5 post DENIED', create('g2', 'shareLinks/sh_g2_0001', mkLink('uid-g2', { postId: 'g5' })), false);
+  expect('g2', 'grade 2 creates share link for minGrade-1 post allowed', create('g2', 'shareLinks/sh_g2_0002', mkLink('uid-g2', { postId: 'g1' })), true);
+  expect('g5', 'grade 5 creates share link for minGrade-5 post allowed', create('g5', 'shareLinks/sh_g5_0001', mkLink('uid-g5', { postId: 'g5' })), true);
+  expect('g5', 'grade 5 creates share link for minGrade-8 post DENIED', create('g5', 'shareLinks/sh_g5_0002', mkLink('uid-g5', { postId: 'g8' })), false);
+  expect('subadmin', 'subadmin creates share link for minGrade-9 post allowed', create('subadmin', 'shareLinks/sh_sub_g9_1', mkLink('uid-sub', { postId: 'g9' }), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: { count: 1 } })), true);
+  expect('subadmin', 'subadmin creates share link for minGrade-10 post DENIED', create('subadmin', 'shareLinks/sh_sub_g10_1', mkLink('uid-sub', { postId: 'g10' }), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: { count: 1 } })), false);
+  expect('admin', 'admin creates share link for minGrade-10 post allowed (bypass, no quota doc)', create('admin', 'shareLinks/sh_admin_g10_1', mkLink('uid-admin', { postId: 'g10' })), true);
+  expect('g2', 'grade 2 creates share link for missing post DENIED', create('g2', 'shareLinks/sh_g2_0003', mkLink('uid-g2', { postId: 'no-such-post' })), false);
+  expect('g2', 'share link resolution record stays publicly readable', get('anon', 'shareLinks/sh_active_0001'), true);
+  // activity
+  expect('g2', 'grade 2 creates own activity_views allowed', create('g2', 'users/uid-g2/activity_views/v1', mkViewLog({ postId: 'g5' })), true);
+  expect('g2', 'grade 2 creates own activity_codes allowed', create('g2', 'users/uid-g2/activity_codes/c1', mkCodeLog({ postId: 'g5' })), true);
+  expect('g2', 'grade 2 cannot create activity for another user DENIED', create('g2', 'users/uid-g5/activity_views/v1', mkViewLog()), false);
+  expect('subadmin', 'subadmin cannot create activity for a regular user DENIED', create('subadmin', 'users/uid-g2/activity_views/v2', mkViewLog()), false);
+  expect('admin', 'admin creates activity for another user allowed (admin bypass)', create('admin', 'users/uid-g2/activity_views/v3', mkViewLog()), true);
+  expect('admin', 'admin creates activity_codes for another user allowed (admin bypass)', create('admin', 'users/uid-g2/activity_codes/c3', mkCodeLog()), true);
+  expect('user', 'user cannot read another user activity (grade-independent) DENIED', get('user', 'users/uid-g2/activity_views/v1', edit(D, { 'users/uid-g2/activity_views/v1': mkViewLog() })), false);
+
+  /* ── E. grade names (gradeNames/main) ── */
+  setGroup('fs:grades:names');
+  const noGn = D;
+  const withGn = edit(D, { 'gradeNames/main': gnames('uid-admin') });
+  expect('admin', 'admin creates gradeNames/main valid allowed', create('admin', 'gradeNames/main', gnames('uid-admin'), noGn), true);
+  expect('admin', 'admin updates gradeNames/main valid allowed', update('admin', 'gradeNames/main', gnames('uid-admin', { updatedAt: NOWG + 1 }), withGn), true);
+  expect('admin', 'admin update gradeNames missing grade key 10 DENIED', update('admin', 'gradeNames/main', gnEdit((g) => { delete g.names['10']; }), withGn), false);
+  expect('admin', 'admin update gradeNames with 11 entries DENIED', update('admin', 'gradeNames/main', gnEdit((g) => { g.names['11'] = { en: 'X', ko: 'X' }; }), withGn), false);
+  expect('admin', 'admin update gradeNames with EN name > 40 chars DENIED', update('admin', 'gradeNames/main', gnEdit((g) => { g.names['3'].en = 'e'.repeat(41); }), withGn), false);
+  expect('admin', 'admin update gradeNames with KO name > 40 chars DENIED', update('admin', 'gradeNames/main', gnEdit((g) => { g.names['7'].ko = 'k'.repeat(41); }), withGn), false);
+  expect('admin', 'admin update gradeNames entry missing ko DENIED', update('admin', 'gradeNames/main', gnEdit((g) => { delete g.names['4'].ko; }), withGn), false);
+  expect('admin', 'admin update gradeNames entry extra key DENIED', update('admin', 'gradeNames/main', gnEdit((g) => { g.names['4'].extra = 'x'; }), withGn), false);
+  expect('admin', 'admin update gradeNames extra top-level field DENIED', update('admin', 'gradeNames/main', gnEdit((g) => { g.hacked = true; }), withGn), false);
+  expect('admin', 'admin update gradeNames updatedBy mismatch DENIED', update('admin', 'gradeNames/main', gnames('uid-other', { updatedAt: NOWG + 1 }), withGn), false);
+  expect('admin', 'admin update gradeNames updatedAt far future DENIED', update('admin', 'gradeNames/main', gnames('uid-admin', { updatedAt: NOWG + 600000 }), withGn), false);
+  expect('admin', 'admin update gradeNames names as list DENIED', update('admin', 'gradeNames/main', gnEdit((g) => { g.names = ['x']; }), withGn), false);
+  expect('admin', 'admin update gradeNames entry empty strings allowed (means default label)', update('admin', 'gradeNames/main', gnEdit((g) => { g.names['1'] = { en: '', ko: '' }; }), withGn), true);
+  expect('admin', 'admin create gradeNames/other DENIED (only main)', create('admin', 'gradeNames/other', gnames('uid-admin'), noGn), false);
+  expect('admin', 'admin deletes gradeNames/main allowed', del('admin', 'gradeNames/main', withGn), true);
+  expect('subadmin', 'subadmin create gradeNames/main DENIED', create('subadmin', 'gradeNames/main', gnames('uid-sub'), noGn), false);
+  expect('subadmin', 'subadmin update gradeNames/main DENIED', update('subadmin', 'gradeNames/main', gnames('uid-sub', { updatedAt: NOWG + 1 }), withGn), false);
+  expect('subadmin', 'subadmin delete gradeNames/main DENIED', del('subadmin', 'gradeNames/main', withGn), false);
+  expect('user', 'regular user create gradeNames/main DENIED', create('user', 'gradeNames/main', gnames('uid-user'), noGn), false);
+  expect('user', 'regular user update gradeNames/main DENIED', update('user', 'gradeNames/main', gnames('uid-user', { updatedAt: NOWG + 1 }), withGn), false);
+  expect('anon', 'anon read gradeNames/main DENIED', get('anon', 'gradeNames/main', withGn), false);
+  expect('user', 'signed-in user reads gradeNames/main allowed', get('user', 'gradeNames/main', withGn), true);
+  expect('g2', 'signed-in grade-2 user reads gradeNames/main allowed', get('g2', 'gradeNames/main', withGn), true);
+  expect('subadmin', 'subadmin reads gradeNames/main allowed', get('subadmin', 'gradeNames/main', withGn), true);
+  expect('admin', 'admin reads gradeNames/main allowed', get('admin', 'gradeNames/main', withGn), true);
+  expect('user', 'signed-in user lists gradeNames allowed', list('user', 'gradeNames', withGn), true);
+  expect('anon', 'anon lists gradeNames DENIED', list('anon', 'gradeNames', withGn), false);
+
+  /* ── F. admin bypass sweep over every graded surface ── */
+  setGroup('fs:grades:bypass');
+  const crippled = (() => {
+    const dd = clone(D);
+    dd['users/uid-admin'] = edit(D['users/uid-admin'], {
+      status: 'pending', approvedBy: '', approvedAt: 0,
+      restrictions: { canCreate: false, canShare: false, canEditOwn: false, banned: true, timeoutUntil: NOWG + 3600000 },
+      grade: 10,
+    });
+    dd['siteControl/state'] = mkControl({ readOnly: true, lockdown: true, dailyShareLimit: 0 });
+    return dd;
+  })();
+  expect('admin', 'crippled admin reads minGrade-10 post', get('admin', 'posts/g10', crippled), true);
+  expect('admin', 'crippled admin lists all graded posts', list('admin', 'posts', crippled), true);
+  expect('admin', 'crippled admin sets a user grade', update('admin', 'users/uid-g2', gradeUser('uid-g2', 6), crippled), true);
+  expect('admin', 'crippled admin writes gradeNames', update('admin', 'gradeNames/main', gnames('uid-admin', { updatedAt: NOWG + 1 }), edit(crippled, { 'gradeNames/main': gnames('uid-admin') })), true);
+  expect('admin', 'crippled admin creates share link for minGrade-10 post', create('admin', 'shareLinks/sh_admin_crip_g10', mkLink('uid-admin', { postId: 'g10' }), crippled), true);
+  expect('admin', 'crippled admin reads gradeNames', get('admin', 'gradeNames/main', edit(crippled, { 'gradeNames/main': gnames('uid-admin') })), true);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
    MAIN
    ═══════════════════════════════════════════════════════════════════════ */
 function main() {
@@ -971,7 +1284,7 @@ function main() {
   try { fsRaw = fs.readFileSync(FS_PATH, 'utf8'); } catch (e) { console.log('!! cannot read Firestore rules: ' + e.message); }
 
   const fsInfo = checkFirestoreGrammar(fsRaw);
-  if (fsInfo.engine) runFsSimulation(fsInfo.engine);
+  if (fsInfo.engine) { runFsSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); }
 
   console.log('\n── Results by group ──');
   Object.keys(groups).forEach((g) => {

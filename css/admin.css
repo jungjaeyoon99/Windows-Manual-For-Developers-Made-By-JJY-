@@ -50,12 +50,12 @@ button { font-family: inherit; cursor: pointer; }
 .side-brand img { border-radius: 10px; box-shadow: 0 0 0 1px rgba(88,166,255,.25), 0 0 14px rgba(88,166,255,.25); }
 .side-brand b { display: block; font-size: 14px; color: var(--text-strong); line-height: 1.2; }
 .side-brand small { color: var(--muted); font-size: 11px; }
-.side-nav { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; flex: 1 1 auto; }
+.side-nav { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: 1 1 auto; }
 .side-item {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   background: transparent; border: 1px solid transparent; color: var(--muted);
-  padding: 10px 11px; border-radius: 9px; font-size: 13px; font-weight: 600; transition: all .12s;
-  min-height: 40px;
+  padding: 8px 11px; border-radius: 9px; font-size: 13px; font-weight: 600; transition: all .12s;
+  min-height: 36px;
 }
 .side-item:hover { color: var(--text-strong); background: var(--bg3); }
 .side-item.active { color: var(--text-strong); background: var(--accent-soft); border-color: rgba(88,166,255,.35); box-shadow: inset 3px 0 0 var(--accent); }
@@ -234,3 +234,20 @@ table.xl-tbl th, table.xl-tbl td { padding: 5px 4px; vertical-align: middle; }
 #auditTable .log-action { display: inline-block; margin-top: 3px; color: #79c0ff; }
 #auditTable .badge + .log-action { margin-left: 4px; }
 #auditTable .act-snippet { word-break: break-word; }
+
+/* ── 10-tier grades, visibility & bulk admin actions (#17510/#17523/#17537/#17597/#17618) ── */
+.bulk-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; padding: 8px 12px; margin-bottom: 12px; }
+.bulk-bar .bulk-count { color: var(--text-strong); font-weight: 700; font-size: 12.5px; }
+.bulk-bar .bulk-hint { font-size: 11.5px; opacity: .9; }
+.bulk-field { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.bulk-field select { width: auto; padding: 4px 8px; font-size: 12px; border-radius: 7px; }
+.sel-col { width: 30px; text-align: center; }
+.sel-col input[type="checkbox"], .sel-cb { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+.locked-sel { opacity: .55; font-size: 12px; }
+.grade-select { width: auto; min-width: 128px; padding: 4px 7px; font-size: 12px; border-radius: 7px; }
+.badge.grade { background: rgba(188,140,255,.12); color: var(--purple); border-color: rgba(188,140,255,.4); }
+.vis-cell { white-space: nowrap; }
+.vis-cell .grade-select { margin-left: 6px; }
+#gradesTable input[type="text"] { padding: 5px 8px; font-size: 12.5px; }
+#gradesTable td { vertical-align: middle; }
+xl-tbl select.xl-in[data-xcol="grade"] { min-width: 112px; width: 112px; }

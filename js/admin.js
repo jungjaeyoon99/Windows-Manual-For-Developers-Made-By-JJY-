@@ -129,7 +129,37 @@
       'adm.aud.from': 'From', 'adm.aud.to': 'To', 'adm.aud.clear': 'Clear filters', 'adm.aud.refresh': '⟳ Refresh logs',
       'adm.aud.count': 'Showing {n} of {m} entries', 'adm.aud.empty': 'No audit logs match the current filters.', 'adm.aud.loading': 'Loading audit logs…',
       'adm.aud.colTime': 'Time', 'adm.aud.colActor': 'Actor', 'adm.aud.colAction': 'Action', 'adm.aud.colTarget': 'Target', 'adm.aud.colMeta': 'Meta', 'adm.aud.colActions': 'Actions',
-      'adm.aud.immutable': 'Immutable', 'adm.aud.filterActor': 'Actor', 'adm.aud.filterType': 'Action category'
+      'adm.aud.immutable': 'Immutable', 'adm.aud.filterActor': 'Actor', 'adm.aud.filterType': 'Action category',
+      'adm.nav.grades': 'Grades',
+      'adm.grades.title': 'Grade System (10 tiers)', 'adm.grades.hint': 'Admin is fixed at Grade 10 and Sub-admin at Grade 9 — neither can be changed. Regular users are assigned Grades 1–8 by an admin (new signups start at Grade 1). Set the display name of each grade; it appears in the user’s account settings, the Users table, graders and posts (e.g. “Grade 3+”). Empty names fall back to the defaults.',
+      'adm.grades.grade': 'Grade', 'adm.grades.en': 'Name (EN)', 'adm.grades.ko': 'Name (KO)', 'adm.grades.placeholder': 'default: {name}',
+      'adm.grades.fixedAdmin': 'Admin · fixed Grade 10', 'adm.grades.fixedSubadmin': 'Sub-admin · fixed Grade 9', 'adm.grades.readOnly': '1–8 · assigned by admin',
+      'adm.grades.save': 'Save names', 'adm.grades.saved': 'Saved grade names.', 'adm.grades.errLen': 'Grade names must be at most 40 characters.', 'adm.grades.unsaved': 'Unsaved changes',
+      'adm.col.grade': 'Grade', 'adm.col.visibility': 'Visibility',
+      'adm.grade.user': 'Grade {g} · {name}', 'adm.grade.num': '{g} · {name}',
+      'adm.grade.saved': 'Grade saved: {email} → {g} · {name}', 'adm.grade.failed': 'Could not change the grade.', 'adm.grade.adminOnly': 'Only an admin can change grades.',
+      'adm.grade.lockedNote': 'Admin / Sub-admin grades are fixed (10 / 9) and cannot be changed.',
+      'adm.sel.count': '{n} selected', 'adm.sel.all': 'Select all visible', 'adm.sel.none': 'Clear selection',
+      'adm.bulk.title': 'Bulk actions', 'adm.bulk.hint': 'Every bulk action asks for your admin password (re-auth) before it is applied.',
+      'adm.bulk.setGrade': 'Set grade', 'adm.bulk.apply': 'Apply', 'adm.bulk.none': 'Select at least one row first.',
+      'adm.reauth.bulkTitle': 'Confirm password to apply bulk action', 'adm.reauth.bulkText': 'Bulk changes apply to every selected item at once. Enter your admin password to re-authenticate.',
+      'adm.reauth.confirmApply': 'Re-authenticate & apply', 'adm.reauth.wrongBulk': 'Wrong password. Nothing was changed.', 'adm.reauth.wrongDelete': 'Wrong password. Nothing was deleted.',
+      'adm.bulk.user.statusApproved': 'Approve selected', 'adm.bulk.user.statusRejected': 'Reject selected', 'adm.bulk.user.statusPending': 'Set selected to pending',
+      'adm.bulk.user.gradeDone': 'Set {n} user(s) to {g} · {name}.', 'adm.bulk.user.statusDone': 'Updated status for {n} user(s).',
+      'adm.bulk.user.summaryGrade': 'Set grade → {g} · {name} · {n} user(s)', 'adm.bulk.user.summaryStatus': 'Status → {s} · {n} user(s)',
+      'adm.posts.bulkGrade': 'Set visibility grade', 'adm.posts.gradeBadge': 'Grade {n}+', 'adm.posts.bulkGradeBtn': 'Apply grade',
+      'adm.posts.bulkDone': 'Set visibility to Grade {g}+ for {n} post(s).', 'adm.posts.gradeSet': 'Visibility saved: Grade {g}+', 'adm.posts.gradeFailed': 'Could not change visibility.',
+      'adm.posts.backfill': 'Backfill missing minGrade → 1 ({n})', 'adm.posts.backfillDone': 'Backfilled {n} post(s) to Grade 1.',
+      'adm.posts.bulkSoft': 'Soft delete selected', 'adm.posts.bulkSoftDone': 'Soft-deleted {n} post(s).',
+      'adm.posts.summaryGrade': 'Visibility → Grade {g}+ · {n} post(s)', 'adm.posts.summarySoft': 'Soft delete · {n} post(s)',
+      'adm.posts.summaryBackfill': 'Backfill minGrade → 1 · {n} post(s)',
+      'adm.trash.bulkRestore': 'Restore selected', 'adm.trash.bulkGrade': 'Set visibility grade', 'adm.trash.bulkHard': 'Hard delete selected',
+      'adm.trash.bulkRestoreDone': 'Restored {n} post(s).', 'adm.trash.bulkGradeDone': 'Set visibility to Grade {g}+ for {n} trashed post(s).', 'adm.trash.bulkHardDone': 'Permanently deleted {n} post(s).',
+      'adm.trash.summaryRestore': 'Restore · {n} trashed post(s)', 'adm.trash.summaryGrade': 'Visibility → Grade {g}+ · {n} trashed post(s)', 'adm.trash.summaryHard': 'PERMANENTLY DELETE · {n} trashed post(s)',
+      'adm.act.bulkSoft': 'Soft delete selected', 'adm.act.bulkRestore': 'Restore selected', 'adm.act.bulkHard': 'Hard delete selected',
+      'adm.act.bulkSoftDone': 'Soft-deleted {n} activity entries.', 'adm.act.bulkRestoreDone': 'Restored {n} activity entries.', 'adm.act.bulkHardDone': 'Permanently deleted {n} activity entries.',
+      'adm.act.summarySoft': 'Soft delete · {n} activity entries', 'adm.act.summaryRestore': 'Restore · {n} activity entries', 'adm.act.summaryHard': 'PERMANENTLY DELETE · {n} activity entries',
+      'adm.excel.errGrade': 'Grade must be an integer from 1 to 8.'
     },
     ko: {
       'adm.title': '관리자 콘솔', 'adm.signinSub': '관리자 또는 부관리자 계정으로 로그인하세요.', 'adm.email': '이메일', 'adm.password': '비밀번호', 'adm.signIn': '로그인',
@@ -212,7 +242,37 @@
       'adm.aud.from': '시작일', 'adm.aud.to': '종료일', 'adm.aud.clear': '필터 지우기', 'adm.aud.refresh': '⟳ 로그 새로고침',
       'adm.aud.count': '{m}개 중 {n}개 표시', 'adm.aud.empty': '현재 필터와 일치하는 감사 로그가 없습니다.', 'adm.aud.loading': '감사 로그를 불러오는 중…',
       'adm.aud.colTime': '시각', 'adm.aud.colActor': '행위자', 'adm.aud.colAction': '동작', 'adm.aud.colTarget': '대상', 'adm.aud.colMeta': '메타', 'adm.aud.colActions': '작업',
-      'adm.aud.immutable': '불변', 'adm.aud.filterActor': '행위자', 'adm.aud.filterType': '동작 분류'
+      'adm.aud.immutable': '불변', 'adm.aud.filterActor': '행위자', 'adm.aud.filterType': '동작 분류',
+      'adm.nav.grades': '등급',
+      'adm.grades.title': '10등급 체계', 'adm.grades.hint': '관리자는 10등급, 부관리자는 9등급으로 고정이며 변경할 수 없습니다. 일반 사용자는 관리자가 1~8등급을 지정합니다(신규 가입은 1등급). 각 등급의 표시 이름을 설정하면 사용자 계정 설정, 사용자 표, 게시물(예: “3등급+”)에 표시됩니다. 비워 두면 기본 이름이 사용됩니다.',
+      'adm.grades.grade': '등급', 'adm.grades.en': '이름 (EN)', 'adm.grades.ko': '이름 (KO)', 'adm.grades.placeholder': '기본값: {name}',
+      'adm.grades.fixedAdmin': '관리자 · 10등급 고정', 'adm.grades.fixedSubadmin': '부관리자 · 9등급 고정', 'adm.grades.readOnly': '1~8 · 관리자가 지정',
+      'adm.grades.save': '이름 저장', 'adm.grades.saved': '등급 이름을 저장했습니다.', 'adm.grades.errLen': '등급 이름은 최대 40자까지 입력할 수 있습니다.', 'adm.grades.unsaved': '저장되지 않은 변경',
+      'adm.col.grade': '등급', 'adm.col.visibility': '공개 범위',
+      'adm.grade.user': '{g}등급 · {name}', 'adm.grade.num': '{g} · {name}',
+      'adm.grade.saved': '등급 저장: {email} → {g} · {name}', 'adm.grade.failed': '등급을 변경하지 못했습니다.', 'adm.grade.adminOnly': '등급은 관리자만 변경할 수 있습니다.',
+      'adm.grade.lockedNote': '관리자·부관리자 등급은 고정(10/9)이라 변경할 수 없습니다.',
+      'adm.sel.count': '{n}개 선택됨', 'adm.sel.all': '표시된 항목 전체 선택', 'adm.sel.none': '선택 해제',
+      'adm.bulk.title': '일괄 작업', 'adm.bulk.hint': '모든 일괄 작업은 적용 전에 관리자 비밀번호 재인증이 필요합니다.',
+      'adm.bulk.setGrade': '등급 지정', 'adm.bulk.apply': '적용', 'adm.bulk.none': '먼저 하나 이상 선택하세요.',
+      'adm.reauth.bulkTitle': '일괄 작업 비밀번호 확인', 'adm.reauth.bulkText': '일괄 변경은 선택한 모든 항목에 한 번에 적용됩니다. 비밀번호를 입력해 다시 인증하세요.',
+      'adm.reauth.confirmApply': '재인증 후 적용', 'adm.reauth.wrongBulk': '비밀번호가 틀렸습니다. 아무것도 변경되지 않았습니다.', 'adm.reauth.wrongDelete': '비밀번호가 틀렸습니다. 아무것도 삭제되지 않았습니다.',
+      'adm.bulk.user.statusApproved': '선택 승인', 'adm.bulk.user.statusRejected': '선택 거절', 'adm.bulk.user.statusPending': '선택 대기로',
+      'adm.bulk.user.gradeDone': '{n}명을 {g} · {name}(으)로 설정했습니다.', 'adm.bulk.user.statusDone': '{n}명의 상태를 변경했습니다.',
+      'adm.bulk.user.summaryGrade': '등급 지정 → {g} · {name} · {n}명', 'adm.bulk.user.summaryStatus': '상태 → {s} · {n}명',
+      'adm.posts.bulkGrade': '공개 등급 지정', 'adm.posts.gradeBadge': '{n}등급+', 'adm.posts.bulkGradeBtn': '등급 적용',
+      'adm.posts.bulkDone': '{n}개 게시물의 공개 등급을 {g}등급+로 설정했습니다.', 'adm.posts.gradeSet': '공개 범위 저장: {g}등급+', 'adm.posts.gradeFailed': '공개 범위를 변경하지 못했습니다.',
+      'adm.posts.backfill': 'minGrade 없는 게시물 → 1로 채우기 ({n})', 'adm.posts.backfillDone': '{n}개 게시물에 1등급을 채웠습니다.',
+      'adm.posts.bulkSoft': '선택 소프트 삭제', 'adm.posts.bulkSoftDone': '{n}개 게시물을 소프트 삭제했습니다.',
+      'adm.posts.summaryGrade': '공개 범위 → {g}등급+ · {n}개 게시물', 'adm.posts.summarySoft': '소프트 삭제 · {n}개 게시물',
+      'adm.posts.summaryBackfill': 'minGrade → 1 채우기 · {n}개 게시물',
+      'adm.trash.bulkRestore': '선택 복구', 'adm.trash.bulkGrade': '공개 등급 지정', 'adm.trash.bulkHard': '선택 영구 삭제',
+      'adm.trash.bulkRestoreDone': '{n}개 게시물을 복구했습니다.', 'adm.trash.bulkGradeDone': '휴지통 {n}개 게시물의 공개 등급을 {g}등급+로 설정했습니다.', 'adm.trash.bulkHardDone': '{n}개 게시물을 영구 삭제했습니다.',
+      'adm.trash.summaryRestore': '복구 · 휴지통 게시물 {n}개', 'adm.trash.summaryGrade': '공개 범위 → {g}등급+ · 휴지통 게시물 {n}개', 'adm.trash.summaryHard': '영구 삭제 · 휴지통 게시물 {n}개',
+      'adm.act.bulkSoft': '선택 소프트 삭제', 'adm.act.bulkRestore': '선택 복원', 'adm.act.bulkHard': '선택 영구 삭제',
+      'adm.act.bulkSoftDone': '활동 기록 {n}개를 소프트 삭제했습니다.', 'adm.act.bulkRestoreDone': '활동 기록 {n}개를 복원했습니다.', 'adm.act.bulkHardDone': '활동 기록 {n}개를 영구 삭제했습니다.',
+      'adm.act.summarySoft': '소프트 삭제 · 활동 기록 {n}개', 'adm.act.summaryRestore': '복원 · 활동 기록 {n}개', 'adm.act.summaryHard': '영구 삭제 · 활동 기록 {n}개',
+      'adm.excel.errGrade': '등급은 1~8 사이의 정수여야 합니다.'
     }
   };
   function t(key, vars) {
@@ -231,13 +291,16 @@
     section: 'overview',
     siteControl: { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' },
     taxonomy: { categories: {}, shells: {} },
+    gradeNames: {},
     users: {}, roles: {}, shareLinks: {}, shareQuotaToday: {},
     posts: [], logs: [], fsLoaded: false, seedTotal: null, seedTotalLoading: false,
     activityData: { codes: [], views: [], visits: [], loaded: false }, activityLoading: false,
     myProfile: null, dataUnsubs: [], roleUnsub: null, profileUnsub: null, quotaTimer: null,
     ui: { userFilter: 'all', userQuery: '', postFilter: 'live', postQuery: '', logQuery: '', logPrefix: 'all', permUid: '', usersView: 'list', excelEdits: {}, excelErrors: [], taxDraft: null, taxDirty: false, taxErrors: '',
       actType: 'all', actUser: 'all', actQuery: '', actFrom: '', actTo: '', actShowDeleted: false,
-      logActor: 'all', logFrom: '', logTo: '' },
+      logActor: 'all', logFrom: '', logTo: '',
+      gradeDraft: null, gradeDirty: false, gradeError: '',
+      userSel: {}, userBulkGrade: 1, postSel: {}, postBulkGrade: 1, trashSel: {}, trashBulkGrade: 1, actSel: {} },
     listenersAttached: false,
     booted: false,
     lastUid: null
@@ -259,7 +322,7 @@
       { id: 'tool', en: 'Tool', ko: '도구' }
     ]
   };
-  const ALL_SECTIONS = ['overview', 'users', 'permissions', 'posts', 'shares', 'sitecontrol', 'activity', 'audit', 'trash', 'seed', 'taxonomy'];
+  const ALL_SECTIONS = ['overview', 'users', 'permissions', 'posts', 'shares', 'sitecontrol', 'activity', 'audit', 'trash', 'seed', 'taxonomy', 'grades'];
   const SUBADMIN_SECTIONS = ['users', 'posts'];
 
   /* ── taxonomy helpers (same merge rules as js/app.js) ── */
@@ -304,6 +367,49 @@
       state.ui.taxDraft = { categories: taxMerged('categories'), shells: taxMerged('shells') };
     }
     return state.ui.taxDraft;
+  }
+
+  /* ── 10-tier grade helpers (admin 10 / subadmin 9 fixed, regular users 1..8, missing = 1) ── */
+  function defaultGradeName(n, lang) {
+    const l = lang || state.lang;
+    if (l === 'ko') return n === 10 ? '관리자' : n === 9 ? '부관리자' : n + '등급';
+    return n === 10 ? 'Admin' : n === 9 ? 'Sub-admin' : 'Grade ' + n;
+  }
+  function gradeNameOf(n, lang) {
+    const e = state.gradeNames && state.gradeNames[String(n)];
+    const l = lang || state.lang;
+    if (e && typeof e === 'object') {
+      const v = l === 'ko' ? (e.ko || e.en) : (e.en || e.ko);
+      if (v) return v;
+    }
+    return defaultGradeName(n, l);
+  }
+  function userGrade(u, uid) {
+    const r = roleOfUid(uid);
+    if (r === 'admin') return 10;
+    if (r === 'subadmin') return 9;
+    const raw = u ? u.grade : null;
+    const g = (raw === undefined || raw === null || raw === '') ? 1 : Number(raw);
+    return (Number.isInteger(g) && g >= 1 && g <= 8) ? g : 1;
+  }
+  function gradeOf(profile, role) {
+    if (role === 'admin') return 10;
+    if (role === 'subadmin') return 9;
+    const raw = profile ? profile.grade : null;
+    const g = (raw === undefined || raw === null || raw === '') ? 1 : Number(raw);
+    return (Number.isInteger(g) && g >= 1 && g <= 8) ? g : 1;
+  }
+  function postMinGrade(p) {
+    const raw = p ? p.minGrade : null;
+    const g = (raw === undefined || raw === null || raw === '') ? 1 : Number(raw);
+    return (Number.isInteger(g) && g >= 1 && g <= 10) ? g : 1;
+  }
+  function gradeLabel(g) { return t('adm.grade.user', { g: g, name: gradeNameOf(g) }); }
+  function gradeNumLabel(g) { return t('adm.grade.num', { g: g, name: gradeNameOf(g) }); }
+  function gradeOptionsHtml(from, to, cur, attrs) {
+    const out = [];
+    for (let n = from; n <= to; n++) out.push('<option value="' + n + '"' + (Number(cur) === n ? ' selected' : '') + '>' + esc(from === 1 && to === 10 ? t('adm.posts.gradeBadge', { n: n }) : gradeNumLabel(n)) + '</option>');
+    return out.join('');
   }
 
   /* ── toast / modal / download ── */
@@ -400,7 +506,9 @@
       detachDataListeners();
       state.user = null; state.role = 'none'; state.profile = null;
       state.users = {}; state.roles = {}; state.shareLinks = {}; state.shareQuotaToday = {}; state.posts = []; state.logs = [];
-      state.taxonomy = { categories: {}, shells: {} }; state.myProfile = null;
+      state.taxonomy = { categories: {}, shells: {} }; state.myProfile = null; state.gradeNames = {};
+      state.ui.gradeDraft = null; state.ui.gradeDirty = false; state.ui.gradeError = '';
+      state.ui.userSel = {}; state.ui.postSel = {}; state.ui.trashSel = {}; state.ui.actSel = {};
       state.activityData = { codes: [], views: [], visits: [], loaded: false }; state.activityLoading = false;
       state.ui.excelEdits = {}; state.ui.excelErrors = []; state.ui.taxDraft = null; state.ui.taxDirty = false; state.ui.taxErrors = '';
       state.ui.actType = 'all'; state.ui.actUser = 'all'; state.ui.actQuery = ''; state.ui.actFrom = ''; state.ui.actTo = ''; state.ui.actShowDeleted = false;
@@ -420,6 +528,9 @@
       state.ui.taxDraft = null; state.ui.taxDirty = false; state.ui.taxErrors = '';
       state.ui.actType = 'all'; state.ui.actUser = 'all'; state.ui.actQuery = ''; state.ui.actFrom = ''; state.ui.actTo = ''; state.ui.actShowDeleted = false;
       state.ui.logQuery = ''; state.ui.logPrefix = 'all'; state.ui.logActor = 'all'; state.ui.logFrom = ''; state.ui.logTo = '';
+      state.ui.gradeDraft = null; state.ui.gradeDirty = false; state.ui.gradeError = '';
+      state.ui.userSel = {}; state.ui.postSel = {}; state.ui.trashSel = {}; state.ui.actSel = {};
+      state.ui.userBulkGrade = 1; state.ui.postBulkGrade = 1; state.ui.trashBulkGrade = 1;
     }
     // role listener — roles/{uid} exists ONLY for admin / subadmin (Console-only); missing doc = regular user
     if (state.roleUnsub) { try { state.roleUnsub(); } catch (e) {} state.roleUnsub = null; }
@@ -461,9 +572,17 @@
   }
   function applyHash() {
     const h = parseHash(); if (!h || !isStaff()) return;
+    if (h.sec && h.sec !== state.section) clearAllSelections();
     if (h.sec) state.section = h.sec;
     if (h.uid) state.ui.permUid = h.uid;
     renderSection();
+  }
+  function clearAllSelections() {
+    state.ui.userSel = {}; state.ui.postSel = {}; state.ui.trashSel = {}; state.ui.actSel = {};
+  }
+  function updateSelCounter(prefix, map) {
+    const el = document.getElementById(prefix + 'SelCount');
+    if (el) el.textContent = t('adm.sel.count', { n: Object.keys(map || {}).length });
   }
   function setHash(sec, uid) {
     const h = '#sec=' + encodeURIComponent(sec || 'overview') + (uid ? '&uid=' + encodeURIComponent(uid) : '');
@@ -491,6 +610,13 @@
       const map = {};
       snap.docs.forEach((d) => { const v = d.data() || {}; if (v.role === 'admin' || v.role === 'subadmin') map[d.id] = v.role; });
       state.roles = map;
+      renderSection();
+    }, () => {}));
+    // gradeNames/main — admin-editable grade display names (signed-in read for staff)
+    state.dataUnsubs.push(fdb.collection('gradeNames').doc('main').onSnapshot((snap) => {
+      const v = snap.exists ? (snap.data() || {}) : {};
+      state.gradeNames = (v.names && typeof v.names === 'object') ? v.names : {};
+      if (state.section === 'grades' && !state.ui.gradeDirty) state.ui.gradeDraft = null;
       renderSection();
     }, () => {}));
     if (isAdmin()) {
@@ -754,6 +880,388 @@
   }
   function showErrorToModal(m) { const errEl = $('#reauthError'); if (errEl) { errEl.textContent = m; errEl.hidden = false; } }
 
+  /* ── generic bulk re-auth modal: EVERY bulk action requires the admin password first ── */
+  function openBulkReauth(opts) {
+    if (!isAdmin()) { toast(t('adm.grade.adminOnly'), 'red'); return; }
+    const danger = opts.danger !== false;
+    openModal(
+      '<div class="modal-head"><h3>⚠ ' + esc(opts.title || t('adm.reauth.bulkTitle')) + '</h3><button class="modal-close" type="button" data-close>✕</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="warn-box">' + esc(opts.text || t('adm.reauth.bulkText')) + '</div>' +
+      (opts.summary ? '<div class="mono" id="reauthSummary">' + esc(opts.summary) + '</div>' : '') +
+      '<div class="field"><label>' + esc(t('adm.reauth.password')) + '</label><input type="password" id="reauthPassword" autocomplete="current-password" maxlength="128"></div>' +
+      '<div id="reauthError" class="form-error" hidden></div>' +
+      '</div>' +
+      '<div class="modal-foot"><button class="btn ghost" type="button" data-close>' + esc(t('adm.cancel') || 'Cancel') + '</button>' +
+      '<button class="btn ' + (danger ? 'danger' : 'primary') + '" type="button" id="reauthConfirmBtn">' + esc(opts.confirmLabel || t('adm.reauth.confirmApply')) + '</button></div>'
+    );
+    const btn = $('#reauthConfirmBtn');
+    if (btn) btn.addEventListener('click', async () => {
+      const pw = ($('#reauthPassword') || {}).value || '';
+      const errEl = $('#reauthError');
+      const showErr = (m) => { if (errEl) { errEl.textContent = m; errEl.hidden = false; } };
+      if (!auth.currentUser || !state.user) return;
+      btn.disabled = true;
+      try {
+        const cred = firebase.auth.EmailAuthProvider.credential(state.user.email, pw);
+        await auth.currentUser.reauthenticateWithCredential(cred);
+      } catch (e) {
+        showErr(opts.wrongMsg || t('adm.reauth.wrongBulk'));
+        btn.disabled = false;
+        return;
+      }
+      try {
+        await opts.run();
+        closeModal();
+        renderSection();
+      } catch (e) {
+        console.warn('[WM Admin] bulk action failed', e);
+        showErrorToModal(t('adm.action.failed'));
+        btn.disabled = false;
+      }
+    });
+  }
+
+  /* ── single-row grade change (admin only; regular users 1..8) ── */
+  async function setUserGrade(uid, grade) {
+    if (!isAdmin()) { toast(t('adm.grade.adminOnly'), 'red'); renderSection(); return; }
+    const u = state.users[uid]; if (!u) return;
+    if (roleOfUid(uid) !== 'user') { toast(t('adm.action.denied'), 'red'); renderSection(); return; }
+    const g = Number(grade);
+    if (!Number.isInteger(g) || g < 1 || g > 8) { toast(t('adm.grade.failed'), 'red'); renderSection(); return; }
+    const prev = userGrade(u, uid);
+    try {
+      await fdb.collection('users').doc(uid).update({ grade: g });
+    } catch (e) { toast(t('adm.grade.failed'), 'red'); renderSection(); return; }
+    logAction('admin.user_grade_update', 'user', uid, { grade: g, prev: prev });
+    toast(t('adm.grade.saved', { email: u.email || uid, g: g, name: gradeNameOf(g) }), 'green');
+  }
+  function selectedRegularUids() {
+    const sel = state.ui.userSel || {};
+    return Object.keys(sel).filter((uid) => state.users[uid] && roleOfUid(uid) === 'user');
+  }
+  function bulkUserGrade() {
+    if (!isAdmin()) { toast(t('adm.grade.adminOnly'), 'red'); return; }
+    const uids = selectedRegularUids();
+    if (!uids.length) { toast(t('adm.bulk.none'), 'red'); return; }
+    const g = Number(state.ui.userBulkGrade);
+    if (!Number.isInteger(g) || g < 1 || g > 8) { toast(t('adm.grade.failed'), 'red'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.bulk.user.summaryGrade', { g: g, name: gradeNameOf(g), n: uids.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: false,
+      run: async () => {
+        const prev = {};
+        uids.forEach((uid) => { prev[uid] = userGrade(state.users[uid], uid); });
+        const batch = fdb.batch();
+        uids.forEach((uid) => { batch.update(fdb.collection('users').doc(uid), { grade: g }); });
+        await batch.commit();
+        logAction('admin.bulk_user_grade_update', 'user', uids.slice(0, 2).join(','), { grade: g, count: uids.length, uids: uids.slice(0, 100), prev: prev });
+        state.ui.userSel = {};
+        toast(t('adm.bulk.user.gradeDone', { n: uids.length, g: g, name: gradeNameOf(g) }), 'green');
+      }
+    });
+  }
+  function bulkUserStatus(status) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    if (['pending', 'approved', 'rejected'].indexOf(status) < 0) return;
+    const uids = selectedRegularUids().filter((uid) => uid !== state.user.uid);
+    if (!uids.length) { toast(t('adm.bulk.none'), 'red'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.bulk.user.summaryStatus', { s: status, n: uids.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: status === 'rejected',
+      run: async () => {
+        const now = Date.now();
+        const batch = fdb.batch();
+        uids.forEach((uid) => {
+          const patch = status === 'approved'
+            ? { status: 'approved', approvedBy: state.user.uid, approvedAt: now }
+            : { status: status, approvedBy: '', approvedAt: 0 };
+          batch.update(fdb.collection('users').doc(uid), patch);
+        });
+        await batch.commit();
+        const act = status === 'approved' ? 'admin.bulk_user_approve' : status === 'rejected' ? 'admin.bulk_user_reject' : 'admin.bulk_user_pending';
+        logAction(act, 'user', uids.slice(0, 2).join(','), { status: status, count: uids.length, uids: uids.slice(0, 100) });
+        state.ui.userSel = {};
+        toast(t('adm.bulk.user.statusDone', { n: uids.length }), 'green');
+      }
+    });
+  }
+
+  /* ── post visibility (minGrade) ── */
+  async function setPostGrade(id, grade) {
+    if (!isAdmin()) { toast(t('adm.grade.adminOnly'), 'red'); renderSection(); return; }
+    const p = (state.posts || []).find((x) => x.id === id);
+    const g = Number(grade);
+    if (!p || !Number.isInteger(g) || g < 1 || g > 10) { toast(t('adm.posts.gradeFailed'), 'red'); renderSection(); return; }
+    const prev = postMinGrade(p);
+    const now = Date.now();
+    try {
+      await fdb.collection('posts').doc(id).update({ minGrade: g, updatedAt: now });
+    } catch (e) { toast(t('adm.posts.gradeFailed'), 'red'); renderSection(); return; }
+    p.minGrade = g; p.updatedAt = now;
+    logAction('admin.post_grade_update', 'post', id, { minGrade: g, prev: prev });
+    toast(t('adm.posts.gradeSet', { g: g }), 'green');
+  }
+  function selectedPostIds(sel, pool) {
+    const out = [];
+    Object.keys(sel || {}).forEach((id) => { if ((pool || state.posts).some((p) => p.id === id)) out.push(id); });
+    return out;
+  }
+  async function batchPostsUpdate(ids, makePatch, chunkSize) {
+    const size = chunkSize || 500;
+    for (let i = 0; i < ids.length; i += size) {
+      const chunk = ids.slice(i, i + size);
+      const batch = fdb.batch();
+      chunk.forEach((id, j) => { batch.update(fdb.collection('posts').doc(id), makePatch(id, i + j)); });
+      await batch.commit();
+    }
+  }
+  function bulkPostGrade() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const ids = selectedPostIds(state.ui.postSel);
+    if (!ids.length) { toast(t('adm.bulk.none'), 'red'); return; }
+    const g = Number(state.ui.postBulkGrade);
+    if (!Number.isInteger(g) || g < 1 || g > 10) { toast(t('adm.posts.gradeFailed'), 'red'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.posts.summaryGrade', { g: g, n: ids.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: false,
+      run: async () => {
+        const now = Date.now();
+        await batchPostsUpdate(ids, (id, j) => ({ minGrade: g, updatedAt: now + j }));
+        ids.forEach((id) => { const p = state.posts.find((x) => x.id === id); if (p) { p.minGrade = g; p.updatedAt = now; } });
+        logAction('admin.bulk_post_grade_update', 'post', ids.slice(0, 2).join(','), { minGrade: g, count: ids.length, ids: ids.slice(0, 100) });
+        state.ui.postSel = {};
+        toast(t('adm.posts.bulkDone', { g: g, n: ids.length }), 'green');
+      }
+    });
+  }
+  function bulkPostSoft() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const ids = selectedPostIds(state.ui.postSel).filter((id) => { const p = state.posts.find((x) => x.id === id); return p && !p.deleted; });
+    if (!ids.length) { toast(t('adm.bulk.none'), 'red'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.posts.summarySoft', { n: ids.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: true,
+      run: async () => {
+        const now = Date.now();
+        await batchPostsUpdate(ids, (id, j) => ({ deleted: true, deletedAt: now + j, deletedBy: state.user.uid, updatedAt: now + j }));
+        ids.forEach((id) => { const p = state.posts.find((x) => x.id === id); if (p) { p.deleted = true; p.deletedAt = now; p.deletedBy = state.user.uid; p.updatedAt = now; } });
+        logAction('admin.bulk_post_soft_delete', 'post', ids.slice(0, 2).join(','), { count: ids.length, ids: ids.slice(0, 100) });
+        state.ui.postSel = {};
+        toast(t('adm.posts.bulkSoftDone', { n: ids.length }), 'green');
+      }
+    });
+  }
+  function backfillMinGrade() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const ids = (state.posts || []).filter((p) => p.minGrade === undefined || p.minGrade === null).map((p) => p.id);
+    if (!ids.length) { toast(t('adm.posts.backfillDone', { n: 0 }), 'green'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.posts.summaryBackfill', { n: ids.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: false,
+      run: async () => {
+        const now = Date.now();
+        await batchPostsUpdate(ids, (id, j) => ({ minGrade: 1, updatedAt: now + j }));
+        ids.forEach((id) => { const p = state.posts.find((x) => x.id === id); if (p) p.minGrade = 1; });
+        logAction('admin.backfill_min_grade', 'post', 'minGrade', { minGrade: 1, count: ids.length, ids: ids.slice(0, 100) });
+        state.ui.postSel = {};
+        toast(t('adm.posts.backfillDone', { n: ids.length }), 'green');
+      }
+    });
+  }
+  function bulkTrashRestore() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const ids = selectedPostIds(state.ui.trashSel).filter((id) => { const p = state.posts.find((x) => x.id === id); return p && p.deleted; });
+    if (!ids.length) { toast(t('adm.bulk.none'), 'red'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.trash.summaryRestore', { n: ids.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: false,
+      run: async () => {
+        const now = Date.now();
+        await batchPostsUpdate(ids, (id, j) => ({ deleted: false, deletedAt: 0, deletedBy: '', updatedAt: now + j }));
+        ids.forEach((id) => { const p = state.posts.find((x) => x.id === id); if (p) { p.deleted = false; p.deletedAt = 0; p.deletedBy = ''; p.updatedAt = now; } });
+        logAction('admin.bulk_trash_restore', 'post', ids.slice(0, 2).join(','), { count: ids.length, ids: ids.slice(0, 100) });
+        state.ui.trashSel = {};
+        toast(t('adm.trash.bulkRestoreDone', { n: ids.length }), 'green');
+      }
+    });
+  }
+  function bulkTrashGrade() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const ids = selectedPostIds(state.ui.trashSel).filter((id) => { const p = state.posts.find((x) => x.id === id); return p && p.deleted; });
+    if (!ids.length) { toast(t('adm.bulk.none'), 'red'); return; }
+    const g = Number(state.ui.trashBulkGrade);
+    if (!Number.isInteger(g) || g < 1 || g > 10) { toast(t('adm.posts.gradeFailed'), 'red'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.trash.summaryGrade', { g: g, n: ids.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: false,
+      run: async () => {
+        const now = Date.now();
+        await batchPostsUpdate(ids, (id, j) => ({ minGrade: g, updatedAt: now + j }));
+        ids.forEach((id) => { const p = state.posts.find((x) => x.id === id); if (p) { p.minGrade = g; p.updatedAt = now; } });
+        logAction('admin.bulk_trash_grade_update', 'post', ids.slice(0, 2).join(','), { minGrade: g, count: ids.length, ids: ids.slice(0, 100) });
+        state.ui.trashSel = {};
+        toast(t('adm.trash.bulkGradeDone', { g: g, n: ids.length }), 'green');
+      }
+    });
+  }
+  function bulkTrashHard() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const ids = selectedPostIds(state.ui.trashSel).filter((id) => { const p = state.posts.find((x) => x.id === id); return p && p.deleted; });
+    if (!ids.length) { toast(t('adm.bulk.none'), 'red'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.trash.summaryHard', { n: ids.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: true,
+      run: async () => {
+        for (let i = 0; i < ids.length; i += 500) {
+          const chunk = ids.slice(i, i + 500);
+          const batch = fdb.batch();
+          chunk.forEach((id) => { batch.delete(fdb.collection('posts').doc(id)); });
+          await batch.commit();
+        }
+        state.posts = state.posts.filter((p) => ids.indexOf(p.id) < 0);
+        logAction('admin.bulk_trash_hard_delete', 'post', ids.slice(0, 2).join(','), { permanent: true, count: ids.length, ids: ids.slice(0, 100) });
+        state.ui.trashSel = {};
+        toast(t('adm.trash.bulkHardDone', { n: ids.length }), 'green');
+      }
+    });
+  }
+
+  /* ── activity bulk actions (soft delete / restore / hard delete, all re-auth) ── */
+  function actSelKey(r) { return r.kind + '|' + (r.uid || '') + '|' + (r.id || ''); }
+  function activityCollectionRef(r) { return activityCollection(r.kind, r.uid).doc(r.id); }
+  function selectedActivityRows() {
+    const sel = state.ui.actSel || {};
+    return buildActivityRows().filter((r) => Object.prototype.hasOwnProperty.call(sel, actSelKey(r)));
+  }
+  function bulkActivitySoft() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const rows = selectedActivityRows().filter((r) => !r.deleted);
+    if (!rows.length) { toast(t('adm.bulk.none'), 'red'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.act.summarySoft', { n: rows.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: true,
+      run: async () => {
+        const now = Date.now();
+        for (let i = 0; i < rows.length; i += 500) {
+          const chunk = rows.slice(i, i + 500);
+          const batch = fdb.batch();
+          chunk.forEach((r, j) => batch.update(activityCollectionRef(r), { deleted: true, deletedAt: now + j, deletedBy: state.user.uid }));
+          await batch.commit();
+        }
+        logAction('admin.bulk_activity_soft_delete', 'activity', rows.slice(0, 2).map((r) => r.id).join(','), { count: rows.length, keys: rows.slice(0, 100).map(actSelKey) });
+        state.ui.actSel = {};
+        toast(t('adm.act.bulkSoftDone', { n: rows.length }), 'green');
+        state.activityLoading = false;
+        await loadAllActivity();
+      }
+    });
+  }
+  function bulkActivityRestore() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const rows = selectedActivityRows().filter((r) => r.deleted);
+    if (!rows.length) { toast(t('adm.bulk.none'), 'red'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.act.summaryRestore', { n: rows.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: false,
+      run: async () => {
+        for (let i = 0; i < rows.length; i += 500) {
+          const chunk = rows.slice(i, i + 500);
+          const batch = fdb.batch();
+          chunk.forEach((r) => batch.update(activityCollectionRef(r), { deleted: false, deletedAt: 0, deletedBy: '' }));
+          await batch.commit();
+        }
+        logAction('admin.bulk_activity_restore', 'activity', rows.slice(0, 2).map((r) => r.id).join(','), { count: rows.length, keys: rows.slice(0, 100).map(actSelKey) });
+        state.ui.actSel = {};
+        toast(t('adm.act.bulkRestoreDone', { n: rows.length }), 'green');
+        state.activityLoading = false;
+        await loadAllActivity();
+      }
+    });
+  }
+  function bulkActivityHard() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const rows = selectedActivityRows();
+    if (!rows.length) { toast(t('adm.bulk.none'), 'red'); return; }
+    openBulkReauth({
+      title: t('adm.reauth.bulkTitle'), text: t('adm.reauth.bulkText'),
+      summary: t('adm.act.summaryHard', { n: rows.length }),
+      confirmLabel: t('adm.reauth.confirmApply'), danger: true,
+      run: async () => {
+        for (let i = 0; i < rows.length; i += 500) {
+          const chunk = rows.slice(i, i + 500);
+          const batch = fdb.batch();
+          chunk.forEach((r) => batch.delete(activityCollectionRef(r)));
+          await batch.commit();
+        }
+        logAction('admin.bulk_activity_hard_delete', 'activity', rows.slice(0, 2).map((r) => r.id).join(','), { permanent: true, count: rows.length, keys: rows.slice(0, 100).map(actSelKey) });
+        state.ui.actSel = {};
+        toast(t('adm.act.bulkHardDone', { n: rows.length }), 'green');
+        state.activityLoading = false;
+        await loadAllActivity();
+      }
+    });
+  }
+
+  /* ── Grades tab: admin-editable display names for the 10 grades (gradeNames/main) ── */
+  function gradeDraftList() {
+    if (!state.ui.gradeDraft) {
+      const list = [];
+      for (let n = 1; n <= 10; n++) {
+        const e = (state.gradeNames || {})[String(n)] || {};
+        list.push({ n: n, en: typeof e.en === 'string' ? e.en : '', ko: typeof e.ko === 'string' ? e.ko : '' });
+      }
+      state.ui.gradeDraft = list;
+    }
+    return state.ui.gradeDraft;
+  }
+  function renderGrades() {
+    if (!isAdmin()) return '<div class="warn-box">' + esc(t('adm.action.denied')) + '</div>';
+    const list = gradeDraftList();
+    let h = '<div class="hint-box">' + esc(t('adm.grades.hint')) + ' <span class="badge pending" id="gradeUnsaved"' + (state.ui.gradeDirty ? '' : ' hidden') + '>' + esc(t('adm.grades.unsaved')) + '</span></div>';
+    h += '<div class="form-error" id="gradeNamesError"' + (state.ui.gradeError ? '' : ' hidden') + '>⚠ ' + esc(state.ui.gradeError || '') + '</div>';
+    h += '<div class="panel"><h2>' + esc(t('adm.grades.title')) + '</h2><div class="tbl-wrap"><table class="tbl" id="gradesTable"><thead><tr><th>' + esc(t('adm.grades.grade')) + '</th><th>' + esc(t('adm.grades.en')) + '</th><th>' + esc(t('adm.grades.ko')) + '</th><th>' + esc(t('adm.col.status')) + '</th></tr></thead><tbody>';
+    list.forEach((e) => {
+      const fixed = e.n === 10 ? t('adm.grades.fixedAdmin') : e.n === 9 ? t('adm.grades.fixedSubadmin') : t('adm.grades.readOnly');
+      const fixedCls = e.n === 10 ? 'admin' : e.n === 9 ? 'subadmin' : 'user';
+      h += '<tr data-grade-row="' + e.n + '"><td><b class="mono">' + e.n + '</b> <span class="badge grade">' + esc(t('adm.posts.gradeBadge', { n: e.n })) + '</span></td>' +
+        '<td><input type="text" maxlength="40" data-grade-field="en" data-grade-n="' + e.n + '" value="' + escAttr(e.en) + '" placeholder="' + escAttr(t('adm.grades.placeholder', { name: defaultGradeName(e.n, 'en') })) + '"></td>' +
+        '<td><input type="text" maxlength="40" data-grade-field="ko" data-grade-n="' + e.n + '" value="' + escAttr(e.ko) + '" placeholder="' + escAttr(t('adm.grades.placeholder', { name: defaultGradeName(e.n, 'ko') })) + '"></td>' +
+        '<td><span class="badge ' + fixedCls + '">' + esc(fixed) + '</span></td></tr>';
+    });
+    h += '</tbody></table></div><div class="toolbar" style="margin-top:12px"><button class="btn primary" type="button" id="gradeNamesSaveBtn" data-act="grade-names-save">' + esc(t('adm.grades.save')) + '</button></div></div>';
+    return h;
+  }
+  async function saveGradeNames() {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    const list = gradeDraftList();
+    for (let i = 0; i < list.length; i++) {
+      if (String(list[i].en || '').length > 40 || String(list[i].ko || '').length > 40) {
+        state.ui.gradeError = t('adm.grades.errLen'); renderSection(); return;
+      }
+    }
+    const names = {};
+    list.forEach((e) => { names[String(e.n)] = { en: String(e.en || '').trim(), ko: String(e.ko || '').trim() }; });
+    const doc = { names: names, updatedAt: Date.now(), updatedBy: state.user.uid };
+    try {
+      await fdb.collection('gradeNames').doc('main').set(doc);
+    } catch (e) { toast(t('adm.action.failed'), 'red'); return; }
+    state.ui.gradeError = ''; state.ui.gradeDirty = false; state.ui.gradeDraft = null;
+    logAction('admin.grade_names_update', 'gradeNames', 'main', { filled: list.filter((e) => e.en || e.ko).length });
+    toast(t('adm.grades.saved'), 'green');
+    renderSection();
+  }
+
   /* ── seed official posts (author = the signed-in admin, isSeed = true) ── */
   async function refreshPostsCache() {
     try {
@@ -947,7 +1455,7 @@
     }
     const fn = {
       overview: renderOverview, users: renderUsers, permissions: renderPermissions, posts: renderPosts,
-      shares: renderShares, sitecontrol: renderSiteControl, activity: renderActivity, audit: renderAuditLogs, trash: renderTrash, seed: renderSeed, taxonomy: renderTaxonomy
+      shares: renderShares, sitecontrol: renderSiteControl, activity: renderActivity, audit: renderAuditLogs, trash: renderTrash, seed: renderSeed, taxonomy: renderTaxonomy, grades: renderGrades
     }[state.section];
     if (!fn) return;
     root.innerHTML = fn();
@@ -1037,10 +1545,38 @@
     return h;
   }
 
-  /* ── Users & Approvals: list view ── */
+  /* ── Users & Approvals: list view (admin: checkbox column + Grade select; subadmin: read-only grade) ── */
+  function userGradeCellHtml(u) {
+    const g = userGrade(u, u.uid);
+    if (u.role === 'admin' || u.role === 'subadmin') {
+      return '<span class="badge grade locked-grade" data-grade-locked="' + escAttr(u.uid) + '" data-grade="' + g + '">' + esc(gradeNumLabel(g)) + '</span>';
+    }
+    if (isAdmin()) {
+      return '<select class="grade-select" data-grade-uid="' + escAttr(u.uid) + '" data-grade-cur="' + g + '" aria-label="' + escAttr(t('adm.col.grade')) + '">' + gradeOptionsHtml(1, 8, g) + '</select>';
+    }
+    return '<span class="badge grade" data-grade-read="' + escAttr(u.uid) + '" data-grade="' + g + '">' + esc(gradeNumLabel(g)) + '</span>';
+  }
+  function usersBulkBarHtml() {
+    if (!isAdmin()) return '';
+    const n = selectedRegularUids().length;
+    return '<div class="bulk-bar" id="userBulkBar">' +
+      '<span class="mono bulk-count" id="userSelCount">' + esc(t('adm.sel.count', { n: n })) + '</span>' +
+      '<label class="bulk-field">' + esc(t('adm.bulk.setGrade')) + ' <select id="userBulkGrade">' + gradeOptionsHtml(1, 8, state.ui.userBulkGrade) + '</select></label>' +
+      '<button class="btn small primary" type="button" data-act="user-bulk-grade">' + esc(t('adm.bulk.apply')) + '</button>' +
+      '<button class="btn small green" type="button" data-act="user-bulk-approve">' + esc(t('adm.bulk.user.statusApproved')) + '</button>' +
+      '<button class="btn small danger" type="button" data-act="user-bulk-reject">' + esc(t('adm.bulk.user.statusRejected')) + '</button>' +
+      '<button class="btn small" type="button" data-act="user-bulk-pending">' + esc(t('adm.bulk.user.statusPending')) + '</button>' +
+      '<span class="mono bulk-hint">' + esc(t('adm.bulk.hint')) + '</span></div>';
+  }
   function renderUsersList(rows) {
-    let h = '<div class="panel"><div class="tbl-wrap"><table class="tbl" id="usersTable"><thead><tr><th>' + esc(t('adm.col.user')) + '</th><th>' + esc(t('adm.col.role')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.col.created')) + '</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
-    if (!rows.length) h += '<tr><td colspan="5"><div class="empty-state">' + esc(t('adm.noUsers')) + '</div></td></tr>';
+    const adminMode = isAdmin();
+    const sel = state.ui.userSel || {};
+    const cols = adminMode ? 7 : 6;
+    let h = usersBulkBarHtml();
+    h += '<div class="panel"><div class="tbl-wrap"><table class="tbl" id="usersTable"><thead><tr>' +
+      (adminMode ? '<th class="sel-col"><input type="checkbox" id="userSelAll" title="' + escAttr(t('adm.sel.all')) + '"></th>' : '') +
+      '<th>' + esc(t('adm.col.user')) + '</th><th>' + esc(t('adm.col.role')) + '</th><th>' + esc(t('adm.col.grade')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.col.created')) + '</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
+    if (!rows.length) h += '<tr><td colspan="' + cols + '"><div class="empty-state">' + esc(t('adm.noUsers')) + '</div></td></tr>';
     rows.forEach((u) => {
       const isSelf = u.uid === state.user.uid;
       const subLocked = !isAdmin() && (u.role !== 'user' || isSelf);
@@ -1049,8 +1585,16 @@
       let flags = '';
       if (r.banned) flags += ' <span class="badge banned">banned</span>';
       if ((r.timeoutUntil || 0) > Date.now()) flags += ' <span class="badge pending">timeout</span>';
-      h += '<tr data-uid="' + esc(u.uid) + '"><td><div><b>' + esc(u.email || '') + '</b></div><div class="mono">' + esc(u.displayName || '') + ' · ' + esc(u.uid) + '</div></td>' +
-        '<td>' + roleBadge(u.role) + (u.role === 'admin' ? ' <span class="badge locked" data-admin-immutable="' + escAttr(u.uid) + '">' + esc(t('adm.adminImmutable')) + '</span>' : '') + '</td><td>' + statusBadge(u.status) + flags + approvedByHtml(u) + '</td><td class="mono">' + esc(fmtDate(u.createdAt)) + '</td>' +
+      let selCell = '';
+      if (adminMode) {
+        selCell = '<td class="sel-col">' + (u.role === 'user'
+          ? '<input type="checkbox" class="sel-cb" data-user-sel-uid="' + escAttr(u.uid) + '"' + (sel[u.uid] ? ' checked' : '') + ' aria-label="select ' + escAttr(u.email || u.uid) + '">'
+          : '<span class="locked-sel" data-grade-locked="' + escAttr(u.uid) + '" title="' + escAttr(t('adm.grade.lockedNote')) + '">🔒</span>') + '</td>';
+      }
+      h += '<tr data-uid="' + esc(u.uid) + '">' + selCell + '<td><div><b>' + esc(u.email || '') + '</b></div><div class="mono">' + esc(u.displayName || '') + ' · ' + esc(u.uid) + '</div></td>' +
+        '<td>' + roleBadge(u.role) + (u.role === 'admin' ? ' <span class="badge locked" data-admin-immutable="' + escAttr(u.uid) + '">' + esc(t('adm.adminImmutable')) + '</span>' : '') + '</td>' +
+        '<td class="grade-cell">' + userGradeCellHtml(u) + '</td>' +
+        '<td>' + statusBadge(u.status) + flags + approvedByHtml(u) + '</td><td class="mono">' + esc(fmtDate(u.createdAt)) + '</td>' +
         '<td><div class="row-actions">' +
         (u.status !== 'approved' ? '<button class="btn small green" data-act="approve" data-uid="' + esc(u.uid) + '"' + (subLocked ? ' disabled' : '') + '>' + esc(t('adm.approve')) + '</button>' : '') +
         (u.status !== 'pending' ? '<button class="btn small" data-act="pending" data-uid="' + esc(u.uid) + '"' + (otherLocked ? ' disabled' : '') + '>' + esc(t('adm.pending')) + '</button>' : '') +
@@ -1065,6 +1609,7 @@
   /* ── Users & Approvals: Excel / spreadsheet edit mode ── */
   function excelOrig(u, col) {
     const r = u.restrictions || {};
+    if (col === 'grade') return String(userGrade(u, u.uid));
     if (col === 'displayName') return u.displayName || '';
     if (col === 'status') return u.status || 'pending';
     if (col === 'lang') return u.lang || 'en';
@@ -1093,9 +1638,9 @@
       '<button class="btn small" type="button" data-act="excel-paste">' + esc(t('adm.excel.pasteCsv')) + '</button>' +
       '</div>';
     h += '<div class="tbl-wrap xl-wrap"><table class="tbl xl-tbl" id="excelTable"><thead><tr>' +
-      '<th>' + esc(t('adm.excel.email')) + '</th><th>' + esc(t('adm.excel.displayName')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.excel.lang')) + '</th>' +
+      '<th>' + esc(t('adm.excel.email')) + '</th><th>' + esc(t('adm.col.grade')) + '</th><th>' + esc(t('adm.excel.displayName')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.excel.lang')) + '</th>' +
       '<th>' + esc(t('adm.excel.restrictions')) + '</th><th>' + esc(t('adm.excel.timeout')) + '</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
-    if (!rows.length) h += '<tr><td colspan="7"><div class="empty-state">' + esc(t('adm.noUsers')) + '</div></td></tr>';
+    if (!rows.length) h += '<tr><td colspan="8"><div class="empty-state">' + esc(t('adm.noUsers')) + '</div></td></tr>';
     rows.forEach((u) => {
       const isSelf = u.uid === state.user.uid;
       const subLocked = !isAdmin() && (u.role !== 'user' || isSelf);
@@ -1106,8 +1651,14 @@
       const langDis = !isAdmin();
       const rDis = !isAdmin() || adminImmutable;
       const stVal = excelVal(u, 'status');
+      const staffGrade = u.role === 'admin' || u.role === 'subadmin';
+      const gOrig = userGrade(u, u.uid);
+      const gCell = staffGrade
+        ? '<span class="badge grade locked-grade" data-grade-locked="' + escAttr(u.uid) + '" data-grade="' + gOrig + '">' + esc(gradeNumLabel(gOrig)) + '</span>'
+        : '<select class="xl-in" data-xcol="grade" data-xuid="' + esc(u.uid) + '"' + (!isAdmin() ? ' disabled' : '') + '>' + gradeOptionsHtml(1, 8, excelVal(u, 'grade')) + '</select>';
       h += '<tr data-uid="' + esc(u.uid) + '" class="xl-row' + (dirty ? ' dirty' : '') + '">' +
         '<td><b>' + esc(u.email || '') + '</b><div class="mono">' + esc(u.uid) + '</div><div>' + roleBadge(u.role) + '</div></td>' +
+        '<td>' + gCell + '</td>' +
         '<td><input class="xl-in" type="text" maxlength="60" data-xcol="displayName" data-xuid="' + esc(u.uid) + '" value="' + escAttr(excelVal(u, 'displayName')) + '"' + (dnDis ? ' disabled' : '') + '></td>' +
         '<td><select class="xl-in" data-xcol="status" data-xuid="' + esc(u.uid) + '"' + (stDis ? ' disabled' : '') + '>' + ['pending', 'approved', 'rejected'].map((s) => '<option value="' + s + '"' + (stVal === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
         '<td><select class="xl-in" data-xcol="lang" data-xuid="' + esc(u.uid) + '"' + (langDis ? ' disabled' : '') + '>' + ['en', 'ko'].map((s) => '<option value="' + s + '"' + (excelVal(u, 'lang') === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
@@ -1132,6 +1683,8 @@
     const u = state.users[uid]; if (!u) return;
     // Admin restrictions are immutable (rules) — never stage restriction edits for an admin row.
     if (roleOfUid(uid) === 'admin' && ['canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'].indexOf(col) >= 0) return;
+    // Grades: only an admin may stage grade edits, and only for regular users (1..8). Staff grades are fixed 10/9.
+    if (col === 'grade' && (!isAdmin() || roleOfUid(uid) !== 'user')) return;
     const edits = state.ui.excelEdits;
     if (!edits[uid]) edits[uid] = {};
     const orig = excelOrig(u, col);
@@ -1149,7 +1702,13 @@
     const edits = state.ui.excelEdits || {};
     // Admin target rows: restrictions are immutable in rules — drop any staged restriction edits before saving.
     Object.keys(edits).forEach((uid) => {
-      if (roleOfUid(uid) !== 'admin' || !edits[uid]) return;
+      if (!edits[uid]) return;
+      if (roleOfUid(uid) !== 'user') {
+        // Staff rows: grades are fixed (10 / 9) — never writeable via Excel.
+        delete edits[uid].grade;
+        if (roleOfUid(uid) !== 'admin') { if (!Object.keys(edits[uid]).length) delete edits[uid]; return; }
+      }
+      if (roleOfUid(uid) !== 'admin' || !edits[uid]) { if (!edits[uid]) delete edits[uid]; return; }
       ['canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'].forEach((k) => { delete edits[uid][k]; });
       if (!Object.keys(edits[uid]).length) delete edits[uid];
     });
@@ -1171,7 +1730,11 @@
       }
       if (Object.prototype.hasOwnProperty.call(e, 'status') && ['pending', 'approved', 'rejected'].indexOf(e.status) < 0) errs.push({ msg: t('adm.excel.errStatus') });
       if (Object.prototype.hasOwnProperty.call(e, 'lang') && ['en', 'ko'].indexOf(e.lang) < 0) errs.push({ msg: t('adm.excel.errLang') });
-      if (!isAdmin() && ['displayName', 'lang', 'canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'].some((k) => Object.prototype.hasOwnProperty.call(e, k))) errs.push({ msg: t('adm.excel.adminOnly') + ' (' + (u.email || uid) + ')' });
+      if (!isAdmin() && ['displayName', 'lang', 'canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil', 'grade'].some((k) => Object.prototype.hasOwnProperty.call(e, k))) errs.push({ msg: t('adm.excel.adminOnly') + ' (' + (u.email || uid) + ')' });
+      if (Object.prototype.hasOwnProperty.call(e, 'grade')) {
+        const gv = Number(e.grade);
+        if (!Number.isInteger(gv) || gv < 1 || gv > 8) errs.push({ msg: t('adm.excel.errGrade') + ' (' + (u.email || uid) + ')' });
+      }
       if (Object.prototype.hasOwnProperty.call(e, 'timeoutUntil')) {
         const raw = String(e.timeoutUntil || '').trim();
         if (raw) { const ms = new Date(raw).getTime(); if (isNaN(ms) || ms < 0 || ms > 4102444800000) errs.push({ msg: t('adm.excel.errTimeout') + ' (' + (u.email || uid) + ')' }); }
@@ -1210,6 +1773,10 @@
           if (ms !== Number(r.timeoutUntil || 0)) { r.timeoutUntil = ms; rChanged = true; }
         }
         if (rChanged && targetRole !== 'admin') patch.restrictions = { canCreate: r.canCreate !== false, canShare: r.canShare !== false, canEditOwn: r.canEditOwn !== false, banned: r.banned === true, timeoutUntil: Number(r.timeoutUntil || 0) };
+        if (Object.prototype.hasOwnProperty.call(e, 'grade') && targetRole === 'user') {
+          const gv = Number(e.grade);
+          if (gv !== userGrade(u, uid)) patch.grade = gv;
+        }
       }
       if (!Object.keys(patch).length) { delete edits[uid]; continue; }
       // admin editing own doc: rules allow either status-trio OR profile fields (displayName/lang/...) per write — split them.
@@ -1230,6 +1797,9 @@
           logActs.push('admin.user_update');
           logAction('admin.user_update', 'user', uid, { fields: Object.keys(patch), via: 'excel' });
         }
+        if (Object.prototype.hasOwnProperty.call(patch, 'grade')) {
+          logAction('admin.user_grade_update', 'user', uid, { grade: patch.grade, prev: userGrade(u, uid), via: 'excel' });
+        }
         logActs.forEach((a) => { if (a !== 'admin.user_update') logAction(a, 'user', uid, { status: patch.status, via: 'excel' }); });
         delete edits[uid];
       } catch (err) {
@@ -1242,10 +1812,10 @@
   }
   function excelExportCsv() {
     const rows = filteredUsers().map((u) => ({
-      uid: u.uid, email: u.email, displayName: excelVal(u, 'displayName'), role: u.role, status: excelVal(u, 'status'), lang: excelVal(u, 'lang'),
+      uid: u.uid, email: u.email, displayName: excelVal(u, 'displayName'), role: u.role, grade: userGrade(u, u.uid), status: excelVal(u, 'status'), lang: excelVal(u, 'lang'),
       canCreate: excelVal(u, 'canCreate'), canShare: excelVal(u, 'canShare'), canEditOwn: excelVal(u, 'canEditOwn'), banned: excelVal(u, 'banned'), timeoutUntil: excelVal(u, 'timeoutUntil'),
     }));
-    const cols = rows.length ? Object.keys(rows[0]) : ['uid', 'email', 'displayName', 'role', 'status', 'lang', 'canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'];
+    const cols = rows.length ? Object.keys(rows[0]) : ['uid', 'email', 'displayName', 'role', 'grade', 'status', 'lang', 'canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'];
     downloadFile('users-' + localDateStr() + '.csv', toCsv(rows, cols), 'text/csv;charset=utf-8');
     logAction('admin.export', 'export', 'users.csv', { rows: rows.length, source: 'excel' });
     toast(t('adm.action.done') + ' (users · CSV, ' + rows.length + ')', 'green');
@@ -1301,6 +1871,10 @@
           if (!isFinite(ms) || String(cells[8]).indexOf('-') >= 0) ms = new Date(cells[8]).getTime();
           if (!isNaN(ms)) put('timeoutUntil', toLocalInput(ms));
         }
+        if (cells.length > 9 && cells[9] !== '' && roleOfUid(uid) === 'user') {
+          const gv = Number(cells[9]);
+          if (Number.isInteger(gv) && gv >= 1 && gv <= 8) put('grade', String(gv));
+        }
       }
     });
     closeModal();
@@ -1329,6 +1903,8 @@
     if (!uid) return h + '<div class="empty-state">' + esc(t('adm.noUsers')) + '</div></div>';
     if (locked) h += '<div class="warn-box" id="permLockedNote">' + esc(targetRole === 'admin' ? t('adm.perm.adminLocked') : t('adm.perm.blocked')) + '</div>';
     if (targetRole === 'admin') h += '<div style="margin:0 0 10px"><span class="badge locked" id="permAdminBadge">' + esc(t('adm.adminImmutable')) + '</span></div>';
+    const _pg = userGrade(u, uid);
+    h += '<div class="mono" id="permGradeInfo" data-grade="' + _pg + '" style="margin:6px 0 10px;font-size:12px">' + esc(t('adm.col.grade')) + ': ' + esc(gradeLabel(_pg)) + (targetRole === 'user' ? ' · ' + esc(t('adm.grades.readOnly')) : ' · ' + esc(t('adm.grade.lockedNote'))) + '</div>';
     h += '<div class="mono" id="permApprovalInfo" style="margin:6px 0 10px;font-size:12px">' + esc(t('adm.approvedBy')) + ': ' + esc((u.status === 'approved' ? (u.approvedBy ? (u.approvedBy === uid ? u.approvedBy + ' ' + t('adm.approvedBySelf') : uidLabel(u.approvedBy) + ' (' + u.approvedBy + ')') : t('adm.approvedByAuto')) : t('adm.notApproved'))) + (u.status === 'approved' && u.approvedAt ? ' · ' + esc(t('adm.approvedAt')) + ' ' + esc(fmtDate(u.approvedAt)) : '') + '</div>';
     h += '<div class="two-col form-grid">' +
       permToggle('permCanCreate', t('adm.perm.canCreate'), r.canCreate !== false, locked) +
@@ -1345,23 +1921,56 @@
     return '<div class="toggle-row"><div class="tr-text"><b>' + esc(label) + '</b></div><label class="switch"><input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span class="slider"></span></label></div>';
   }
 
-  function renderPosts() {
+  function filteredPosts() {
     const q = (state.ui.postQuery || '').toLowerCase();
     const filter = state.ui.postFilter;
-    const rows = (state.posts || []).filter((p) => {
+    return (state.posts || []).filter((p) => {
       if (filter === 'live' && p.deleted) return false;
       if (filter === 'deleted' && !p.deleted) return false;
       if (q && (String(p.title_en || '') + ' ' + String(p.title_ko || '') + ' ' + String(p.authorName || '') + ' ' + p.id).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
+  }
+  function postVisibilityCellHtml(p) {
+    const n = postMinGrade(p);
+    const badge = '<span class="badge grade" data-vis-badge="' + n + '">' + esc(t('adm.posts.gradeBadge', { n: n })) + '</span>';
+    if (!isAdmin()) return badge;
+    return badge + ' <select class="grade-select post-grade-select" data-post-grade-id="' + escAttr(p.id) + '" data-grade-cur="' + n + '" aria-label="' + escAttr(t('adm.col.visibility')) + '">' + gradeOptionsHtml(1, 10, n) + '</select>';
+  }
+  function postBulkBarHtml(rows) {
+    if (!isAdmin()) return '';
+    const n = Object.keys(state.ui.postSel || {}).length;
+    const missing = (state.posts || []).filter((p) => p.minGrade === undefined || p.minGrade === null).length;
+    return '<div class="bulk-bar" id="postBulkBar">' +
+      '<span class="mono bulk-count" id="postSelCount">' + esc(t('adm.sel.count', { n: n })) + '</span>' +
+      '<button class="btn small" type="button" data-act="post-sel-all" data-visible="' + rows.length + '">' + esc(t('adm.sel.all')) + '</button>' +
+      '<button class="btn small" type="button" data-act="post-sel-none">' + esc(t('adm.sel.none')) + '</button>' +
+      '<label class="bulk-field">' + esc(t('adm.posts.bulkGrade')) + ' <select id="postBulkGrade">' + gradeOptionsHtml(1, 10, state.ui.postBulkGrade) + '</select></label>' +
+      '<button class="btn small primary" type="button" data-act="post-bulk-grade">' + esc(t('adm.posts.bulkGradeBtn')) + '</button>' +
+      '<button class="btn small danger" type="button" data-act="post-bulk-soft">' + esc(t('adm.posts.bulkSoft')) + '</button>' +
+      (missing > 0 ? '<button class="btn small" type="button" data-act="post-backfill" data-missing="' + missing + '">' + esc(t('adm.posts.backfill', { n: missing })) + '</button>' : '') +
+      '<span class="mono bulk-hint">' + esc(t('adm.bulk.hint')) + '</span></div>';
+  }
+  function renderPosts() {
+    const filter = state.ui.postFilter;
+    const rows = filteredPosts();
+    const adminMode = isAdmin();
+    const sel = state.ui.postSel || {};
     let h = '<div class="toolbar"><input type="search" id="admPostSearch" placeholder="' + esc(t('adm.searchPosts')) + '" value="' + esc(state.ui.postQuery) + '">' +
       ['live', 'deleted', 'all'].map((f) => '<button class="btn small' + (filter === f ? ' primary' : '') + '" data-act="post-filter" data-filter="' + f + '">' + esc(t('adm.filter.' + f)) + '</button>').join('') +
       '<button class="btn small" data-act="refresh-fs">' + esc(t('adm.refresh')) + '</button></div>';
-    h += '<div class="panel"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + esc(t('adm.col.title')) + '</th><th>' + esc(t('adm.col.author')) + '</th><th>' + esc(t('adm.col.shell')) + '</th><th>' + esc(t('adm.col.updated')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
-    if (!rows.length) h += '<tr><td colspan="6"><div class="empty-state">' + esc(t('adm.noPosts')) + '</div></td></tr>';
+    h += postBulkBarHtml(rows);
+    h += '<div class="panel"><div class="tbl-wrap"><table class="tbl" id="postsTable"><thead><tr>' +
+      (adminMode ? '<th class="sel-col"><input type="checkbox" id="postSelAll" title="' + escAttr(t('adm.sel.all')) + '"></th>' : '') +
+      '<th>' + esc(t('adm.col.title')) + '</th><th>' + esc(t('adm.col.author')) + '</th><th>' + esc(t('adm.col.shell')) + '</th><th>' + esc(t('adm.col.visibility')) + '</th><th>' + esc(t('adm.col.updated')) + '</th><th>' + esc(t('adm.col.status')) + '</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
+    const cols = adminMode ? 8 : 7;
+    if (!rows.length) h += '<tr><td colspan="' + cols + '"><div class="empty-state">' + esc(t('adm.noPosts')) + '</div></td></tr>';
     rows.forEach((p) => {
       const title = state.lang === 'ko' ? (p.title_ko || p.title_en || p.id) : (p.title_en || p.title_ko || p.id);
-      h += '<tr data-post-id="' + esc(p.id) + '"><td><b>' + esc(title) + '</b><div class="mono">' + esc(p.id) + '</div></td><td>' + esc(p.authorName || p.authorUid || '—') + '</td><td><span class="badge">' + esc(p.shell || '—') + '</span></td><td class="mono">' + esc(fmtDate(p.updatedAt || p.createdAt)) + '</td>' +
+      h += '<tr data-post-id="' + esc(p.id) + '">' +
+        (adminMode ? '<td class="sel-col"><input type="checkbox" class="sel-cb" data-post-sel-id="' + escAttr(p.id) + '"' + (sel[p.id] ? ' checked' : '') + ' aria-label="select ' + escAttr(p.id) + '"></td>' : '') +
+        '<td><b>' + esc(title) + '</b><div class="mono">' + esc(p.id) + '</div></td><td>' + esc(p.authorName || p.authorUid || '—') + '</td><td><span class="badge">' + esc(p.shell || '—') + '</span></td>' +
+        '<td class="vis-cell">' + postVisibilityCellHtml(p) + '</td><td class="mono">' + esc(fmtDate(p.updatedAt || p.createdAt)) + '</td>' +
         '<td>' + (p.deleted ? '<span class="badge deleted">' + esc(t('adm.deletedBadge')) + '</span>' : '<span class="badge approved">live</span>') + '</td>' +
         '<td><div class="row-actions"><a class="btn small" href="../index.html?post=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener">' + esc(t('adm.view')) + '</a>' +
         (p.deleted
@@ -1598,16 +2207,31 @@
       '<button class="btn small" type="button" data-act="act-clear">' + esc(t('adm.act.clear')) + '</button>' +
       '<button class="btn small" type="button" data-act="refresh-activity">' + esc(t('adm.act.refresh')) + '</button>' +
       '</div>';
+    h += activityBulkBarHtml();
     h += '<div class="act-summary"><span id="actCount" class="mono">' + esc(t('adm.act.count', { n: rows.length, m: all.length })) + '</span>' +
       (state.activityLoading ? ' <span class="mono" id="actLoading">' + esc(t('adm.act.loading')) + '</span>' : '') + '</div>';
     h += activityTableHtml(rows);
     return h;
   }
+  function actVisibleRows(rows) { return (rows || []).slice(0, 300); }
+  function activityBulkBarHtml() {
+    const n = Object.keys(state.ui.actSel || {}).length;
+    return '<div class="bulk-bar" id="actBulkBar">' +
+      '<span class="mono bulk-count" id="actSelCount">' + esc(t('adm.sel.count', { n: n })) + '</span>' +
+      '<button class="btn small" type="button" data-act="act-sel-all">' + esc(t('adm.sel.all')) + '</button>' +
+      '<button class="btn small" type="button" data-act="act-sel-none">' + esc(t('adm.sel.none')) + '</button>' +
+      '<button class="btn small danger" type="button" data-act="act-bulk-soft">' + esc(t('adm.act.bulkSoft')) + '</button>' +
+      '<button class="btn small green" type="button" data-act="act-bulk-restore">' + esc(t('adm.act.bulkRestore')) + '</button>' +
+      '<button class="btn small danger" type="button" data-act="act-bulk-hard">' + esc(t('adm.act.bulkHard')) + '</button>' +
+      '<span class="mono bulk-hint">' + esc(t('adm.bulk.hint')) + '</span></div>';
+  }
   function activityTableHtml(rows) {
+    const aSel = state.ui.actSel || {};
     let h = '<div class="panel"><div class="tbl-wrap"><table class="tbl" id="activityTable"><thead><tr>' +
+      '<th class="sel-col"><input type="checkbox" id="actSelAll" title="' + escAttr(t('adm.sel.all')) + '"></th>' +
       '<th>' + esc(t('adm.act.colTime')) + '</th><th>' + esc(t('adm.act.colUser')) + '</th><th>' + esc(t('adm.act.colType')) + '</th><th>' + esc(t('adm.act.colDetails')) + '</th><th>' + esc(t('adm.act.colActions')) + '</th></tr></thead><tbody>';
-    if (!rows.length) h += '<tr><td colspan="5"><div class="empty-state" id="actEmpty">' + esc(t('adm.act.empty')) + '</div></td></tr>';
-    rows.slice(0, 300).forEach((r) => {
+    if (!rows.length) h += '<tr><td colspan="6"><div class="empty-state" id="actEmpty">' + esc(t('adm.act.empty')) + '</div></td></tr>';
+    actVisibleRows(rows).forEach((r) => {
       const kindLabel = r.kind === 'code' ? t('adm.act.kindCode') : r.kind === 'view' ? t('adm.act.kindView') : t('adm.act.kindVisit');
       const badges = '<span class="badge ' + (r.kind === 'visit' ? 'subadmin' : r.kind === 'code' ? 'ok' : 'pending') + '">' + esc(kindLabel) + '</span>' + (r.deleted ? ' <span class="badge deleted">' + esc(t('adm.act.deletedBadge')) + '</span>' : '');
       const userCell = r.kind === 'visit'
@@ -1619,6 +2243,7 @@
           : '<button class="btn small danger" type="button" data-act="act-soft" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.softDelete')) + '</button>') +
         '<button class="btn small danger" type="button" data-act="act-hard" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.hardDelete')) + '</button></div>';
       h += '<tr data-act-row="' + escAttr(r.kind) + '" data-act-uid="' + escAttr(r.uid || '') + '" data-act-id="' + escAttr(r.id || '') + '"' + (r.deleted ? ' class="act-deleted"' : '') + '>' +
+        '<td class="sel-col"><input type="checkbox" class="sel-cb" data-act-sel-key="' + escAttr(actSelKey(r)) + '"' + (aSel[actSelKey(r)] ? ' checked' : '') + ' aria-label="select ' + escAttr(r.id || '') + '"></td>' +
         '<td class="mono">' + esc(fmtDate(r.at)) + (r.deleted ? '<div class="mono">' + esc(t('adm.act.deletedBadge')) + ' ' + esc(fmtDate(r.deletedAt)) + '</div>' : '') + '</td>' +
         '<td>' + userCell + '</td><td>' + badges + '</td><td>' + actDetailsHtml(r) + '</td><td>' + actions + '</td></tr>';
     });
@@ -1631,10 +2256,11 @@
   function auditCategoryOf(action) {
     const a = String(action || '');
     if (a.indexOf('post.') === 0 || a === 'admin.post_soft_delete' || a === 'admin.post_restore' || a === 'admin.hard_delete_post' || a === 'admin.seed_posts') return 'post';
+    if (a.indexOf('admin.bulk_post') === 0 || a === 'admin.post_grade_update' || a === 'admin.backfill_min_grade' || a.indexOf('admin.bulk_trash') === 0) return 'post';
     if (a.indexOf('admin.user') === 0 || a.indexOf('admin.restrictions') === 0 || a === 'admin.self_approve') return 'user';
     if (a.indexOf('share.') === 0 || a.indexOf('admin.share') === 0 || a === 'admin.hard_delete_share' || a.indexOf('security.share') === 0) return 'share';
-    if (a.indexOf('admin.activity_') === 0 || a === 'code.copy' || a === 'admin.export') return 'activity';
-    if (a.indexOf('admin.site_control') === 0 || a === 'admin.daily_limit_update' || a === 'admin.taxonomy_update') return 'settings';
+    if (a.indexOf('admin.activity_') === 0 || a.indexOf('admin.bulk_activity') === 0 || a === 'code.copy' || a === 'admin.export') return 'activity';
+    if (a.indexOf('admin.site_control') === 0 || a === 'admin.daily_limit_update' || a === 'admin.taxonomy_update' || a === 'admin.grade_names_update') return 'settings';
     if (a.indexOf('auth.') === 0) return 'auth';
     if (a.indexOf('security.') === 0) return 'security';
     return 'other';
@@ -1710,15 +2336,34 @@
     return h;
   }
 
+  function trashBulkBarHtml(deletedPosts) {
+    const n = Object.keys(state.ui.trashSel || {}).length;
+    return '<div class="bulk-bar" id="trashBulkBar">' +
+      '<span class="mono bulk-count" id="trashSelCount">' + esc(t('adm.sel.count', { n: n })) + '</span>' +
+      '<button class="btn small" type="button" data-act="trash-sel-all">' + esc(t('adm.sel.all')) + '</button>' +
+      '<button class="btn small" type="button" data-act="trash-sel-none">' + esc(t('adm.sel.none')) + '</button>' +
+      '<button class="btn small green" type="button" data-act="trash-bulk-restore">' + esc(t('adm.trash.bulkRestore')) + '</button>' +
+      '<label class="bulk-field">' + esc(t('adm.trash.bulkGrade')) + ' <select id="trashBulkGrade">' + gradeOptionsHtml(1, 10, state.ui.trashBulkGrade) + '</select></label>' +
+      '<button class="btn small primary" type="button" data-act="trash-bulk-grade">' + esc(t('adm.bulk.apply')) + '</button>' +
+      '<button class="btn small danger" type="button" data-act="trash-bulk-hard">' + esc(t('adm.trash.bulkHard')) + '</button>' +
+      '<span class="mono bulk-hint">' + esc(t('adm.bulk.hint')) + '</span></div>';
+  }
   function renderTrash() {
     if (!isAdmin()) return '<div class="warn-box">' + esc(t('adm.action.denied')) + '</div>';
     const deletedPosts = (state.posts || []).filter((p) => p.deleted);
     const deletedLinks = Object.keys(state.shareLinks || {}).map((id) => Object.assign({ id: id }, state.shareLinks[id] || {})).filter((l) => l.deleted);
-    let h = '<div class="panel"><h2>' + esc(t('adm.trash.posts')) + '</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + esc(t('adm.col.title')) + '</th><th>' + esc(t('adm.col.author')) + '</th><th>deletedAt</th><th>deletedBy</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
-    if (!deletedPosts.length) h += '<tr><td colspan="5"><div class="empty-state">' + esc(t('adm.noTrash')) + '</div></td></tr>';
+    const sel = state.ui.trashSel || {};
+    let h = trashBulkBarHtml(deletedPosts);
+    h += '<div class="panel"><h2>' + esc(t('adm.trash.posts')) + '</h2><div class="tbl-wrap"><table class="tbl" id="trashPostsTable"><thead><tr>' +
+      '<th class="sel-col"><input type="checkbox" id="trashSelAll" title="' + escAttr(t('adm.sel.all')) + '"></th>' +
+      '<th>' + esc(t('adm.col.title')) + '</th><th>' + esc(t('adm.col.author')) + '</th><th>' + esc(t('adm.col.visibility')) + '</th><th>deletedAt</th><th>deletedBy</th><th>' + esc(t('adm.col.actions')) + '</th></tr></thead><tbody>';
+    if (!deletedPosts.length) h += '<tr><td colspan="7"><div class="empty-state">' + esc(t('adm.noTrash')) + '</div></td></tr>';
     deletedPosts.forEach((p) => {
       const title = state.lang === 'ko' ? (p.title_ko || p.title_en || p.id) : (p.title_en || p.title_ko || p.id);
-      h += '<tr data-trash-post="' + esc(p.id) + '"><td><b>' + esc(title) + '</b><div class="mono">' + esc(p.id) + '</div></td><td>' + esc(p.authorName || p.authorUid || '—') + '</td><td class="mono">' + esc(fmtDate(p.deletedAt)) + '</td><td class="mono">' + esc(p.deletedBy || '') + '</td>' +
+      h += '<tr data-trash-post="' + esc(p.id) + '"><td class="sel-col"><input type="checkbox" class="sel-cb" data-trash-sel-id="' + escAttr(p.id) + '"' + (sel[p.id] ? ' checked' : '') + ' aria-label="select ' + escAttr(p.id) + '"></td>' +
+        '<td><b>' + esc(title) + '</b><div class="mono">' + esc(p.id) + '</div></td><td>' + esc(p.authorName || p.authorUid || '—') + '</td>' +
+        '<td class="vis-cell"><span class="badge grade" data-vis-badge="' + postMinGrade(p) + '">' + esc(t('adm.posts.gradeBadge', { n: postMinGrade(p) })) + '</span></td>' +
+        '<td class="mono">' + esc(fmtDate(p.deletedAt)) + '</td><td class="mono">' + esc(p.deletedBy || '') + '</td>' +
         '<td><div class="row-actions"><button class="btn small green" data-act="restore-post" data-id="' + esc(p.id) + '">' + esc(t('adm.restore')) + '</button>' +
         '<button class="btn small danger" data-act="hard-post" data-id="' + esc(p.id) + '">' + esc(t('adm.hardDelete')) + '</button></div></td></tr>';
     });
@@ -1860,26 +2505,26 @@
   /* ── bind section inputs ── */
   function bindSection() {
     const us = $('#admUserSearch');
-    if (us) us.addEventListener('input', () => { state.ui.userQuery = us.value; renderSection(); const el = $('#admUserSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+    if (us) us.addEventListener('input', () => { state.ui.userQuery = us.value; state.ui.userSel = {}; renderSection(); const el = $('#admUserSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
     const ps = $('#admPostSearch');
-    if (ps) ps.addEventListener('input', () => { state.ui.postQuery = ps.value; renderSection(); const el = $('#admPostSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+    if (ps) ps.addEventListener('input', () => { state.ui.postQuery = ps.value; state.ui.postSel = {}; renderSection(); const el = $('#admPostSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
     const ls = $('#admLogSearch');
     if (ls) ls.addEventListener('input', () => { state.ui.logQuery = ls.value; renderSection(); const el = $('#admLogSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
     const sel = $('#permUserSelect');
     if (sel) sel.addEventListener('change', () => { state.ui.permUid = sel.value; renderSection(); });
     const actUser = $('#actUserFilter');
-    if (actUser) actUser.addEventListener('change', () => { state.ui.actUser = actUser.value || 'all'; renderSection(); });
+    if (actUser) actUser.addEventListener('change', () => { state.ui.actUser = actUser.value || 'all'; state.ui.actSel = {}; renderSection(); });
     const actSearch = $('#actSearch');
     if (actSearch) actSearch.addEventListener('input', () => {
-      state.ui.actQuery = actSearch.value; renderSection();
+      state.ui.actQuery = actSearch.value; state.ui.actSel = {}; renderSection();
       const el = $('#actSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
     });
     const actFrom = $('#actFrom');
-    if (actFrom) actFrom.addEventListener('change', () => { state.ui.actFrom = actFrom.value || ''; renderSection(); });
+    if (actFrom) actFrom.addEventListener('change', () => { state.ui.actFrom = actFrom.value || ''; state.ui.actSel = {}; renderSection(); });
     const actTo = $('#actTo');
-    if (actTo) actTo.addEventListener('change', () => { state.ui.actTo = actTo.value || ''; renderSection(); });
+    if (actTo) actTo.addEventListener('change', () => { state.ui.actTo = actTo.value || ''; state.ui.actSel = {}; renderSection(); });
     const actDel = $('#actShowDeleted');
-    if (actDel) actDel.addEventListener('change', () => { state.ui.actShowDeleted = !!actDel.checked; renderSection(); });
+    if (actDel) actDel.addEventListener('change', () => { state.ui.actShowDeleted = !!actDel.checked; state.ui.actSel = {}; renderSection(); });
     const audActor = $('#auditActorFilter');
     if (audActor) audActor.addEventListener('change', () => { state.ui.logActor = audActor.value || 'all'; renderSection(); });
     const audSearch = $('#auditSearch');
@@ -1910,6 +2555,17 @@
       const draft = ensureTaxDraft(); const row = (draft[kind] || [])[idx]; if (!row) return;
       row[tf] = el.value; state.ui.taxDirty = true; state.ui.taxErrors = '';
       const warn = $('#taxErrors'); if (warn) warn.hidden = true;
+      return;
+    }
+    const gf = el.getAttribute('data-grade-field');
+    if (gf) {
+      const n = Number(el.getAttribute('data-grade-n'));
+      const row = gradeDraftList().find((x) => x.n === n);
+      if (!row) return;
+      row[gf] = el.value;
+      state.ui.gradeDirty = true; state.ui.gradeError = '';
+      const warn = $('#gradeNamesError'); if (warn) warn.hidden = true;
+      const ub = $('#gradeUnsaved'); if (ub) ub.hidden = false;
     }
   }
   function onContentChange(e) {
@@ -1921,6 +2577,59 @@
       setExcelEdit(el.getAttribute('data-xuid'), xcol, val);
       refreshExcelChrome();
     }
+    // ── grade system + bulk selection controls ──
+    const uSel = el.getAttribute('data-user-sel-uid');
+    if (uSel !== null && el.type === 'checkbox') {
+      if (el.checked) state.ui.userSel[uSel] = true; else delete state.ui.userSel[uSel];
+      updateSelCounter('user', state.ui.userSel); return;
+    }
+    if (el.id === 'userSelAll') {
+      state.ui.userSel = {};
+      if (el.checked) filteredUsers().forEach((u) => { if (u.role === 'user') state.ui.userSel[u.uid] = true; });
+      document.querySelectorAll('#usersTable [data-user-sel-uid]').forEach((cb) => { cb.checked = !!el.checked; });
+      updateSelCounter('user', state.ui.userSel); return;
+    }
+    const pSel = el.getAttribute('data-post-sel-id');
+    if (pSel !== null && el.type === 'checkbox') {
+      if (el.checked) state.ui.postSel[pSel] = true; else delete state.ui.postSel[pSel];
+      updateSelCounter('post', state.ui.postSel); return;
+    }
+    if (el.id === 'postSelAll') {
+      state.ui.postSel = {};
+      if (el.checked) filteredPosts().forEach((p) => { state.ui.postSel[p.id] = true; });
+      document.querySelectorAll('#postsTable [data-post-sel-id]').forEach((cb) => { cb.checked = !!el.checked; });
+      updateSelCounter('post', state.ui.postSel); return;
+    }
+    const tSel = el.getAttribute('data-trash-sel-id');
+    if (tSel !== null && el.type === 'checkbox') {
+      if (el.checked) state.ui.trashSel[tSel] = true; else delete state.ui.trashSel[tSel];
+      updateSelCounter('trash', state.ui.trashSel); return;
+    }
+    if (el.id === 'trashSelAll') {
+      state.ui.trashSel = {};
+      if (el.checked) (state.posts || []).filter((p) => p.deleted).forEach((p) => { state.ui.trashSel[p.id] = true; });
+      document.querySelectorAll('#trashPostsTable [data-trash-sel-id]').forEach((cb) => { cb.checked = !!el.checked; });
+      updateSelCounter('trash', state.ui.trashSel); return;
+    }
+    const aKey = el.getAttribute('data-act-sel-key');
+    if (aKey !== null && el.type === 'checkbox') {
+      if (el.checked) state.ui.actSel[aKey] = true; else delete state.ui.actSel[aKey];
+      updateSelCounter('act', state.ui.actSel); return;
+    }
+    if (el.id === 'actSelAll') {
+      const boxes = Array.prototype.slice.call(document.querySelectorAll('#activityTable [data-act-sel-key]'));
+      state.ui.actSel = {};
+      if (el.checked) boxes.forEach((cb) => { state.ui.actSel[cb.getAttribute('data-act-sel-key')] = true; });
+      boxes.forEach((cb) => { cb.checked = !!el.checked; });
+      updateSelCounter('act', state.ui.actSel); return;
+    }
+    const gradeUid = el.getAttribute('data-grade-uid');
+    if (gradeUid) { setUserGrade(gradeUid, Number(el.value)); return; }
+    const postGid = el.getAttribute('data-post-grade-id');
+    if (postGid) { setPostGrade(postGid, Number(el.value)); return; }
+    if (el.id === 'userBulkGrade') { const v = Number(el.value); state.ui.userBulkGrade = (Number.isInteger(v) && v >= 1 && v <= 8) ? v : 1; return; }
+    if (el.id === 'postBulkGrade') { const v = Number(el.value); state.ui.postBulkGrade = (Number.isInteger(v) && v >= 1 && v <= 10) ? v : 1; return; }
+    if (el.id === 'trashBulkGrade') { const v = Number(el.value); state.ui.trashBulkGrade = (Number.isInteger(v) && v >= 1 && v <= 10) ? v : 1; return; }
   }
   function onExcelKeydown(e) {
     const el = e.target;
@@ -1960,8 +2669,14 @@
     const act = btn.getAttribute('data-act');
     const id = btn.getAttribute('data-id');
     const uid = btn.getAttribute('data-uid');
-    if (act === 'user-filter') { state.ui.userFilter = btn.getAttribute('data-filter'); renderSection(); }
-    else if (act === 'users-view') { state.ui.usersView = btn.getAttribute('data-view') === 'excel' ? 'excel' : 'list'; renderSection(); }
+    if (act === 'user-filter') { state.ui.userFilter = btn.getAttribute('data-filter'); state.ui.userSel = {}; renderSection(); }
+    else if (act === 'users-view') { state.ui.usersView = btn.getAttribute('data-view') === 'excel' ? 'excel' : 'list'; state.ui.userSel = {}; renderSection(); }
+    else if (act === 'user-sel-all') { state.ui.userSel = {}; filteredUsers().forEach((u) => { if (u.role === 'user') state.ui.userSel[u.uid] = true; }); renderSection(); }
+    else if (act === 'user-sel-none') { state.ui.userSel = {}; renderSection(); }
+    else if (act === 'user-bulk-grade') bulkUserGrade();
+    else if (act === 'user-bulk-approve') bulkUserStatus('approved');
+    else if (act === 'user-bulk-reject') bulkUserStatus('rejected');
+    else if (act === 'user-bulk-pending') bulkUserStatus('pending');
     else if (act === 'self-approve') selfApproveAdmin();
     else if (act === 'approve') setUserStatus(uid, 'approved');
     else if (act === 'pending') setUserStatus(uid, 'pending');
@@ -1972,7 +2687,23 @@
     else if (act === 'excel-discard') { state.ui.excelEdits = {}; state.ui.excelErrors = []; renderSection(); }
     else if (act === 'excel-export') excelExportCsv();
     else if (act === 'excel-paste') openExcelPasteModal();
-    else if (act === 'post-filter') { state.ui.postFilter = btn.getAttribute('data-filter'); renderSection(); }
+    else if (act === 'post-filter') { state.ui.postFilter = btn.getAttribute('data-filter'); state.ui.postSel = {}; renderSection(); }
+    else if (act === 'post-sel-all') { state.ui.postSel = {}; filteredPosts().forEach((p) => { state.ui.postSel[p.id] = true; }); renderSection(); }
+    else if (act === 'post-sel-none') { state.ui.postSel = {}; renderSection(); }
+    else if (act === 'post-bulk-grade') bulkPostGrade();
+    else if (act === 'post-bulk-soft') bulkPostSoft();
+    else if (act === 'post-backfill') backfillMinGrade();
+    else if (act === 'trash-sel-all') { state.ui.trashSel = {}; (state.posts || []).filter((p) => p.deleted).forEach((p) => { state.ui.trashSel[p.id] = true; }); renderSection(); }
+    else if (act === 'trash-sel-none') { state.ui.trashSel = {}; renderSection(); }
+    else if (act === 'trash-bulk-restore') bulkTrashRestore();
+    else if (act === 'trash-bulk-grade') bulkTrashGrade();
+    else if (act === 'trash-bulk-hard') bulkTrashHard();
+    else if (act === 'act-sel-all') { const keys = Array.prototype.slice.call(document.querySelectorAll('#activityTable [data-act-sel-key]')).map((x) => x.getAttribute('data-act-sel-key')); state.ui.actSel = {}; keys.forEach((k) => { state.ui.actSel[k] = true; }); renderSection(); }
+    else if (act === 'act-sel-none') { state.ui.actSel = {}; renderSection(); }
+    else if (act === 'act-bulk-soft') bulkActivitySoft();
+    else if (act === 'act-bulk-restore') bulkActivityRestore();
+    else if (act === 'act-bulk-hard') bulkActivityHard();
+    else if (act === 'grade-names-save') saveGradeNames();
     else if (act === 'soft-post') softDeletePost(id);
     else if (act === 'restore-post') restorePost(id);
     else if (act === 'soft-share') shareLinkSoftDelete(id, false);
@@ -1996,8 +2727,8 @@
     else if (act === 'tax-restore') { const d = (ensureTaxDraft()[btn.getAttribute('data-tax-kind')] || [])[Number(btn.getAttribute('data-idx'))]; if (d) { d.deleted = false; state.ui.taxDirty = true; state.ui.taxErrors = ''; renderSection(); } }
     else if (act === 'tax-add') taxAdd(btn.getAttribute('data-tax-kind'));
     else if (act === 'tax-save') saveTaxonomy();
-    else if (act === 'act-type') { state.ui.actType = btn.getAttribute('data-type') || 'all'; renderSection(); }
-    else if (act === 'act-clear') { state.ui.actType = 'all'; state.ui.actUser = 'all'; state.ui.actQuery = ''; state.ui.actFrom = ''; state.ui.actTo = ''; state.ui.actShowDeleted = false; renderSection(); }
+    else if (act === 'act-type') { state.ui.actType = btn.getAttribute('data-type') || 'all'; state.ui.actSel = {}; renderSection(); }
+    else if (act === 'act-clear') { state.ui.actType = 'all'; state.ui.actUser = 'all'; state.ui.actQuery = ''; state.ui.actFrom = ''; state.ui.actTo = ''; state.ui.actShowDeleted = false; state.ui.actSel = {}; renderSection(); }
     else if (act === 'refresh-activity') { state.activityData = { codes: [], views: [], visits: [], loaded: false }; refreshLogs(); loadAllActivity(); }
     else if (act === 'act-soft') softDeleteActivity(btn.getAttribute('data-kind'), btn.getAttribute('data-uid'), btn.getAttribute('data-id'));
     else if (act === 'act-restore') restoreActivity(btn.getAttribute('data-kind'), btn.getAttribute('data-uid'), btn.getAttribute('data-id'));
@@ -2035,7 +2766,9 @@
     const nav = $('#sideNav');
     if (nav) nav.addEventListener('click', (e) => {
       const b = e.target.closest('.side-item'); if (!b) return;
-      state.section = b.getAttribute('data-sec');
+      const nextSec = b.getAttribute('data-sec');
+      if (nextSec !== state.section) clearAllSelections();
+      state.section = nextSec;
       setHash(state.section);
       renderSection();
     });
@@ -2059,5 +2792,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.WMAdmin = { state: state, t: t };
+  window.WMAdmin = { state: state, t: t, gradeOf: gradeOf, userGrade: userGrade, gradeNameOf: gradeNameOf, postMinGrade: postMinGrade };
 })();

@@ -176,7 +176,8 @@ def build_seed(include_admin_share=False):
         fs["users/" + uid] = {
             "email": email,
             "displayName": {"uid-admin": "Admin", "uid-admin2": "Admin Two", "uid-sub": "Sub Kid", "uid-user": "User Kid", "uid-other": "Other Kid", "uid-pending": "Pending Kid", "uid-banned": "Banned Kid"}[uid],
-            "status": status, "lang": "en", "restrictions": restr, "createdAt": t0, "lastSeenAt": t0, "lastUserAgent": "Mozilla/5.0 seed",
+            "status": status, "lang": "en", "restrictions": restr, "grade": 10 if uid in ("uid-admin", "uid-admin2") else 9 if uid == "uid-sub" else 1,
+            "createdAt": t0, "lastSeenAt": t0, "lastUserAgent": "Mozilla/5.0 seed",
             "approvedBy": "uid-admin" if status == "approved" else "", "approvedAt": t0 if status == "approved" else 0,
         }
     # admin-created taxonomy category for the school & academy (Part G) posts
@@ -200,7 +201,7 @@ def build_seed(include_admin_share=False):
         "toolLinks": [], "confer": [],
         "qa": [{"q_en": "Why?", "q_ko": "왜?", "a_en": "Because.", "a_ko": "그래서."}],
         "viewCount": 0, "copyCount": 0, "deleted": False, "deletedAt": 0, "deletedBy": "",
-        "createdAt": t0 + 50000, "updatedAt": t0 + 50000,
+        "createdAt": t0 + 50000, "updatedAt": t0 + 50000, "minGrade": 1, "isSeed": False,
     }
     if include_admin_share:
         today = time.strftime("%Y-%m-%d", time.localtime())
@@ -1012,7 +1013,7 @@ def run_admin(browser):
     C.check("subadmin row has NO Permissions → button", page.eval_on_selector_all("#adminContent [data-act='open-permissions']", "els => els.length") == 0)
     C.check("subadmin Users view has no restriction controls", page.eval_on_selector_all("#adminContent #permCanShare, #adminContent [data-xcol='canShare']", "els => els.length") == 0)
     # deep links to blocked admin sections show Access denied
-    for sec in ["permissions", "activity", "audit", "logs", "shares", "sitecontrol", "trash", "seed", "taxonomy", "overview"]:
+    for sec in ["permissions", "activity", "audit", "logs", "shares", "sitecontrol", "trash", "seed", "taxonomy", "grades", "overview"]:
         page.evaluate("(s) => { location.hash = '#sec=' + s; }", sec)
         page.wait_for_selector("#sectionDenied", state="visible")
         ok = page.is_visible("#sectionDenied") and "Access denied" in page.inner_text("#sectionDenied") and page.eval_on_selector_all("#adminContent table, #adminContent input, #adminContent select, #adminContent [data-act]", "els => els.length") == 0
@@ -1028,6 +1029,7 @@ def run_admin(browser):
       return ['displayName', 'lang', 'canCreate', 'canShare', 'canEditOwn', 'banned', 'timeoutUntil'].every((c) => { const el = row.querySelector('[data-xcol="' + c + '"]'); return el && el.disabled === true; });
     }"""))
     C.check("subadmin Excel edit: admin & subadmin rows are fully disabled", page.evaluate("""() => ['uid-admin', 'uid-admin2', 'uid-sub'].every((u) => { const el = document.querySelector('tr[data-uid="' + u + '"] select[data-xcol="status"]'); return el && el.disabled === true; })"""))
+    C.check("subadmin Excel edit: grade select for a plain user is disabled (only admin changes grades)", page.evaluate("""() => { const el = document.querySelector('tr[data-uid="uid-user"] select[data-xcol="grade"]'); return el && el.disabled === true; }"""))
     page.select_option('tr[data-uid="uid-user"] select[data-xcol="status"]', "approved")
     page.wait_for_function("() => { const b = document.querySelector('#excelSaveBtn'); return b && b.textContent.indexOf('(1)') >= 0; }")
     page.click("#excelSaveBtn")
@@ -1084,7 +1086,7 @@ def run_admin(browser):
     page.wait_for_selector("#adminApp", state="visible")
     page.wait_for_selector(".stat-grid .stat-card")
     nav_vis = page.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => !e.hidden).map(e => e.getAttribute('data-sec'))")
-    C.check("admin sees all 11 sidebar tabs (Activity and Audit Logs split into two tabs)", nav_vis == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy"], str(nav_vis))
+    C.check("admin sees all 12 sidebar tabs (Activity/Audit split + Grades)", nav_vis == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy", "grades"], str(nav_vis))
     fit = page.evaluate("""() => {
       const nav = document.getElementById('sideNav');
       const items = Array.from(document.querySelectorAll('#sideNav .side-item')).map(e => e.getBoundingClientRect());
@@ -1094,8 +1096,8 @@ def run_admin(browser):
         lastBottom: Math.max(...items.map(r => r.bottom)), footTop: foot.top, footBottom: foot.bottom,
         sideBottom: side.bottom, vh: window.innerHeight, navOverflow: getComputedStyle(nav).overflowY };
     }""")
-    C.check("sidebar 11 tabs fit 1280x800 without clipping (no scroll, last tab above the side-foot)",
-            fit["count"] == 11 and fit["navScroll"] <= fit["navClient"] + 1 and fit["lastBottom"] <= fit["footTop"] + 1 and fit["footBottom"] <= fit["vh"] + 1, json.dumps(fit))
+    C.check("sidebar 12 tabs fit 1280x800 without clipping (no scroll, last tab above the side-foot)",
+            fit["count"] == 12 and fit["navScroll"] <= fit["navClient"] + 1 and fit["lastBottom"] <= fit["footTop"] + 1 and fit["footBottom"] <= fit["vh"] + 1, json.dumps(fit))
     C.check("overview shows 8 stat cards", page.eval_on_selector_all(".stat-grid .stat-card", "els => els.length") == 8)
     page.wait_for_timeout(3000)
     page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin.png"))
@@ -1202,8 +1204,8 @@ def run_admin(browser):
             page.eval_on_selector_all('#activityTable tr[data-act-row="log"]', "els => els.length") == 0 and
             page.eval_on_selector_all('#actTypeTabs [data-type]', "els => els.map(e => e.getAttribute('data-type'))") == ["all", "code", "view", "visit"])
     acts2 = page.eval_on_selector_all("#adminContent button", "els => els.map(e => e.getAttribute('data-act'))")
-    C.check("Activity tab: only activity filter/delete controls",
-            all(a in ("act-type", "act-clear", "refresh-activity", "act-soft", "act-restore", "act-hard", None) for a in acts2), str(acts2))
+    C.check("Activity tab: only activity filter/delete/bulk controls",
+            all(a in ("act-type", "act-clear", "refresh-activity", "act-soft", "act-restore", "act-hard", "act-sel-all", "act-sel-none", "act-bulk-soft", "act-bulk-restore", "act-bulk-hard", None) for a in acts2), str(acts2))
     # standard seed (all official posts) → missing post restored, authored by the signed-in admin
     page.evaluate("() => window.__mockFsDelete('posts/sfc-scannow')")
     page.click('#sideNav [data-sec="posts"]')
@@ -1616,7 +1618,7 @@ def run_taxonomy_e2e(browser):
     C.check("code block shell dropdown lists admin-managed shells", bopts == ["cmd", "powershell", "both", "tool", "bash"], str(bopts))
     C.check("editor category option shows the custom EN label", "Drivers & Devices" in page.eval_on_selector('select[data-path="category"] option[value="drivers"]', "el => el.textContent"))
     C.check("editor category option shows the educational-institution label", "Educational institution" in page.eval_on_selector('select[data-path="category"] option[value="educational-institution"]', "el => el.textContent"))
-    r_edu = page.evaluate("""async () => { try { const n = Date.now(); await firebase.firestore().collection('posts').doc('edu-rules-check').set({authorUid:'uid-user', authorName:'User Kid', category:'educational-institution', shell:'cmd', tags:[], title_en:'Edu rules check', title_ko:'교육 규칙 확인', summary_en:'', summary_ko:'', body_en:'', body_ko:'', codeBlocks:[], toolLinks:[], confer:[], qa:[], viewCount:0, copyCount:0, deleted:false, deletedAt:0, deletedBy:'', createdAt:n, updatedAt:n, isSeed:false}); return 'allowed'; } catch (e) { return String(e && e.code || e); } }""")
+    r_edu = page.evaluate("""async () => { try { const n = Date.now(); await firebase.firestore().collection('posts').doc('edu-rules-check').set({authorUid:'uid-user', authorName:'User Kid', category:'educational-institution', shell:'cmd', tags:[], title_en:'Edu rules check', title_ko:'교육 규칙 확인', summary_en:'', summary_ko:'', body_en:'', body_ko:'', codeBlocks:[], toolLinks:[], confer:[], qa:[], viewCount:0, copyCount:0, deleted:false, deletedAt:0, deletedBy:'', createdAt:n, updatedAt:n, isSeed:false, minGrade:1}); return 'allowed'; } catch (e) { return String(e && e.code || e); } }""")
     C.check("mock rules allow a plain user post in educational-institution via its taxonomy doc", r_edu == "allowed", str(r_edu))
     page.evaluate("() => window.__mockFsDelete('posts/edu-rules-check')")
     # create a post with the custom category + shell (rules accept it)
@@ -2342,9 +2344,9 @@ def run_admin_unrestricted_e2e(browser):
         count: items.length, secs: items.map(e => e.getAttribute('data-sec')), navH: nav.getBoundingClientRect().height,
         itemH: items[0].getBoundingClientRect().height, pageOverflow: document.documentElement.scrollWidth > window.innerWidth + 1 };
     }""")
-    C.check("mobile 390x844: admin sidebar becomes a full-width horizontal tab strip with all 11 tabs",
-            mob["sidebarW"] <= 390 and mob["dir"] == "row" and mob["ox"] == "auto" and mob["count"] == 11 and
-            mob["secs"] == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy"] and not mob["pageOverflow"], json.dumps(mob))
+    C.check("mobile 390x844: admin sidebar becomes a full-width horizontal tab strip with all 12 tabs",
+            mob["sidebarW"] <= 390 and mob["dir"] == "row" and mob["ox"] == "auto" and mob["count"] == 12 and
+            mob["secs"] == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy", "grades"] and not mob["pageOverflow"], json.dumps(mob))
     C.check("mobile 390x844: tab strip is one row of 44px+ tap targets, no vertical clipping",
             mob["itemH"] >= 44 and mob["navH"] <= 90, json.dumps(mob))
     p9.evaluate("() => { const b = document.querySelector('#sideNav [data-sec=\"audit\"]'); b.click(); }")
@@ -2431,6 +2433,699 @@ def run_admin_unrestricted_e2e(browser):
     C.check("zero console/page errors (user blocked activity)", len(errors7) == 0, str(errors7[:4]))
     ctx7.close()
 
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 10-tier grades, post visibility, bulk admin operations (#17510/#17523/#17537/#17597/#17618)
+# ═══════════════════════════════════════════════════════════════════════════
+GRADE_EMAILS = {"uid-g2": "g2@wm.test", "uid-g3": "g3@wm.test", "uid-g5": "g5@wm.test"}
+GRADE_PASSWORDS = {"uid-g2": "g2pw123", "uid-g3": "g3pw123", "uid-g5": "g5pw123"}
+GRADE_NAMES = {"uid-g2": ("Grade Two Kid", 2), "uid-g3": ("Grade Three Kid", 3), "uid-g5": ("Grade Five Kid", 5)}
+
+
+def mk_post_doc(post_id, min_grade=1, author_uid="uid-admin", author_name="Admin", title=None, deleted=False):
+    now = int(time.time() * 1000)
+    doc = {
+        "authorUid": author_uid, "authorName": author_name, "category": "system", "shell": "cmd", "tags": ["graded"],
+        "title_en": title or ("Graded post " + post_id), "title_ko": "등급 게시물 " + post_id,
+        "summary_en": "Visibility test post", "summary_ko": "공개 범위 테스트",
+        "body_en": "Body of " + post_id, "body_ko": "본문 " + post_id,
+        "codeBlocks": [], "toolLinks": [], "confer": [], "qa": [],
+        "viewCount": 0, "copyCount": 0, "deleted": deleted,
+        "deletedAt": (now - 5000) if deleted else 0, "deletedBy": "uid-admin" if deleted else "",
+        "createdAt": now - 10000, "updatedAt": now - 10000, "isSeed": False,
+    }
+    if min_grade is not None:
+        doc["minGrade"] = min_grade
+    return doc
+
+
+def build_grade_seed():
+    seed = build_seed()
+    fs = seed["fs"]
+    now = int(time.time() * 1000)
+    for uid, email in GRADE_EMAILS.items():
+        name, grade = GRADE_NAMES[uid]
+        fs["users/" + uid] = {
+            "email": email, "displayName": name, "status": "approved", "lang": "en", "restrictions": mk_restrictions(), "grade": grade,
+            "createdAt": now - 86400000, "lastSeenAt": now - 86400000, "lastUserAgent": "Mozilla/5.0 seed",
+            "approvedBy": "uid-admin", "approvedAt": now - 86400000,
+        }
+    seed["accounts"] = dict(ACCOUNTS, **{uid: {"email": GRADE_EMAILS[uid], "password": GRADE_PASSWORDS[uid]} for uid in GRADE_EMAILS})
+    fs["posts/grade3-post"] = mk_post_doc("grade3-post", 3, title="Graded three post")
+    fs["posts/grade5-post"] = mk_post_doc("grade5-post", 5, title="Graded five post")
+    fs["posts/grade10-post"] = mk_post_doc("grade10-post", 10, title="Graded ten post")
+    fs["posts/legacy-post"] = mk_post_doc("legacy-post", None, title="Legacy no minGrade post")
+    return seed
+
+
+def run_grades_user_e2e(browser):
+    seed = build_grade_seed()
+    now = int(time.time() * 1000)
+    seed["fs"]["users/uid-g2/activity_views/av-restricted"] = {"postId": "grade5-post", "postTitle": "Graded five post", "shareId": "", "viewedAt": now - 3000, "userAgent": "UA g2", "cookieId": "cookie-g2-000001"}
+    seed["fs"]["users/uid-g2/activity_views/av-visible"] = {"postId": "sfc-scannow", "postTitle": "System File Checker (sfc /scannow)", "shareId": "", "viewedAt": now - 2000, "userAgent": "UA g2", "cookieId": "cookie-g2-000001"}
+    seed["fs"]["shareLinks/sh_grade5share1"] = {"creatorUid": "uid-admin", "postId": "grade5-post", "createdAt": now - 5000, "deleted": False, "deletedAt": 0, "deletedBy": "", "clickCount": 0, "quotaDate": today_str()}
+
+    C.set_group("user:grade_visibility")
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-g2")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#view-manual", state="visible")
+    page.wait_for_selector("#postGrid .post-card")
+    cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("grade-2 user lists exactly the %d posts with minGrade <= 2" % TOTAL_POSTS, len(cards) == TOTAL_POSTS, str(len(cards)))
+    C.check("grade-2 user sees minGrade-1 posts (incl. user-owned-post)", "sfc-scannow" in cards and "user-owned-post" in cards)
+    C.check("grade-2 user does NOT see minGrade 3 / 5 / 10 posts", all(x not in cards for x in ["grade3-post", "grade5-post", "grade10-post"]), str([x for x in cards if x.startswith("grade")]))
+    C.check("range query excludes legacy posts missing minGrade", "legacy-post" not in cards)
+    C.check("manual count reflects only visible posts", ("%d posts" % TOTAL_POSTS) in page.inner_text("#searchCount"), page.inner_text("#searchCount"))
+    r_deny5 = page.evaluate("async () => { try { await firebase.firestore().collection('posts').doc('grade5-post').get(); return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    C.check("grade-2 direct get of minGrade-5 post denied by rules", r_deny5 == "permission-denied", str(r_deny5))
+    r_deny3 = page.evaluate("async () => { try { await firebase.firestore().collection('posts').doc('grade3-post').get(); return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    C.check("grade-2 direct get of minGrade-3 post denied by rules", r_deny3 == "permission-denied", str(r_deny3))
+    r_denyq = page.evaluate("async () => { try { await firebase.firestore().collection('posts').where('minGrade', '>=', 3).get(); return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    C.check("grade-2 list query for minGrade >= 3 denied by rules", r_denyq == "permission-denied", str(r_denyq))
+    # account settings: grade label
+    page.click("#profileBtn")
+    page.wait_for_selector("#pmGrade", state="visible")
+    gt = page.inner_text("#pmGrade")
+    C.check("account settings shows grade number + name ('Grade 2 · Grade 2')", "Grade 2 · Grade 2" in gt and page.get_attribute("#pmGrade", "data-grade") == "2", gt)
+    C.check("role badge still shows Member for a regular user", "MEMBER" in page.inner_text("#pmRole").upper(), page.inner_text("#pmRole"))
+    page.click("#profileBtn")
+    # direct URL to restricted posts: graceful grade-restricted message
+    page.goto(BASE + "/desktop.html?post=grade5-post")
+    page.wait_for_selector("#view-notfound", state="visible")
+    C.check("direct URL to minGrade-5 post shows graceful 'Grade-restricted post' + grade info",
+            "Grade-restricted" in page.inner_text("#notFoundTitle") and "Grade 2" in page.inner_text("#notFoundText"), page.inner_text("#notFoundTitle") + " | " + page.inner_text("#notFoundText"))
+    page.goto(BASE + "/desktop.html?post=grade3-post")
+    page.wait_for_selector("#view-notfound", state="visible")
+    C.check("direct URL to minGrade-3 post is also grade-restricted for grade 2", "Grade-restricted" in page.inner_text("#notFoundTitle"), page.inner_text("#notFoundTitle"))
+    page.goto(BASE + "/desktop.html?post=definitely-no-such-post")
+    page.wait_for_selector("#view-notfound", state="visible")
+    C.check("unknown post id still shows a graceful message (no crash)", page.is_visible("#view-notfound"))
+    # My Activity hides posts the user can no longer read
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#view-manual", state="visible")
+    page.click('#mainTabs [data-tab="activity"]')
+    page.wait_for_selector("#view-activity", state="visible")
+    page.click('#activitySubtabs [data-acttab="views"]')
+    page.wait_for_function("() => document.querySelectorAll('#activityRoot .activity-card').length === 1", timeout=8000)
+    at = page.inner_text("#activityRoot")
+    C.check("My Activity hides a viewed minGrade-5 post but keeps the readable one", "Graded five post" not in at and "System File Checker" in at, at[:200])
+    C.check("zero console/page errors (grade-2 visibility)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+    # anonymous visitor opening a share link to a restricted post
+    ctxa = make_context(browser, seed, {"width": 1280, "height": 800})
+    errorsa = []
+    pa = new_page(ctxa, errorsa)
+    pa.goto(BASE + "/share?id=sh_grade5share1")
+    pa.wait_for_selector("#view-notfound", state="visible")
+    C.check("anonymous share visitor to a minGrade-5 post sees 'Grade-restricted post' + sign-in guidance",
+            "Grade-restricted" in pa.inner_text("#notFoundTitle") and "Sign in" in pa.inner_text("#notFoundText"), pa.inner_text("#notFoundTitle") + " | " + pa.inner_text("#notFoundText"))
+    C.check("zero console/page errors (anonymous restricted share)", len(errorsa) == 0, str(errorsa[:4]))
+    ctxa.close()
+
+    # grade-3 user sees minGrade-3 post (badge) but not 5/10
+    ctx3 = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-g3")
+    errors3 = []
+    p3 = new_page(ctx3, errors3)
+    p3.goto(BASE + "/desktop.html")
+    p3.wait_for_selector("#view-manual", state="visible")
+    p3.wait_for_selector("#postGrid .post-card")
+    cards3 = p3.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("grade-3 user sees the minGrade-3 post but not minGrade-5/10", "grade3-post" in cards3 and "grade5-post" not in cards3 and "grade10-post" not in cards3, str([c for c in cards3 if c.startswith("grade")]))
+    C.check("grade-3 user list = %d minGrade-1 posts + the grade-3 post" % TOTAL_POSTS, len(cards3) == TOTAL_POSTS + 1, str(len(cards3)))
+    badge = p3.inner_text('#postGrid .post-card[data-id="grade3-post"] .badge.grade')
+    C.check("post card shows the lock/grade badge for a minGrade > 1 post", "GRADE 3+" in badge.upper(), badge)
+    C.check("minGrade-1 posts not authored by the viewer carry no grade badge", p3.eval_on_selector_all('#postGrid .post-card[data-id="sfc-scannow"] .badge.grade', "els => els.length") == 0)
+    p3.click('#postGrid .post-card[data-id="grade3-post"]')
+    p3.wait_for_selector("#view-post", state="visible")
+    C.check("grade-3 user opens the minGrade-3 post and its detail header shows the grade badge", "GRADE 3+" in p3.inner_text(".post-header .badge.grade").upper(), p3.inner_text(".post-header .badge.grade"))
+    p3.click("#profileBtn")
+    p3.wait_for_selector("#pmGrade", state="visible")
+    C.check("grade-3 account settings shows 'Grade 3 · Grade 3'", "Grade 3 · Grade 3" in p3.inner_text("#pmGrade"), p3.inner_text("#pmGrade"))
+    C.check("zero console/page errors (grade-3 visibility)", len(errors3) == 0, str(errors3[:4]))
+    ctx3.close()
+
+
+def run_grades_editor_e2e(browser):
+    seed = build_grade_seed()
+    C.set_group("user:post_visibility_editor")
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-g3")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#view-manual", state="visible")
+    page.click('#mainTabs [data-tab="create"]')
+    page.wait_for_selector("#view-create", state="visible")
+    page.wait_for_selector("#visibilitySelect")
+    opts = page.eval_on_selector_all("#visibilitySelect option", "els => els.map(e => e.value)")
+    C.check("grade-3 author is offered visibility options 1–3 only (option 4 not offered)", opts == ["1", "2", "3"], str(opts))
+    C.check("visibility defaults to 1 with 'Grades 1–10 can view this post.' hint", page.input_value("#visibilitySelect") == "1" and "Grades 1–10 can view this post." in page.inner_text("#visibilityHint"), page.inner_text("#visibilityHint"))
+    fill_editor_basic(page, "Shared with grade three", "3등급 공개 게시물")
+    page.fill('[data-path="codeBlocks.0.code"]', "echo grade3")
+    page.select_option('[data-path="codeBlocks.0.recoveryOption"]', "none")
+    page.select_option("#visibilitySelect", "3")
+    page.wait_for_timeout(120)
+    C.check("visibility hint updates to Grades 3–10", "Grades 3–10 can view this post." in page.inner_text("#visibilityHint"), page.inner_text("#visibilityHint"))
+    C.check("editor live preview shows the Grade 3+ badge", "GRADE 3+" in page.inner_text("#editorPreview").upper(), page.inner_text("#editorPreview")[:120])
+    page.click("#publishBtn")
+    page.wait_for_selector("#view-post", state="visible")
+    dump = fs_dump(page)
+    new_ids = [p[len("posts/"):] for p, d in dump.items() if p.startswith("posts/") and d.get("title_en") == "Shared with grade three"]
+    C.check("grade-3 author's post saved with minGrade 3 through the real rules", len(new_ids) == 1 and dump["posts/" + new_ids[0]].get("minGrade") == 3, str(new_ids))
+    new_id = new_ids[0] if new_ids else "?"
+    C.check("post detail shows the Grade 3+ lock badge", "GRADE 3+" in page.inner_text(".post-header .badge.grade").upper(), page.inner_text(".post-header .badge.grade"))
+    page.click("#postEditBtn")
+    page.wait_for_selector("#view-create", state="visible")
+    C.check("edit mode preselects visibility 3 and offers only 1–3", page.input_value("#visibilitySelect") == "3" and page.eval_on_selector_all("#visibilitySelect option", "els => els.map(e => e.value)") == ["1", "2", "3"])
+    page.fill('[data-path="title_en"]', "Shared with grade three v2")
+    page.click("#publishBtn")
+    page.wait_for_selector("#view-post", state="visible")
+    C.check("edited post keeps minGrade 3", fs_get(page, "posts/" + new_id).get("minGrade") == 3 and fs_get(page, "posts/" + new_id).get("title_en") == "Shared with grade three v2")
+    page.click("#postBackBtn")
+    page.wait_for_selector("#view-manual", state="visible")
+    page.fill("#searchInput", "Shared with grade three")
+    page.wait_for_timeout(200)
+    badge = page.inner_text('#postGrid .post-card[data-id="' + new_id + '"] .badge.grade')
+    C.check("manual card shows the grade badge on the author's own minGrade-3 post", "GRADE 3+" in badge.upper(), badge)
+    C.check("zero console/page errors (grade-3 editor)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+    # admin editor offers 1–10 and can raise any post's visibility
+    ctxa = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errsa = []
+    pa = new_page(ctxa, errsa)
+    pa.goto(BASE + "/desktop.html")
+    pa.wait_for_selector("#view-manual", state="visible")
+    pa.wait_for_function("() => window.WM._internals.state.profile && window.WM._internals.state.role === 'admin'")
+    pa.wait_for_selector('#postGrid .post-card[data-id="grade3-post"]')
+    pa.click('#postGrid .post-card[data-id="grade3-post"]')
+    pa.wait_for_selector("#view-post", state="visible")
+    pa.click("#postEditBtn")
+    pa.wait_for_selector("#view-create", state="visible")
+    pa.wait_for_selector("#visibilitySelect")
+    aopts = pa.eval_on_selector_all("#visibilitySelect option", "els => els.map(e => e.value)")
+    C.check("admin editor offers visibility options 1–10", aopts == [str(i) for i in range(1, 11)], str(aopts))
+    pa.select_option("#visibilitySelect", "10")
+    pa.click("#publishBtn")
+    pa.wait_for_selector("#view-post", state="visible")
+    C.check("admin saves minGrade 10 on another user's post", fs_get(pa, "posts/grade3-post").get("minGrade") == 10)
+    C.check("admin detail shows the Grade 10+ lock badge", "GRADE 10+" in pa.inner_text(".post-header .badge.grade").upper(), pa.inner_text(".post-header .badge.grade"))
+    pa.click("#postBackBtn")
+    pa.wait_for_selector("#view-manual", state="visible")
+    pa.wait_for_selector("#postGrid .post-card")
+    acards = pa.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("admin manual lists every post including minGrade 10 and legacy posts (admin bypass)", all(k in acards for k in ["grade3-post", "grade5-post", "grade10-post", "legacy-post"]), str(len(acards)))
+    C.check("zero console/page errors (admin visibility editor)", len(errsa) == 0, str(errsa[:4]))
+    ctxa.close()
+
+
+def run_grades_names_e2e(browser):
+    seed = build_grade_seed()
+    C.set_group("admin:grades_names")
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errors = []
+    page = new_page(ctx, errors)
+
+    def try_fs(js):
+        return page.evaluate("async () => { try { " + js + " ; return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector(".stat-grid .stat-card")
+    page.click('#sideNav [data-sec="grades"]')
+    page.wait_for_selector("#gradesTable")
+    C.check("Grades tab: section title is Grades", page.inner_text("#admSectionTitle").strip() == "Grades", page.inner_text("#admSectionTitle"))
+    rows = page.eval_on_selector_all("#gradesTable tr[data-grade-row]", "els => els.map(e => e.getAttribute('data-grade-row'))")
+    C.check("Grades tab lists grades 1..10 in order", rows == [str(i) for i in range(1, 11)], str(rows))
+    C.check("Grades tab: admin row locked at Grade 10, subadmin row locked at Grade 9",
+            "FIXED GRADE 10" in page.inner_text('tr[data-grade-row="10"]').upper() and "FIXED GRADE 9" in page.inner_text('tr[data-grade-row="9"]').upper())
+    C.check("Grades tab: inputs capped at 40 chars with default placeholders",
+            page.get_attribute('#gradesTable input[data-grade-n="2"][data-grade-field="en"]', "maxlength") == "40" and "default: Grade 2" in page.get_attribute('#gradesTable input[data-grade-n="2"][data-grade-field="en"]', "placeholder"), page.get_attribute('#gradesTable input[data-grade-n="2"][data-grade-field="en"]', "placeholder"))
+    page.fill('#gradesTable input[data-grade-n="2"][data-grade-field="en"]', "Helper")
+    page.fill('#gradesTable input[data-grade-n="2"][data-grade-field="ko"]', "도우미")
+    page.fill('#gradesTable input[data-grade-n="3"][data-grade-field="en"]', "Scholar")
+    page.fill('#gradesTable input[data-grade-n="3"][data-grade-field="ko"]', "학자")
+    C.check("unsaved-changes badge appears after editing grade names", "UNSAVED CHANGES" in page.inner_text("#adminContent").upper())
+    page.click("#gradeNamesSaveBtn")
+    page.wait_for_function("() => { const g = window.__mockFsGet('gradeNames/main'); return g && g.names && g.names['2'] && g.names['2'].en === 'Helper'; }")
+    gdoc = fs_get(page, "gradeNames/main")
+    C.check("grade names saved to gradeNames/main (all 10 keys, EN+KO, updatedBy admin)",
+            len(gdoc.get("names", {})) == 10 and gdoc["names"]["2"] == {"en": "Helper", "ko": "도우미"} and gdoc["names"]["3"] == {"en": "Scholar", "ko": "학자"} and gdoc["names"]["10"] == {"en": "", "ko": ""} and gdoc.get("updatedBy") == "uid-admin" and gdoc.get("updatedAt", 0) > T0, str(gdoc)[:200])
+    wait_toast(page, "Saved grade names.")
+    C.check("admin.grade_names_update logged", any(d.get("action") == "admin.grade_names_update" and d.get("targetType") == "gradeNames" and d.get("targetId") == "main" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_timeout(300)
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-grades-tab.png"))
+    # rules: subadmin/regular cannot write gradeNames/main
+    r_ok = try_fs("await firebase.firestore().collection('gradeNames').doc('main').update({ names: window.__mockFsGet('gradeNames/main').names, updatedAt: Date.now(), updatedBy: 'uid-admin' })")
+    C.check("admin update of gradeNames/main with a valid shape allowed by rules", r_ok == "allowed", str(r_ok))
+    r_bad = try_fs("await firebase.firestore().collection('gradeNames').doc('main').update({ names: { '1': { en: 'x', ko: 'y' } }, updatedAt: Date.now(), updatedBy: 'uid-admin' })")
+    C.check("gradeNames/main write with an invalid shape denied by rules", r_bad == "permission-denied", str(r_bad))
+    # Users table + Permissions show the custom name
+    page.click('#sideNav [data-sec="users"]')
+    page.wait_for_selector("#usersTable")
+    opt = page.eval_on_selector('tr[data-uid="uid-g2"] select[data-grade-uid="uid-g2"] option:checked', "el => el.textContent")
+    C.check("Users table grade select shows the custom name for Grade 2", "2 · Helper" in opt, opt)
+    page.click('#sideNav [data-sec="permissions"]')
+    page.wait_for_selector("#permUserSelect")
+    page.select_option("#permUserSelect", "uid-g2")
+    page.wait_for_selector("#permGradeInfo")
+    C.check("Permissions shows the user's grade + custom name", "Grade 2 · Helper" in page.inner_text("#permGradeInfo"), page.inner_text("#permGradeInfo"))
+    page.wait_for_timeout(2600)
+
+    # user account settings shows the custom name (EN + KO)
+    gn_doc = fs_get(page, "gradeNames/main")
+    seed2 = build_grade_seed()
+    seed2["fs"]["gradeNames/main"] = gn_doc
+    ctxu = make_context(browser, seed2, {"width": 1280, "height": 800}, auth_uid="uid-g2")
+    errorsu = []
+    pu = new_page(ctxu, errorsu)
+    pu.goto(BASE + "/desktop.html")
+    pu.wait_for_selector("#view-manual", state="visible")
+    pu.click("#profileBtn")
+    pu.wait_for_selector("#pmGrade", state="visible")
+    C.check("user account settings shows 'Grade 2 · Helper' after the admin renamed Grade 2", "Grade 2 · Helper" in pu.inner_text("#pmGrade"), pu.inner_text("#pmGrade"))
+    pu.screenshot(path=os.path.join(DOWNLOADS, "winmanual-profile-grade.png"))
+    pu.click('#pmLangToggle [data-lang="ko"]')
+    pu.wait_for_timeout(400)
+    C.check("Korean account settings shows the Korean grade name ('2등급 · 도우미')", "2등급 · 도우미" in pu.inner_text("#pmGrade"), pu.inner_text("#pmGrade"))
+    C.check("zero console/page errors (grade names user ctx)", len(errorsu) == 0, str(errorsu[:4]))
+    ctxu.close()
+    C.check("zero console/page errors (grades names tab)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+
+def run_grades_user_admin_e2e(browser):
+    C.set_group("admin:user_grade")
+    seed = build_grade_seed()
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errors = []
+    page = new_page(ctx, errors)
+
+    def try_fs(js):
+        return page.evaluate("async () => { try { " + js + " ; return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector(".stat-grid .stat-card")
+    page.click('#sideNav [data-sec="users"]')
+    page.wait_for_selector("#usersTable")
+    C.check("admin row shows a locked Grade 10 badge and no grade select",
+            page.eval_on_selector_all('tr[data-uid="uid-admin"] select[data-grade-uid]', "els => els.length") == 0 and "10 · ADMIN" in page.inner_text('tr[data-uid="uid-admin"] .badge.locked-grade').upper(), page.inner_text('tr[data-uid="uid-admin"] .badge.locked-grade'))
+    C.check("subadmin row shows a locked Grade 9 badge and no grade select",
+            page.eval_on_selector_all('tr[data-uid="uid-sub"] select[data-grade-uid]', "els => els.length") == 0 and "9 · SUB-ADMIN" in page.inner_text('tr[data-uid="uid-sub"] .badge.locked-grade').upper(), page.inner_text('tr[data-uid="uid-sub"] .badge.locked-grade'))
+    gopts = page.eval_on_selector_all('tr[data-uid="uid-g2"] select[data-grade-uid="uid-g2"] option', "els => els.map(e => e.value)")
+    C.check("regular user row has a grade select with options 1..8 (current 2)", gopts == [str(i) for i in range(1, 9)] and page.input_value('tr[data-uid="uid-g2"] select[data-grade-uid="uid-g2"]') == "2", str(gopts))
+    page.select_option('tr[data-uid="uid-g2"] select[data-grade-uid="uid-g2"]', "5")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-g2') || {}).grade === 5")
+    C.check("single grade change saves users/uid-g2.grade = 5", fs_get(page, "users/uid-g2").get("grade") == 5)
+    page.wait_for_function("() => Object.keys(window.__mockFsDump()).some(p => p.indexOf('logs/') === 0 && window.__mockFsGet(p).action === 'admin.user_grade_update' && window.__mockFsGet(p).targetId === 'uid-g2')")
+    lg = [d for p, d in fs_dump(page).items() if p.startswith("logs/") and d.get("action") == "admin.user_grade_update" and d.get("targetId") == "uid-g2"][0]
+    C.check("single grade change logs admin.user_grade_update with grade + prev", '"grade":5' in lg.get("meta", "") and '"prev":2' in lg.get("meta", "") and lg.get("actorRole") == "admin", lg.get("meta"))
+    wait_toast(page, "Grade saved")
+    C.check("single grade change needs no re-auth modal", page.eval_on_selector_all(".modal-backdrop", "els => els.length") == 0)
+    C.check("rules: admin cannot set grade 9 on a regular user", try_fs("await firebase.firestore().collection('users').doc('uid-g2').update({grade: 9})") == "permission-denied")
+    C.check("rules: admin cannot change admin grade (10 -> 3)", try_fs("await firebase.firestore().collection('users').doc('uid-admin2').update({grade: 3})") == "permission-denied")
+    C.check("rules: admin cannot change subadmin grade (9 -> 3)", try_fs("await firebase.firestore().collection('users').doc('uid-sub').update({grade: 3})") == "permission-denied")
+    C.check("rules: admin can set regular user grade 4", try_fs("await firebase.firestore().collection('users').doc('uid-g5').update({grade: 4})") == "allowed")
+    page.wait_for_timeout(300)
+    # Excel edit mode
+    page.click('#usersViewToggle [data-view="excel"]')
+    page.wait_for_selector("#excelTable")
+    C.check("Excel mode: grade select present + enabled for regular users", page.eval_on_selector('tr[data-uid="uid-g2"] select[data-xcol="grade"]', "el => el.disabled") is False and page.input_value('tr[data-uid="uid-g2"] select[data-xcol="grade"]') == "5", page.input_value('tr[data-uid="uid-g2"] select[data-xcol="grade"]'))
+    C.check("Excel mode: staff rows show locked grade badges (no grade select)", page.eval_on_selector_all('tr[data-uid="uid-admin"] select[data-xcol="grade"], tr[data-uid="uid-sub"] select[data-xcol="grade"]', "els => els.length") == 0 and "10 · ADMIN" in page.inner_text('tr[data-uid="uid-admin"] .badge.locked-grade').upper() and "9 · SUB-ADMIN" in page.inner_text('tr[data-uid="uid-sub"] .badge.locked-grade').upper())
+    page.select_option('tr[data-uid="uid-g2"] select[data-xcol="grade"]', "4")
+    page.wait_for_function("() => { const b = document.querySelector('#excelSaveBtn'); return b && b.textContent.indexOf('(1)') >= 0; }")
+    page.click("#excelSaveBtn")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-g2') || {}).grade === 4")
+    C.check("Excel save writes grade 4 and logs admin.user_grade_update via excel", any(d.get("action") == "admin.user_grade_update" and d.get("targetId") == "uid-g2" and '"via":"excel"' in d.get("meta", "") and '"grade":4' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    with page.expect_download() as dl:
+        page.click('[data-act="excel-export"]')
+    csv = open(dl.value.path(), encoding="utf-8-sig").read()
+    C.check("Excel CSV export includes a grade column", csv.splitlines()[0].startswith("uid,email,displayName,role,grade,") and "g2@wm.test" in csv, csv.splitlines()[0][:80])
+    page.wait_for_timeout(300)
+    page.click('#usersViewToggle [data-view="list"]')
+    page.wait_for_selector("#usersTable")
+    page.wait_for_timeout(300)
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-users-grade.png"))
+    C.check("zero console/page errors (user grade admin)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+    # subadmin: grade column read-only, no bulk controls, rules deny grade writes
+    ctxs = make_context(browser, build_grade_seed(), {"width": 1280, "height": 800}, auth_uid="uid-sub")
+    errss = []
+    ps = new_page(ctxs, errss)
+    ps.goto(BASE + "/admin/")
+    ps.wait_for_selector("#adminApp", state="visible")
+    ps.wait_for_selector("#usersTable")
+    C.check("subadmin sees grade read-only badges (no grade select)", ps.eval_on_selector_all('tr[data-uid="uid-g2"] select[data-grade-uid]', "els => els.length") == 0 and "2 · GRADE 2" in ps.inner_text('tr[data-uid="uid-g2"] [data-grade-read="uid-g2"]').upper(), ps.inner_text('tr[data-uid="uid-g2"] [data-grade-read="uid-g2"]'))
+    C.check("subadmin sees no bulk bar and no selection checkboxes in Users", ps.eval_on_selector_all("#userBulkBar, [data-user-sel-uid], #userSelAll", "els => els.length") == 0)
+    C.check("subadmin hides the Grades tab in the sidebar", ps.eval_on_selector_all('#sideNav .side-item:not([hidden])', "els => els.map(e => e.getAttribute('data-sec'))") == ["users", "posts"])
+    ps.evaluate("() => { location.hash = '#sec=grades'; }")
+    ps.wait_for_selector("#sectionDenied", state="visible")
+    C.check("subadmin deep-link #sec=grades shows Access denied", "Access denied" in ps.inner_text("#sectionDenied") and ps.eval_on_selector_all("#gradesTable, #gradeNamesSaveBtn", "els => els.length") == 0)
+    ps.evaluate("() => { location.hash = '#sec=users'; }")
+    ps.wait_for_selector("#usersTable")
+    ps.click('#usersViewToggle [data-view="excel"]')
+    ps.wait_for_selector("#excelTable")
+    C.check("subadmin Excel mode: grade select disabled for regular users", ps.eval_on_selector('tr[data-uid="uid-g2"] select[data-xcol="grade"]', "el => el.disabled") is True)
+    rs = ps.evaluate("async () => { try { await firebase.firestore().collection('users').doc('uid-g2').update({grade: 7}); return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    C.check("rules: subadmin cannot change a user's grade (permission-denied #17597)", rs == "permission-denied", str(rs))
+    rs2 = ps.evaluate("async () => { try { await firebase.firestore().collection('grades').doc('main').get(); return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    C.check("rules: subadmin cannot touch gradeNames via another path", rs2 == "permission-denied", str(rs2))
+    C.check("zero console/page errors (subadmin grade read-only)", len(errss) == 0, str(errss[:4]))
+    ctxs.close()
+
+
+def run_bulk_users_e2e(browser):
+    C.set_group("admin:users_bulk")
+    seed = build_grade_seed()
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector(".stat-grid .stat-card")
+    page.click('#sideNav [data-sec="users"]')
+    page.wait_for_selector("#usersTable")
+    C.check("Users tab: admin sees checkbox column + bulk bar with 0 selected", page.is_visible("#userSelAll") and page.is_visible("#userBulkBar") and page.inner_text("#userSelCount").strip() == "0 selected", page.inner_text("#userSelCount"))
+    C.check("admin/subadmin rows show a lock instead of a selection checkbox", page.eval_on_selector_all('tr[data-uid="uid-admin"] [data-user-sel-uid], tr[data-uid="uid-sub"] [data-user-sel-uid]', "els => els.length") == 0 and page.eval_on_selector_all('tr[data-uid="uid-admin"] .locked-sel', "els => els.length") == 1)
+    page.check('tr[data-uid="uid-g2"] [data-user-sel-uid]')
+    C.check("individual checkbox selection updates the counter (1 selected)", page.inner_text("#userSelCount").strip() == "1 selected", page.inner_text("#userSelCount"))
+    page.uncheck('tr[data-uid="uid-g2"] [data-user-sel-uid]')
+    C.check("unchecking resets the counter to 0 selected", page.inner_text("#userSelCount").strip() == "0 selected")
+    page.check("#userSelAll")
+    sel_checked = page.eval_on_selector_all("[data-user-sel-uid]:checked", "els => els.length")
+    C.check("header select-all selects every visible regular user (7)", sel_checked == 7 and page.inner_text("#userSelCount").strip() == "7 selected", str(sel_checked))
+    page.uncheck("#userSelAll")
+    C.check("header select-all toggles back to 0 selected", page.eval_on_selector_all("[data-user-sel-uid]:checked", "els => els.length") == 0 and page.inner_text("#userSelCount").strip() == "0 selected")
+    page.click('#adminContent [data-act="user-filter"][data-filter="pending"]')
+    page.wait_for_function("() => document.querySelectorAll('#usersTable tr[data-uid]').length === 2")
+    page.check("#userSelAll")
+    C.check("select-all respects the active filter (pending → only the regular uid-pending selected; pending admin locked out)", page.inner_text("#userSelCount").strip() == "1 selected" and page.eval_on_selector_all("[data-user-sel-uid]:checked", "els => els.map(e => e.getAttribute('data-user-sel-uid'))") == ["uid-pending"], page.inner_text("#userSelCount"))
+    page.click('#adminContent [data-act="user-filter"][data-filter="all"]')
+    page.wait_for_selector('tr[data-uid="uid-g5"]')
+    page.check('tr[data-uid="uid-g2"] [data-user-sel-uid]')
+    page.check('tr[data-uid="uid-g5"] [data-user-sel-uid]')
+    C.check("two specific users selected (2 selected)", page.inner_text("#userSelCount").strip() == "2 selected")
+    page.select_option("#userBulkGrade", "3")
+    page.click('#adminContent [data-act="user-bulk-grade"]')
+    page.wait_for_selector("#reauthPassword")
+    C.check("bulk user grade opens the admin re-auth modal before writing anything", page.is_visible("#reauthPassword") and fs_get(page, "users/uid-g2").get("grade") == 2 and fs_get(page, "users/uid-g5").get("grade") == 5)
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks bulk user grade (nothing changed)", "Wrong password" in page.inner_text("#reauthError") and fs_get(page, "users/uid-g2").get("grade") == 2 and fs_get(page, "users/uid-g5").get("grade") == 5, page.inner_text("#reauthError"))
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-g2') || {}).grade === 3 && (window.__mockFsGet('users/uid-g5') || {}).grade === 3")
+    C.check("correct password applies bulk grade 3 to both selected users", fs_get(page, "users/uid-g2").get("grade") == 3 and fs_get(page, "users/uid-g5").get("grade") == 3)
+    C.check("admin.bulk_user_grade_update logged with grade + ids (count 2)", any(d.get("action") == "admin.bulk_user_grade_update" and d.get("actorUid") == "uid-admin" and '"grade":3' in d.get("meta", "") and '"count":2' in d.get("meta", "") and "uid-g2" in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    wait_toast(page, "Set 2 user(s) to")
+    page.wait_for_function("() => document.querySelector('#userSelCount').textContent.indexOf('0 selected') >= 0")
+    C.check("bulk grade clears the selection (0 selected)", page.eval_on_selector_all("[data-user-sel-uid]:checked", "els => els.length") == 0)
+    C.check("admin/subadmin grades untouched by bulk user grade", fs_get(page, "users/uid-admin").get("grade") == 10 and fs_get(page, "users/uid-sub").get("grade") == 9)
+    page.wait_for_timeout(300)
+    # bulk approve with re-auth
+    page.check('tr[data-uid="uid-pending"] [data-user-sel-uid]')
+    page.click('#adminContent [data-act="user-bulk-approve"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks bulk approve (uid-pending stays pending)", fs_get(page, "users/uid-pending").get("status") == "pending")
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-pending') || {}).status === 'approved'")
+    up = fs_get(page, "users/uid-pending")
+    C.check("correct password applies bulk approve (approvedBy admin, approvedAt set)", up.get("approvedBy") == "uid-admin" and up.get("approvedAt", 0) > T0)
+    C.check("admin.bulk_user_approve logged", any(d.get("action") == "admin.bulk_user_approve" and d.get("targetId") is not None and '"count":1' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_timeout(300)
+    # bulk reject with re-auth
+    page.check('tr[data-uid="uid-other"] [data-user-sel-uid]')
+    page.click('#adminContent [data-act="user-bulk-reject"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks bulk reject (uid-other stays approved)", fs_get(page, "users/uid-other").get("status") == "approved")
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => (window.__mockFsGet('users/uid-other') || {}).status === 'rejected'")
+    C.check("correct password applies bulk reject (approval fields cleared) + admin.bulk_user_reject logged", fs_get(page, "users/uid-other").get("approvedBy") == "" and any(d.get("action") == "admin.bulk_user_reject" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    C.check("zero console/page errors (users bulk)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+
+def run_bulk_posts_trash_e2e(browser):
+    C.set_group("admin:posts_bulk")
+    seed = build_grade_seed()
+    seed["fs"]["posts/trash-1"] = mk_post_doc("trash-1", 1, deleted=True, title="Trashed one")
+    seed["fs"]["posts/trash-2"] = mk_post_doc("trash-2", 1, deleted=True, title="Trashed two")
+    seed["fs"]["posts/trash-3"] = mk_post_doc("trash-3", 1, deleted=True, title="Trashed three")
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector(".stat-grid .stat-card")
+    page.click('#sideNav [data-sec="posts"]')
+    page.wait_for_selector("#postsTable")
+    C.check("Posts tab: admin sees selection column, bulk bar, visibility badges + per-row selects",
+            page.is_visible("#postSelAll") and page.is_visible("#postBulkBar") and page.inner_text("#postSelCount").strip() == "0 selected" and
+            page.is_visible('tr[data-post-id="grade5-post"] [data-vis-badge]') and "GRADE 5+" in page.inner_text('tr[data-post-id="grade5-post"] [data-vis-badge]').upper() and
+            page.is_visible('tr[data-post-id="grade5-post"] select[data-post-grade-id="grade5-post"]'))
+    live_total = page.evaluate("() => window.WMAdmin.state.posts.filter(p => !p.deleted).length")
+    page.click('#adminContent [data-act="post-sel-all"]')
+    page.wait_for_function("(n) => document.querySelector('#postSelCount').textContent.indexOf(n + ' selected') >= 0", arg=live_total)
+    C.check("Select all visible selects every live post (%d)" % live_total, page.eval_on_selector_all("[data-post-sel-id]:checked", "els => els.length") == live_total, str(page.eval_on_selector_all("[data-post-sel-id]:checked", "els => els.length")))
+    page.click('#adminContent [data-act="post-sel-none"]')
+    C.check("Clear selection resets to 0 selected", page.inner_text("#postSelCount").strip() == "0 selected")
+    page.check("#postSelAll")
+    C.check("header select-all checkbox also selects all visible live posts", page.eval_on_selector_all("[data-post-sel-id]:checked", "els => els.length") == live_total)
+    page.uncheck("#postSelAll")
+    page.check('tr[data-post-id="user-owned-post"] [data-post-sel-id]')
+    page.check('tr[data-post-id="sfc-scannow"] [data-post-sel-id]')
+    C.check("individual post checkboxes update the counter (2 selected)", page.inner_text("#postSelCount").strip() == "2 selected", page.inner_text("#postSelCount"))
+    page.select_option("#postBulkGrade", "3")
+    page.click('#adminContent [data-act="post-bulk-grade"]')
+    page.wait_for_selector("#reauthPassword")
+    C.check("bulk visibility grade opens re-auth before writing (nothing changed yet)", fs_get(page, "posts/user-owned-post").get("minGrade") == 1 and fs_get(page, "posts/sfc-scannow").get("minGrade") == 1)
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks bulk visibility change (minGrade unchanged)", "Wrong password" in page.inner_text("#reauthError") and fs_get(page, "posts/user-owned-post").get("minGrade") == 1 and fs_get(page, "posts/sfc-scannow").get("minGrade") == 1, page.inner_text("#reauthError"))
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => (window.__mockFsGet('posts/user-owned-post') || {}).minGrade === 3 && (window.__mockFsGet('posts/sfc-scannow') || {}).minGrade === 3")
+    C.check("correct password writes minGrade 3 to both selected posts", fs_get(page, "posts/user-owned-post").get("minGrade") == 3 and fs_get(page, "posts/sfc-scannow").get("minGrade") == 3)
+    C.check("admin.bulk_post_grade_update logged with ids + grade (count 2)", any(d.get("action") == "admin.bulk_post_grade_update" and '"minGrade":3' in d.get("meta", "") and '"count":2' in d.get("meta", "") and "user-owned-post" in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    wait_toast(page, "Set visibility to Grade 3+ for 2 post(s).")
+    page.wait_for_function("() => { const b = document.querySelector('tr[data-post-id=\"user-owned-post\"] [data-vis-badge]'); return b && b.getAttribute('data-vis-badge') === '3'; }")
+    C.check("row visibility badges refresh to Grade 3+ and selects show 3 after the bulk update",
+            "GRADE 3+" in page.inner_text('tr[data-post-id="user-owned-post"] [data-vis-badge]').upper() and page.input_value('tr[data-post-id="user-owned-post"] select[data-post-grade-id]') == "3")
+    page.wait_for_timeout(300)
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-posts-bulk.png"))
+    page.select_option('tr[data-post-id="sfc-scannow"] select[data-post-grade-id="sfc-scannow"]', "1")
+    page.wait_for_function("() => (window.__mockFsGet('posts/sfc-scannow') || {}).minGrade === 1")
+    C.check("per-row visibility select saves immediately (single change, no re-auth) + admin.post_grade_update logged",
+            page.eval_on_selector_all(".modal-backdrop", "els => els.length") == 0 and any(d.get("action") == "admin.post_grade_update" and d.get("targetId") == "sfc-scannow" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_timeout(200)
+    # bulk soft delete with re-auth
+    page.check('tr[data-post-id="sfc-scannow"] [data-post-sel-id]')
+    page.click('#adminContent [data-act="post-bulk-soft"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks bulk soft delete", fs_get(page, "posts/sfc-scannow").get("deleted") is False)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => window.__mockFsGet('posts/sfc-scannow').deleted === true")
+    C.check("correct password bulk soft-deletes the selected post (deletedBy admin) + admin.bulk_post_soft_delete logged",
+            fs_get(page, "posts/sfc-scannow").get("deletedBy") == "uid-admin" and any(d.get("action") == "admin.bulk_post_soft_delete" for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_timeout(300)
+    # backfill missing minGrade
+    C.check("Backfill button advertises 1 post missing minGrade", page.is_visible('#adminContent [data-act="post-backfill"]') and "1" in page.inner_text('#adminContent [data-act="post-backfill"]'), page.inner_text('#adminContent [data-act="post-backfill"]'))
+    page.click('#adminContent [data-act="post-backfill"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks the minGrade backfill", fs_get(page, "posts/legacy-post").get("minGrade") is None)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => (window.__mockFsGet('posts/legacy-post') || {}).minGrade === 1")
+    C.check("correct password backfills minGrade 1 onto posts missing it + logs admin.backfill_min_grade",
+            fs_get(page, "posts/legacy-post").get("minGrade") == 1 and any(d.get("action") == "admin.backfill_min_grade" and '"count":1' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_timeout(2600)
+    C.check("zero console/page errors (posts bulk)", len(errors) == 0, str(errors[:4]))
+
+    # a grade-2 user can no longer see posts raised to Grade 3+
+    seed2 = build_grade_seed()
+    seed2["fs"]["posts/user-owned-post"]["minGrade"] = 3
+    ctx2 = make_context(browser, seed2, {"width": 1280, "height": 800}, auth_uid="uid-g2")
+    errs2 = []
+    p2 = new_page(ctx2, errs2)
+    p2.goto(BASE + "/desktop.html")
+    p2.wait_for_selector("#view-manual", state="visible")
+    p2.wait_for_selector("#postGrid .post-card")
+    cards = p2.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("after bulk visibility → Grade 3, a grade-2 user no longer sees the raised posts", "user-owned-post" not in cards and len(cards) == TOTAL_POSTS - 1, str(len(cards)))
+    r2 = p2.evaluate("async () => { try { await firebase.firestore().collection('posts').doc('user-owned-post').get(); return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    C.check("grade-2 direct read of the bulk-restricted post is denied by rules", r2 == "permission-denied", str(r2))
+    C.check("zero console/page errors (grade-2 after bulk raise)", len(errs2) == 0, str(errs2[:4]))
+    ctx2.close()
+
+    # ── Trash & Hard Delete: selection + bulk restore / grade / hard delete (all re-auth) ──
+    C.set_group("admin:trash_bulk")
+    page.click('#sideNav [data-sec="trash"]')
+    page.wait_for_selector("#trashPostsTable")
+    trows = page.eval_on_selector_all('#trashPostsTable tr[data-trash-post]', "els => els.map(e => e.getAttribute('data-trash-post'))")
+    C.check("Trash lists the trashed posts (trash-1..3 + the bulk-soft-deleted sfc-scannow)", set(["trash-1", "trash-2", "trash-3", "sfc-scannow"]).issubset(set(trows)), str(trows))
+    C.check("Trash tab: select-all header + bulk bar present with 0 selected", page.is_visible("#trashSelAll") and page.is_visible("#trashBulkBar") and page.inner_text("#trashSelCount").strip() == "0 selected", page.inner_text("#trashSelCount"))
+    page.check("#trashSelAll")
+    C.check("trash select-all selects all 4 trashed posts", page.inner_text("#trashSelCount").strip() == "4 selected" and page.eval_on_selector_all("[data-trash-sel-id]:checked", "els => els.length") == 4, page.inner_text("#trashSelCount"))
+    page.click('#adminContent [data-act="trash-sel-none"]')
+    C.check("trash clear selection → 0 selected", page.inner_text("#trashSelCount").strip() == "0 selected")
+    page.check('tr[data-trash-post="trash-1"] [data-trash-sel-id]')
+    page.select_option("#trashBulkGrade", "4")
+    page.click('#adminContent [data-act="trash-bulk-grade"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks bulk trash visibility change", fs_get(page, "posts/trash-1").get("minGrade") == 1)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => (window.__mockFsGet('posts/trash-1') || {}).minGrade === 4")
+    C.check("trash bulk visibility → Grade 4 saved + admin.bulk_trash_grade_update logged", fs_get(page, "posts/trash-1").get("minGrade") == 4 and any(d.get("action") == "admin.bulk_trash_grade_update" and '"minGrade":4' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_timeout(300)
+    page.check('tr[data-trash-post="trash-2"] [data-trash-sel-id]')
+    page.click('#adminContent [data-act="trash-bulk-restore"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks bulk restore (trash-2 stays deleted)", fs_get(page, "posts/trash-2").get("deleted") is True)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => (window.__mockFsGet('posts/trash-2') || {}).deleted === false")
+    C.check("trash bulk restore brings trash-2 back + admin.bulk_trash_restore logged", fs_get(page, "posts/trash-2").get("deletedBy") == "" and any(d.get("action") == "admin.bulk_trash_restore" and '"count":1' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_function("() => !document.querySelector('tr[data-trash-post=\"trash-2\"]')")
+    page.wait_for_timeout(200)
+    page.check('tr[data-trash-post="trash-1"] [data-trash-sel-id]')
+    page.check('tr[data-trash-post="trash-3"] [data-trash-sel-id]')
+    page.click('#adminContent [data-act="trash-bulk-hard"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks bulk hard delete (both docs still exist)", fs_get(page, "posts/trash-1") is not None and fs_get(page, "posts/trash-3") is not None)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => window.__mockFsGet('posts/trash-1') === null && window.__mockFsGet('posts/trash-3') === null")
+    C.check("correct password bulk hard-deletes both trashed posts + admin.bulk_trash_hard_delete logged", fs_get(page, "posts/trash-1") is None and any(d.get("action") == "admin.bulk_trash_hard_delete" and '"count":2' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    C.check("zero console/page errors (trash bulk)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+
+def run_bulk_activity_e2e(browser):
+    C.set_group("admin:activity_bulk")
+    seed = build_activity_seed()
+    now = int(time.time() * 1000)
+    seed["fs"]["users/uid-user/activity_codes/code-user-2"] = {
+        "postId": "sfc-scannow", "postTitle": "System File Checker (sfc /scannow)", "code": "sfc /verifyonly", "shell": "cmd",
+        "recoveryOption": "none", "recoveryCode": "", "copiedAt": now - 2500, "userAgent": "Mozilla/5.0 UserUA", "cookieId": "cookie-user-0001",
+    }
+    seed["fs"]["users/uid-other/activity_views/view-other-2"] = {
+        "postId": "user-owned-post", "postTitle": "My test note", "shareId": "", "viewedAt": now - 2400,
+        "userAgent": "Mozilla/5.0 OtherUA", "cookieId": "cookie-other-0001",
+    }
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector(".stat-grid .stat-card")
+    page.click('#sideNav [data-sec="activity"]')
+    page.wait_for_selector("#activityTable")
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row]').length === 7")
+    C.check("Activity tab: checkbox column + select-all header + bulk bar with 0 selected",
+            page.is_visible("#actSelAll") and page.is_visible("#actBulkBar") and page.inner_text("#actSelCount").strip() == "0 selected" and
+            page.eval_on_selector_all("#activityTable [data-act-sel-key]", "els => els.length") == 7, page.inner_text("#actSelCount"))
+    page.click('#actTypeTabs [data-type="code"]')
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row]').length === 3")
+    page.click('#adminContent [data-act="act-sel-all"]')
+    C.check("Activity Select all selects only the filtered rows (code → 3 selected)", page.inner_text("#actSelCount").strip() == "3 selected" and page.eval_on_selector_all("[data-act-sel-key]:checked", "els => els.length") == 3, page.inner_text("#actSelCount"))
+    page.click('#actTypeTabs [data-type="all"]')
+    C.check("changing the activity filter clears the selection", page.inner_text("#actSelCount").strip() == "0 selected", page.inner_text("#actSelCount"))
+    page.click('#adminContent [data-act="act-sel-all"]')
+    C.check("Activity Select all selects all 7 rows", page.inner_text("#actSelCount").strip() == "7 selected", page.inner_text("#actSelCount"))
+    page.click('#adminContent [data-act="act-sel-none"]')
+    C.check("Activity Clear selection → 0 selected", page.inner_text("#actSelCount").strip() == "0 selected")
+    page.check('#activityTable tr[data-act-id="code-user-1"] [data-act-sel-key]')
+    page.check('#activityTable tr[data-act-id="code-other-1"] [data-act-sel-key]')
+    C.check("individual activity rows select (2 selected)", page.inner_text("#actSelCount").strip() == "2 selected", page.inner_text("#actSelCount"))
+    # bulk soft delete with re-auth
+    page.click('#adminContent [data-act="act-bulk-soft"]')
+    page.wait_for_selector("#reauthPassword")
+    C.check("activity bulk soft delete opens re-auth before writing (nothing changed yet)", fs_get(page, "users/uid-user/activity_codes/code-user-1").get("deleted") is not True)
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks activity bulk soft delete", fs_get(page, "users/uid-user/activity_codes/code-user-1").get("deleted") is not True and fs_get(page, "users/uid-other/activity_codes/code-other-1").get("deleted") is not True, page.inner_text("#reauthError"))
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => { const a = window.__mockFsGet('users/uid-user/activity_codes/code-user-1'); const b = window.__mockFsGet('users/uid-other/activity_codes/code-other-1'); return a && b && a.deleted === true && b.deleted === true; }")
+    C.check("correct password soft-deletes both selected activity rows (deletedBy admin uid)", fs_get(page, "users/uid-user/activity_codes/code-user-1").get("deletedBy") == "uid-admin" and fs_get(page, "users/uid-other/activity_codes/code-other-1").get("deletedBy") == "uid-admin")
+    C.check("admin.bulk_activity_soft_delete logged (count 2)", any(d.get("action") == "admin.bulk_activity_soft_delete" and '"count":2' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row]').length === 5")
+    C.check("soft-deleted activity rows are hidden by default (7 → 5 rows)", page.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.length") == 5)
+    # show deleted → bulk restore
+    page.check("#actShowDeleted")
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row]').length === 7")
+    page.check('#activityTable tr[data-act-id="code-user-1"] [data-act-sel-key]')
+    page.check('#activityTable tr[data-act-id="code-other-1"] [data-act-sel-key]')
+    page.click('#adminContent [data-act="act-bulk-restore"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks activity bulk restore", fs_get(page, "users/uid-user/activity_codes/code-user-1").get("deleted") is True)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => { const a = window.__mockFsGet('users/uid-user/activity_codes/code-user-1'); const b = window.__mockFsGet('users/uid-other/activity_codes/code-other-1'); return a && b && a.deleted === false && b.deleted === false && a.deletedBy === '' && b.deletedBy === ''; }")
+    C.check("correct password restores both activity rows + admin.bulk_activity_restore logged", any(d.get("action") == "admin.bulk_activity_restore" and '"count":2' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.uncheck("#actShowDeleted")
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row]').length === 7")
+    page.wait_for_timeout(200)
+    # bulk hard delete with re-auth
+    page.check('#activityTable tr[data-act-id="view-user-1"] [data-act-sel-key]')
+    page.check('#activityTable tr[data-act-id="view-other-1"] [data-act-sel-key]')
+    page.click('#adminContent [data-act="act-bulk-hard"]')
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpw000")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks activity bulk hard delete", fs_get(page, "users/uid-user/activity_views/view-user-1") is not None and fs_get(page, "users/uid-other/activity_views/view-other-1") is not None)
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => window.__mockFsGet('users/uid-user/activity_views/view-user-1') === null && window.__mockFsGet('users/uid-other/activity_views/view-other-1') === null")
+    C.check("correct password hard-deletes both activity rows + admin.bulk_activity_hard_delete logged (permanent:true, count 2)",
+            fs_get(page, "users/uid-user/activity_views/view-user-1") is None and fs_get(page, "users/uid-other/activity_views/view-other-2") is not None and
+            any(d.get("action") == "admin.bulk_activity_hard_delete" and '"count":2' in d.get("meta", "") and '"permanent":true' in d.get("meta", "") for p, d in fs_dump(page).items() if p.startswith("logs/")))
+    page.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row]').length === 5")
+    C.check("hard-deleted activity rows are gone (7 → 5 rows) and untouched rows remain", page.eval_on_selector_all('#activityTable tr[data-act-row]', "els => els.length") == 5)
+    # Audit Logs tab stays immutable: no checkboxes / bulk bar
+    page.click('#sideNav [data-sec="audit"]')
+    page.wait_for_selector("#auditTable")
+    C.check("Audit Logs tab stays immutable with no checkboxes or bulk bar", page.eval_on_selector_all("#auditTable input[type=checkbox], #actBulkBar", "els => els.length") == 0 and page.eval_on_selector_all("#auditTable button", "els => els.length") == 0)
+    C.check("zero console/page errors (activity bulk)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 BASE = ""
 
@@ -2450,7 +3145,7 @@ def main():
     print("Serving repo at " + BASE)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block):
+        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block, run_grades_user_e2e, run_grades_editor_e2e, run_grades_names_e2e, run_grades_user_admin_e2e, run_bulk_users_e2e, run_bulk_posts_trash_e2e, run_bulk_activity_e2e):
             print("== " + fn.__name__ + " ==", flush=True)
             try:
                 fn(browser)

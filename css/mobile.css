@@ -79,6 +79,8 @@ img { max-width: 100%; }
 .pm-name { font-weight: 600; color: var(--text-strong); font-size: 14px; }
 .pm-email { font-size: 12px; color: var(--muted); word-break: break-all; }
 .pm-role { margin-top: 5px; }
+.pm-grade { margin-top: 6px; }
+.grade-badge { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(188,140,255,.12); color: var(--purple); border: 1px solid rgba(188,140,255,.35); }
 .role-badge { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(88,166,255,.3); }
 .role-badge.admin { background: var(--red-soft); color: var(--red); border-color: rgba(248,81,73,.35); }
 .role-badge.subadmin { background: var(--amber-soft); color: var(--amber); border-color: rgba(210,153,34,.35); }
@@ -206,6 +208,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .badge.both { background: var(--accent-soft); color: var(--accent); border-color: rgba(88,166,255,.35); }
 .badge.tool { background: var(--amber-soft); color: var(--amber); border-color: rgba(210,153,34,.35); }
 .badge.cat { background: transparent; }
+.badge.grade { background: rgba(188,140,255,.12); color: var(--purple); border-color: rgba(188,140,255,.4); }
 .badge.deleted { background: var(--red-soft); color: var(--red); border-color: rgba(248,81,73,.35); }
 .badge.irreversible { background: var(--red-soft); color: #ff7b72; border-color: rgba(248,81,73,.45); }
 .badge.recoverable { background: var(--green-soft); color: #56d364; border-color: rgba(63,185,80,.4); }

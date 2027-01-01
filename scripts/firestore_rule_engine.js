@@ -490,11 +490,12 @@
     var aKeys = Object.keys(self), bKeys = Object.keys(other);
     var added = [], removed = [], unchanged = [], affected = [];
     aKeys.forEach(function (k) {
-      if (!Object.prototype.hasOwnProperty.call(other, k)) added.push(k);
+      if (!Object.prototype.hasOwnProperty.call(other, k)) { added.push(k); affected.push(k); }
       else if (deepEqual(self[k], other[k])) unchanged.push(k);
       else affected.push(k);
     });
-    bKeys.forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(self, k)) removed.push(k); });
+    bKeys.forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(self, k)) { removed.push(k); affected.push(k); } });
+    // Firestore MapDiff.affectedKeys() = added + removed + changed keys.
     return { __mapdiff: true, affected: affected, unchanged: unchanged, added: added, removed: removed };
   }
 

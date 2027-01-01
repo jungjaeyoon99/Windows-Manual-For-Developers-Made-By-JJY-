@@ -15,13 +15,14 @@ document below is a single source of truth.
 | Collection / document | Purpose |
 |---|---|
 | `roles/{uid}` | **Console-only.** Only `admin` and `subadmin` entries exist (`{ role: "admin" \| "subadmin" }`). **A missing document means a regular `user`.** Clients can never write here. |
-| `users/{uid}` | Merged profile + approval state: `email`, `displayName`, `status` (`pending` \| `approved` \| `rejected`), `lang` (`en` \| `ko`), `restrictions` (`canCreate`, `canShare`, `canEditOwn`, `banned`, `timeoutUntil`), `createdAt`, `lastSeenAt`, `lastUserAgent`, `approvedBy`, `approvedAt`. |
+| `users/{uid}` | Merged profile + approval state: `email`, `displayName`, `status` (`pending` \| `approved` \| `rejected`), `lang` (`en` \| `ko`), `restrictions` (`canCreate`, `canShare`, `canEditOwn`, `banned`, `timeoutUntil`), **`grade`** (optional: regular users only, int 1–8, missing = 1; staff are role-derived 10/9), `createdAt`, `lastSeenAt`, `lastUserAgent`, `approvedBy`, `approvedAt`. |
+| `gradeNames/main` | Admin-editable display names for the 10 grades: `{ names: { "1": { en, ko }, … "10": { en, ko } }, updatedAt, updatedBy }`. Signed-in read, admin-only validated write (`validGradeNames`: exactly 10 keys, each `{en, ko}` strings ≤ 40 chars, fresh `updatedAt`, `updatedBy == auth.uid`). Missing/empty names fall back to EN `Grade N` / `Admin` / `Sub-admin` and KO `N등급` / `관리자` / `부관리자`. |
 | `siteControl/state` | Publicly readable site flags: `readOnly`, `lockdown`, `autoApproveSignup`, `dailyShareLimit` (0–100), `maintenanceMessage`, `updatedAt`, `updatedBy`. Admin-only write. |
 | `taxonomy/main/categories/{id}` | Admin-managed categories (`{ en, ko, order, deleted, updatedAt, updatedBy }`). Public read, admin-only write, strict validation. Built-in defaults (bcd, recovery, system, tools, compare, general) are the fallback only while no doc exists for that id. Admin-created categories join the same collection — e.g. `educational-institution` (`{ en: "Educational institution", ko: "교육 기관", order: 6, deleted: false }`) is required in Firestore for the 61 school & academy seed posts to be valid for non-admin editors (admin bypasses validation). |
 | `taxonomy/main/shells/{id}` | Admin-managed shell types (same shape; built-in fallback: cmd, powershell, both, tool). Soft-remove = `deleted: true` (doc kept, restorable). |
 | `shareQuota/{uid}/days/{YYYY-MM-DD}` | `{ count }` — daily share-link counter per user. Owner atomic `+1` only, capped at `siteControl/state.dailyShareLimit` for plain users; `admin` and `subadmin` are unlimited (count still tracked). |
 | `shareLinks/{shareId}` | Share links: `creatorUid`, `postId`, `createdAt`, `deleted`, `deletedAt`, `deletedBy`, `clickCount`, `quotaDate`. |
-| `posts/{postId}` | Manual posts (bilingual content, code blocks with recovery options, tool links, `cf.` references, Q&A, view/copy counters, soft-delete fields). |
+| `posts/{postId}` | Manual posts (bilingual content, code blocks with recovery options, tool links, `cf.` references, Q&A, view/copy counters, soft-delete fields, **`minGrade`** 1–10 = lowest grade that can read the post). |
 | `users/{uid}/activity_codes/{logId}` | Copy history (code, shell, recovery option/code, timestamp, user agent, cookie id). Client updates/deletes are denied; only `admin` may soft-delete/restore (`deleted`, `deletedAt`, `deletedBy`) or hard-delete. |
 | `users/{uid}/activity_views/{logId}` | View history (post, shareId, timestamp, user agent, cookie id). Same admin-only soft-delete/restore + hard-delete. |
 | `shareVisits/{visitId}` | Share-link visits (`visitorUid` `""` for anonymous visitors). Same admin-only soft-delete/restore + hard-delete. |
@@ -38,7 +39,8 @@ codeBlocks[]: { id, label_en, label_ko, shell, code,
 toolLinks[]:  { name, url, desc_en, desc_ko }
 confer[]:     { title, url, part_en, part_ko }
 qa[]:         { q_en, q_ko, a_en, a_ko }
-viewCount, copyCount, deleted, deletedAt, deletedBy, createdAt, updatedAt, isSeed
+viewCount, copyCount, deleted, deletedAt, deletedBy, createdAt, updatedAt, isSeed,
+minGrade (int 1..10; lowest grade that may read the post; higher grade = more access)
 ```
 
 `category`/`shell` must reference an active (not soft-removed) taxonomy entry, or a built-in
@@ -53,6 +55,40 @@ numeric epoch-ms `createdAt`/`updatedAt`.
 
 ## 2. Access model (enforced in `firestore.rules`)
 
+- **10-tier grade system** (#17510, #17523, #17537, #17597) — numbers 1–10, higher = more access.
+  - Role-derived, **fixed**: `admin` = 10, `subadmin` = 9. `gradeOf(uid)` returns `10` for admin,
+    `9` for subadmin, otherwise `users/{uid}.grade` (int 1–8) or `1` when the field is missing.
+    `validUserGrade(uid, d)` rejects any stored value other than the role grade for staff
+    (10 / 9, or absent) and int 1–8 (or absent) for regular users — so **9 and 10 can never be
+    stored on a regular account**, and admin/sub-admin grades can never change (not even by
+    another admin).
+  - **Only `admin` changes grades.** The only users-update branch that can write `grade` is
+    `isAdmin() && request.auth.uid != uid` (regular targets, 1–8). The subadmin branch is still
+    limited to `['status', 'approvedBy', 'approvedAt']` affected keys, and self-update branches
+    exclude `grade` — a subadmin or the user themselves can never write a grade.
+  - **Signup always creates Grade 1**: the self-create branch requires
+    `request.resource.data.get('grade', null) == 1` (missing/other values are denied); the app
+    writes `grade: 1` on signup.
+  - **Post visibility** — `posts/{postId}.minGrade` (required int 1–10 on every non-admin
+    create/update; `postKeys()` includes it). Read rules: `isAdmin()` first (admin bypasses
+    lockdown, soft-delete and minGrade), otherwise the existing lockdown/soft-delete gates plus
+    `viewerGrade() >= resource.data.get('minGrade', 1)` — signed-out visitors count as Grade 1.
+    A regular author may only set/keep `minGrade <= gradeOf(auth.uid)` on create and full-content
+    edit (a subadmin author ≤ 9); admins may set any 1–10. View-count/copy-count `+1` and share
+    link creation also require the viewer's grade to reach the post's `minGrade` (subadmin ≤ 9).
+    The Manual page loads `.where('deleted','==',false).where('minGrade','<=',myGrade)` (admin
+    loads everything), hides posts below the viewer's grade on the client too, shows a
+    `🔒 Grade N+` badge when `minGrade > 1` or on the viewer's own post, and shows a graceful
+    "Grade-restricted post" message for restricted direct links / share links. My Activity lists
+    only posts the viewer can still read. The editor's visibility dropdown offers 1..own grade
+    (admins 1..10) with a "Grades N–10 can view this post." hint. Seed posts and new posts
+    default to `minGrade: 1`; legacy Firestore posts without `minGrade` are excluded from range
+    queries until backfilled (Posts Moderation → Select all → Set visibility grade 1, or the
+    "Backfill missing minGrade → 1" button — both require admin re-auth).
+  - **Grade names** — `/admin/` → **Grades** tab (admin-only) edits EN/KO names for grades 1–10
+    and saves `gradeNames/main` (logs `admin.grade_names_update`). Names appear in the user's
+    account settings (`Grade N · name`), the admin Users table / Excel mode / Permissions, the
+    post badges and the editor.
 - **Roles (`roles/{uid}`)** — Console-only; `allow create, update, delete: if false`. Role
   lookups use the pattern *exists → value is `admin` or `subadmin`; otherwise treat as plain
   `user`*. Only signed-in users may read their own role doc; staff may list all.
@@ -110,12 +146,14 @@ numeric epoch-ms `createdAt`/`updatedAt`.
     (`deleted:false`, `clickCount:0`), fresh `createdAt`, id `sh_…`, and the matching
     `shareQuota/{uid}/days/{quotaDate}` document must exist with `1 <= count <= dailyShareLimit`.
     `admin` bypasses every gate; `subadmin` still needs eligibility + quota but is not capped
-    by `dailyShareLimit`.
+    by `dailyShareLimit`. Non-admin creation also requires the creator's grade to reach the
+    target post's `minGrade` (`get(posts/{postId}).data.get('minGrade', 1)`).
   - Update: anyone (including signed-out) may add exactly `+1` to `clickCount` on a live link
     (not during lockdown); the creator may soft-delete/restore (own link, moderation fields
     only, `deletedBy == auth.uid`); admin has full power.
   - Delete (hard delete): `admin` only, and the admin UI requires password re-authentication.
-- **`posts`** — readable while not in lockdown (soft-deleted posts: staff only). Creating
+- **`posts`** — readable by `admin` always; everyone else while not in lockdown, not soft-deleted
+  (staff exempt) **and holding a grade ≥ `minGrade`** (signed-out = Grade 1). Creating
   requires an approved account with `canCreate`; the author is always `auth.uid`; authors may
   edit/soft-delete their own live posts only. `category`/`shell` must be a safe id
   (`validTaxId`) that is an active taxonomy entry (or a built-in default while no taxonomy doc
@@ -132,7 +170,8 @@ numeric epoch-ms `createdAt`/`updatedAt`.
   labels 1–60 chars, integer `order` 0–100, bool `deleted`, fresh `updatedAt`,
   `updatedBy == auth.uid`) is admin-only; delete admin-only. Doc id must match
   `^[a-z0-9][a-z0-9_-]*$` (1–30 chars).
-- **Activity subcollections** — a user creates/reads only their own entries. Client
+- **Activity subcollections** — a user creates/reads only their own entries; `admin` may also
+  create entries for any user (admin bypass). Client
   update/delete is denied; only `admin` may soft-delete/restore (`validActivitySoftDelete`:
   only `deleted`/`deletedAt`/`deletedBy`, soft delete sets `deletedBy == auth.uid`, restore
   clears them) or hard-delete. `admin` can read every user's activity (per-user fan-out in the
@@ -187,7 +226,9 @@ scripts/              local verification tooling (rules simulation + Playwright 
   be restored. Permanent hard delete exists only in `/admin/` → Trash & Hard Delete, only for
   `admin`, and requires password re-authentication.
 - **Admin console**: vertical sidebar tabs — Overview, Users & Approvals (list view + **Excel /
-  Spreadsheet Edit** mode with inline cells, validation, bulk save, CSV export & CSV/TSV paste),
+  Spreadsheet Edit** mode with inline cells, validation, bulk save, CSV export & CSV/TSV paste;
+  admin-only **Grade** column with per-user 1–8 select + checkbox column and bulk bar: Set grade,
+  Approve/Reject/Pending — subadmin sees grades read-only and no bulk controls),
   Permissions & Restrictions (reachable via the **Permissions →** button on each user row, deep
   link `#sec=permissions&uid=…`), Posts Moderation, Share Links & Quota, Site Control, **Activity**
   (`#sec=activity` — all users' `activity_codes` + `activity_views` + `shareVisits` only, with
@@ -195,7 +236,20 @@ scripts/              local verification tooling (rules simulation + Playwright 
   append-only `logs` collection only, with action-category / actor / keyword / date filters and
   no delete controls; legacy `#sec=logs` redirects to Activity), Trash & Hard Delete, Seed &
   Export (**Seed Official Posts** + **Custom Seed Official Posts** picker), Categories & Shells
-  (taxonomy editor: add / rename EN+KO / reorder / soft-remove / restore). Status can be set to Pending / Approved / Rejected; seeded posts are
+  (taxonomy editor: add / rename EN+KO / reorder / soft-remove / restore), **Grades** (EN/KO
+  names for grades 1–10 → `gradeNames/main`). **Bulk operations everywhere need admin re-auth
+  (#17618):** Users & Approvals (bulk grade/approve/reject/pending), Posts Moderation
+  (checkbox column, per-row and bulk visibility grade 1–10, bulk soft delete, Backfill missing
+  minGrade → 1), Trash & Hard Delete (bulk restore / visibility grade / hard delete) and
+  Activity (checkbox column, bulk soft delete / restore / hard delete; respects current filters
+  for select-all). Every bulk action opens the admin password re-auth modal (wrong password
+  blocks, nothing written; correct password applies in `fdb.batch()` chunks) and logs
+  `admin.bulk_user_grade_update`, `admin.bulk_user_approve|reject|pending`,
+  `admin.bulk_post_grade_update`, `admin.bulk_post_soft_delete`, `admin.backfill_min_grade`,
+  `admin.bulk_trash_restore|grade_update|hard_delete`,
+  `admin.bulk_activity_soft_delete|restore|hard_delete`. Single-row grade/visibility changes log
+  `admin.user_grade_update` / `admin.post_grade_update`. Audit Logs stays immutable with no
+  checkboxes. Status can be set to Pending / Approved / Rejected; seeded posts are
   authored by the signed-in admin (`authorUid` = admin uid, `isSeed: true`). **`subadmin` sees
   exactly two tabs — Users & Approvals and Posts Moderation** — status-only on plain users, no
   restrictions/permissions, no logs/shares/quota/site-control/trash/seed/taxonomy; blocked hash
@@ -238,6 +292,13 @@ scripts/              local verification tooling (rules simulation + Playwright 
    Firestore (`en: "Educational institution"`, `ko: "교육 기관"`, `order: 6`, `deleted: false`)
    so the Manual filter pill / editor dropdown / non-admin validation accept it; the built-in
    fallback list only covers the 6 original categories.
+7b. **Grades rollout (after pasting the new rules):** existing Firestore posts need
+   `minGrade`. In `/admin/` → **Posts Moderation**, either select all → *Set visibility grade* 1
+   (admin re-auth) or press **Backfill missing minGrade → 1** (also re-auth) — or re-run
+   **Seed & Export → Seed Official Posts** with *Overwrite existing posts* (the new
+   `seed/initial-posts.json` carries `minGrade: 1` on all 544 official posts). Existing users
+   without `grade` are treated as Grade 1; admins assign 1–8 in Users & Approvals. Grade names
+   are optional (defaults apply until saved in the **Grades** tab).
 8. For a `subadmin`: create `roles/<uid>` → `{ role: "subadmin" }` in the Console. When they
    sign in, an admin (from `/admin/` → Users & Approvals) approves their `users/<uid>` doc;
    the approval records `approvedBy` as that admin's uid. A `subadmin` can only move plain user

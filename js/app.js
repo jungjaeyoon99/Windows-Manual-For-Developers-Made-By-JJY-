@@ -85,6 +85,7 @@
       'profile.guest': 'Guest', 'profile.changePassword': 'Change Password', 'profile.language': 'Language', 'profile.viewMode': 'View Mode',
       'profile.viewAuto': 'Auto', 'profile.viewDesktop': 'Desktop', 'profile.viewMobile': 'Mobile', 'profile.signOut': 'Sign Out',
       'profile.role.admin': 'Admin', 'profile.role.subadmin': 'Sub-admin', 'profile.role.user': 'Member',
+      'profile.gradeLabel': 'Grade', 'profile.gradeOf': 'Grade {g} · {name}',
       'banner.readOnly': 'Read-Only Mode — creating, editing, and sharing are temporarily disabled.',
       'banner.readOnlyAdmin': 'Read-Only Mode is active — admin bypass active.',
       'banner.lockdownStaff': 'Full Lockdown is active — admins and sub-admins keep access.',
@@ -113,6 +114,11 @@
       'post.cfButton': 'cf. / References (Confer)', 'post.recoveryLabel': 'Recovery', 'post.recoveryIrreversible': 'Irreversible', 'post.recoveryNone': 'No recovery needed',
       'post.copiedToast': 'Copied!', 'post.deletedToast': 'Post moved to Trash (soft deleted).', 'post.shareBlocked': 'Sharing is not available for your account right now.',
       'post.notFoundTitle': 'Post not found', 'post.notFoundText': 'This post does not exist or was removed.',
+      'post.gradeBadge': 'Grade {n}+', 'post.gradeBadgeTitle': 'Visible to Grades {n}–10',
+      'post.gradeRestrictedTitle': 'Grade-restricted post',
+      'post.gradeRestrictedText': 'You cannot view this post. Your grade is {g} · {name} — you need a higher grade to read it, or the post was removed.',
+      'share.gradeRestrictedTitle': 'Grade-restricted post',
+      'share.gradeRestrictedText': 'This shared post is limited to a higher grade. Sign in with an account whose grade can view it, or ask an administrator. (Your grade: {g} · {name})',
       'trust.title': 'External site warning', 'trust.cancel': 'Cancel', 'trust.continue': 'Continue anyway',
       'cf.title': 'References (Confer)', 'cf.open': 'Open', 'cf.part': 'Referenced part',
       'share.title': 'Share this post', 'share.linkLabel': 'Share link', 'share.copy': 'Copy link', 'share.close': 'Close',
@@ -148,6 +154,9 @@
       'create.errRecoveryCode': 'Code block {n}: recovery code is required when the option is Recoverable.',
       'create.errToolUrl': 'Tool link {n}: URL must start with http:// or https://.', 'create.errConferUrl': 'Reference {n}: URL must start with http:// or https://.',
       'create.errQa': 'Q&A {n}: question and answer (English & 한국어) are required.',
+      'create.visibility': 'Visibility (minimum grade)', 'create.visibilityHint': 'Grades {n}–10 can view this post.',
+      'create.visibilityClamped': 'This post is currently set to Grade {orig}+; your grade ({g}) lets you choose up to Grade {g}+.',
+      'create.errVisibility': 'Visibility must be between Grade 1 and Grade {g} (your grade).',
       'create.published': 'Post published!', 'create.saved': 'Post saved.', 'create.blocked': 'You cannot create or edit posts right now.',
       'pw.title': 'Change Password', 'pw.current': 'Current password', 'pw.new': 'New password', 'pw.submit': 'Update password', 'pw.done': 'Password updated.',
       'pw.wrong': 'Current password is incorrect.', 'pw.tooShort': 'New password must be at least 6 characters.',
@@ -161,6 +170,7 @@
       'profile.guest': '게스트', 'profile.changePassword': '비밀번호 변경', 'profile.language': '언어', 'profile.viewMode': '화면 모드',
       'profile.viewAuto': '자동', 'profile.viewDesktop': '데스크톱', 'profile.viewMobile': '모바일', 'profile.signOut': '로그아웃',
       'profile.role.admin': '관리자', 'profile.role.subadmin': '부관리자', 'profile.role.user': '회원',
+      'profile.gradeLabel': '등급', 'profile.gradeOf': '{g}등급 · {name}',
       'banner.readOnly': '읽기 전용 모드 — 작성·편집·공유가 일시적으로 비활성화되었습니다.',
       'banner.readOnlyAdmin': '읽기 전용 모드가 켜져 있습니다 — 관리자 우회 적용 중.',
       'banner.lockdownStaff': '전체 잠금 모드가 켜져 있습니다 — 관리자와 부관리자는 계속 접근할 수 있습니다.',
@@ -189,6 +199,11 @@
       'post.cfButton': 'cf. / 참고 자료 (Confer)', 'post.recoveryLabel': '복구', 'post.recoveryIrreversible': '복구 불가', 'post.recoveryNone': '복구 필요 없음',
       'post.copiedToast': '복사됨!', 'post.deletedToast': '게시물을 휴지통으로 이동했습니다 (소프트 삭제).', 'post.shareBlocked': '현재 계정으로는 공유할 수 없습니다.',
       'post.notFoundTitle': '게시물을 찾을 수 없습니다', 'post.notFoundText': '게시물이 없거나 삭제되었습니다.',
+      'post.gradeBadge': '{n}등급+', 'post.gradeBadgeTitle': '{n}~10등급 열람 가능',
+      'post.gradeRestrictedTitle': '등급 제한 게시물',
+      'post.gradeRestrictedText': '이 게시물을 볼 수 없습니다. 현재 등급은 {g}등급 · {name}이며, 더 높은 등급이 필요하거나 게시물이 삭제되었습니다.',
+      'share.gradeRestrictedTitle': '등급 제한 게시물',
+      'share.gradeRestrictedText': '이 공유 게시물은 더 높은 등급만 볼 수 있습니다. 열람 가능한 등급의 계정으로 로그인하거나 관리자에게 문의하세요. (현재 등급: {g}등급 · {name})',
       'trust.title': '외부 사이트 경고', 'trust.cancel': '취소', 'trust.continue': '그래도 이동',
       'cf.title': '참고 자료 (Confer)', 'cf.open': '열기', 'cf.part': '참고한 부분',
       'share.title': '게시물 공유', 'share.linkLabel': '공유 링크', 'share.copy': '링크 복사', 'share.close': '닫기',
@@ -224,6 +239,9 @@
       'create.errRecoveryCode': '코드 블록 {n}: 복구 가능을 선택하면 복구 코드가 필수입니다.',
       'create.errToolUrl': '도구 링크 {n}: URL은 http:// 또는 https://로 시작해야 합니다.', 'create.errConferUrl': '참고 자료 {n}: URL은 http:// 또는 https://로 시작해야 합니다.',
       'create.errQa': 'Q&A {n}: 질문과 답변(English & 한국어)은 필수입니다.',
+      'create.visibility': '공개 범위 (최소 등급)', 'create.visibilityHint': '{n}~10등급이 이 게시물을 볼 수 있습니다.',
+      'create.visibilityClamped': '이 게시물은 현재 {orig}등급+로 설정되어 있습니다. 내 등급({g})으로는 최대 {g}등급+까지 선택할 수 있습니다.',
+      'create.errVisibility': '공개 범위는 1등급에서 내 등급({g}) 사이여야 합니다.',
       'create.published': '게시했습니다!', 'create.saved': '저장했습니다.', 'create.blocked': '지금은 게시물을 작성하거나 편집할 수 없습니다.',
       'pw.title': '비밀번호 변경', 'pw.current': '현재 비밀번호', 'pw.new': '새 비밀번호', 'pw.submit': '비밀번호 변경', 'pw.done': '비밀번호를 변경했습니다.',
       'pw.wrong': '현재 비밀번호가 올바르지 않습니다.', 'pw.tooShort': '새 비밀번호는 6자 이상이어야 합니다.',
@@ -298,6 +316,47 @@
     return out.map((x) => x.id);
   }
 
+  /* ── 10-tier grade system (admin 10, subadmin 9 fixed; regular users 1..8; missing = 1) ── */
+  function defaultGradeName(n, lang) {
+    const l = lang || state.lang;
+    if (l === 'ko') return n === 10 ? '관리자' : n === 9 ? '부관리자' : n + '등급';
+    return n === 10 ? 'Admin' : n === 9 ? 'Sub-admin' : 'Grade ' + n;
+  }
+  function gradeNameOf(n, lang) {
+    const e = state.gradeNames && state.gradeNames[String(n)];
+    const l = lang || state.lang;
+    if (e && typeof e === 'object') {
+      const v = l === 'ko' ? (e.ko || e.en) : (e.en || e.ko);
+      if (v) return v;
+    }
+    return defaultGradeName(n, l);
+  }
+  function gradeOf(profile, role) {
+    const r = role === undefined ? state.role : role;
+    if (r === 'admin') return 10;
+    if (r === 'subadmin') return 9;
+    const raw = profile ? profile.grade : null;
+    const g = (raw === undefined || raw === null || raw === '') ? 1 : Number(raw);
+    return (Number.isInteger(g) && g >= 1 && g <= 8) ? g : 1;
+  }
+  function myGrade() { return gradeOf(state.profile, state.role); }
+  function postMinGrade(p) {
+    const raw = p ? p.minGrade : null;
+    const g = (raw === undefined || raw === null || raw === '') ? 1 : Number(raw);
+    return (Number.isInteger(g) && g >= 1 && g <= 10) ? g : 1;
+  }
+  function canViewPost(p) {
+    if (!p) return false;
+    if (state.role === 'admin') return true;
+    return postMinGrade(p) <= myGrade();
+  }
+  function gradeBadgeHtml(p) {
+    const n = postMinGrade(p);
+    const own = !!(state.user && p && p.authorUid === state.user.uid);
+    if (n <= 1 && !own) return '';
+    return ' <span class="badge grade" data-grade-badge="' + n + '" title="' + escAttr(t('post.gradeBadgeTitle', { n: n })) + '">🔒 ' + esc(t('post.gradeBadge', { n: n })) + '</span>';
+  }
+
   /* ── state ── */
   const state = {
     mode: 'desktop',
@@ -308,6 +367,8 @@
     profile: null,
     siteControl: { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' },
     taxonomy: { categories: {}, shells: {} },
+    gradeNames: {},
+    loadedGrade: null,
     view: 'manual',
     activeTab: 'manual',
     posts: [],
@@ -334,7 +395,7 @@
   const DEFAULT_SC = { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 5, maintenanceMessage: '' };
 
   /* ── expose bootstrap for desktop.js / mobile.js ── */
-  window.WM = { state, boot: boot, t: t };
+  window.WM = { state, boot: boot, t: t, gradeOf: gradeOf, gradeNameOf: gradeNameOf, myGrade: myGrade };
 
   /* ── toast & modal ── */
   function toast(msg, kind) {
@@ -472,6 +533,14 @@
         pmRole.innerHTML = '<span class="role-badge ' + r + '">' + esc(t('profile.role.' + r)) + '</span>';
       } else pmRole.innerHTML = '';
     }
+    const pmGrade = $('#pmGrade');
+    if (pmGrade) {
+      if (state.user) {
+        const g = myGrade();
+        pmGrade.innerHTML = '<span class="grade-badge">' + esc(t('profile.gradeOf', { g: g, name: gradeNameOf(g) })) + '</span>';
+        pmGrade.setAttribute('data-grade', String(g));
+      } else { pmGrade.innerHTML = ''; pmGrade.removeAttribute('data-grade'); }
+    }
     const pw = $('#pmChangePw'); if (pw) pw.hidden = !state.user;
     const so = $('#pmSignOut'); if (so) so.hidden = !state.user;
     const adminTab = $('#adminTab'); if (adminTab) adminTab.hidden = !(state.role === 'admin' || state.role === 'subadmin');
@@ -588,10 +657,15 @@
   /* ── data: posts ── */
   async function loadPosts() {
     state.postsError = '';
+    const g = myGrade();
     try {
-      const snap = await fdb.collection('posts').where('deleted', '==', false).get();
+      let q = fdb.collection('posts').where('deleted', '==', false);
+      if (state.role !== 'admin') q = q.where('minGrade', '<=', g);
+      const snap = await q.get();
       state.posts = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))
+        .filter((p) => canViewPost(p))
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      state.loadedGrade = g;
       state.postsLoaded = true;
     } catch (e) {
       console.error('[WM] loadPosts failed', e);
@@ -603,12 +677,21 @@
   }
   async function getPost(id) {
     const cached = state.posts.find((p) => p.id === id);
-    if (cached) return cached;
+    if (cached) { state.lastGetState = 'ok'; return cached; }
     try {
       const snap = await fdb.collection('posts').doc(id).get();
-      if (snap.exists) return Object.assign({ id: snap.id }, snap.data());
-    } catch (e) { /* denied or missing */ }
+      if (snap.exists) { state.lastGetState = 'ok'; return Object.assign({ id: snap.id }, snap.data()); }
+      state.lastGetState = 'missing';
+      return null;
+    } catch (e) {
+      state.lastGetState = (e && e.code === 'permission-denied') ? 'denied' : 'missing';
+    }
     return null;
+  }
+  function maybeReloadPostsForGrade() {
+    if (state.access !== 'ok' || !state.postsLoaded) return;
+    if (state.loadedGrade === null || state.loadedGrade === myGrade()) return;
+    loadPosts();
   }
   function postTitle(p) { return state.lang === 'ko' ? (p.title_ko || p.title_en || '') : (p.title_en || p.title_ko || ''); }
   function postSummary(p) { return state.lang === 'ko' ? (p.summary_ko || p.summary_en || '') : (p.summary_en || p.summary_ko || ''); }
@@ -654,6 +737,7 @@
     }
     const q = (state.filters.q || '').trim();
     const filtered = state.posts.filter((p) => {
+      if (!canViewPost(p)) return false;
       if (state.filters.category !== 'all' && p.category !== state.filters.category) return false;
       if (state.filters.shell !== 'all' && p.shell !== state.filters.shell) return false;
       return postMatches(p, q);
@@ -672,7 +756,7 @@
       const tags = (p.tags || []).slice(0, 4).map((tg) => '<span class="tag-chip">#' + esc(tg) + '</span>').join('');
       return '<article class="post-card" data-id="' + escAttr(p.id) + '" tabindex="0">' +
         '<div class="post-card-top"><span class="badge cat">' + esc(catLabel(p.category || 'general')) + '</span>' +
-        '<span class="badge ' + escAttr(p.shell || 'cmd') + '">' + esc(shellLabel(p.shell || 'cmd')) + '</span></div>' +
+        '<span class="badge ' + escAttr(p.shell || 'cmd') + '">' + esc(shellLabel(p.shell || 'cmd')) + '</span>' + gradeBadgeHtml(p) + '</div>' +
         '<h3 class="post-card-title">' + esc(postTitle(p)) + '</h3>' +
         '<p class="post-card-summary">' + esc(postSummary(p)) + '</p>' +
         '<div class="post-card-foot"><span>' + esc(t('post.views', { n: p.viewCount || 0 })) + ' · ' + esc(t('post.copies', { n: p.copyCount || 0 })) + '</span><span>' + tags + '</span></div>' +
@@ -809,7 +893,7 @@
       html += '<div class="share-banner">🔗 <span>' + esc(t('share.banner')) + ' · ' + esc(t('share.createdBy', { name: share.link && share.link.creatorName ? share.link.creatorName : (share.link ? String(share.link.creatorUid || '').slice(0, 12) : '') })) + '</span></div>';
     }
     html += '<header class="post-header">';
-    html += '<div class="post-card-top"><span class="badge cat">' + esc(catLabel(post.category || 'general')) + '</span><span class="badge ' + escAttr(post.shell || 'cmd') + '">' + esc(shellLabel(post.shell || 'cmd')) + '</span></div>';
+    html += '<div class="post-card-top"><span class="badge cat">' + esc(catLabel(post.category || 'general')) + '</span><span class="badge ' + escAttr(post.shell || 'cmd') + '">' + esc(shellLabel(post.shell || 'cmd')) + '</span>' + gradeBadgeHtml(post) + '</div>';
     html += '<h1 class="post-title">' + esc(postTitle(post)) + '</h1>';
     html += '<p class="post-summary">' + esc(postSummary(post)) + '</p>';
     html += '<div class="post-meta"><span>' + esc(t('post.by', { name: post.authorName || 'JJY' })) + '</span><span>' + esc(t('post.updated', { date: fmtDateShort(post.updatedAt || post.createdAt) })) + '</span><span id="postViewCount">' + esc(t('post.views', { n: post.viewCount || 0 })) + '</span><span id="postCopyCount">' + esc(t('post.copies', { n: post.copyCount || 0 })) + '</span></div>';
@@ -921,10 +1005,13 @@
   async function openPost(postId, opts) {
     opts = opts || {};
     const post = await getPost(postId);
-    if (!post || post.deleted) {
+    if (!post) {
+      if (state.lastGetState === 'denied') { showGradeRestricted(); return; }
       showNotFound(t('post.notFoundTitle'), t('post.notFoundText'));
       return;
     }
+    if (post.deleted) { showNotFound(t('post.notFoundTitle'), t('post.notFoundText')); return; }
+    if (!canViewPost(post)) { showGradeRestricted(); return; }
     state.selectedPost = post;
     state.shareBanner = null;
     state.view = 'post';
@@ -1091,11 +1178,17 @@
     if (!link) { showNotFound(t('share.notFoundTitle'), t('share.notFoundText')); return; }
     if (link.deleted) { showNotFound(t('share.deletedTitle'), t('share.deletedText')); return; }
     let post = null;
+    let postDenied = false;
     try {
       const ps = await fdb.collection('posts').doc(link.postId).get();
       if (ps.exists) post = Object.assign({ id: ps.id }, ps.data());
-    } catch (e) { post = null; }
-    if (!post || post.deleted) { showNotFound(t('share.notFoundTitle'), t('share.notFoundText')); return; }
+    } catch (e) { post = null; postDenied = !!(e && e.code === 'permission-denied'); }
+    if (!post) {
+      if (postDenied) { showGradeRestricted('share'); return; }
+      showNotFound(t('share.notFoundTitle'), t('share.notFoundText')); return;
+    }
+    if (post.deleted) { showNotFound(t('share.notFoundTitle'), t('share.notFoundText')); return; }
+    if (!canViewPost(post)) { showGradeRestricted('share'); return; }
     // tracking (once per share id per page load)
     if (state.shareTracked !== shareId) {
       state.shareTracked = shareId;
@@ -1127,12 +1220,20 @@
     if (tt) tt.textContent = title;
     if (tx) tx.textContent = text;
   }
+  function showGradeRestricted(kind) {
+    const g = myGrade();
+    const share = kind === 'share';
+    showNotFound(
+      t(share ? 'share.gradeRestrictedTitle' : 'post.gradeRestrictedTitle'),
+      t(share ? 'share.gradeRestrictedText' : 'post.gradeRestrictedText', { g: g, name: gradeNameOf(g) })
+    );
+  }
 
   /* ── activity view ── */
   async function loadActivity() {
     if (!state.user) return;
     const uid = state.user.uid;
-    state.activity = { codes: [], views: [], loaded: true };
+    state.activity = { codes: [], views: [], loaded: true, readable: {} };
     try {
       const cs = await fdb.collection('users').doc(uid).collection('activity_codes').get();
       state.activity.codes = cs.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => x.deleted !== true).sort((a, b) => (b.copiedAt || 0) - (a.copiedAt || 0));
@@ -1141,6 +1242,24 @@
       const vs = await fdb.collection('users').doc(uid).collection('activity_views').get();
       state.activity.views = vs.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => x.deleted !== true).sort((a, b) => (b.viewedAt || 0) - (a.viewedAt || 0));
     } catch (e) { state.activity.views = []; }
+    // My Activity lists only posts the viewer can still read (grade visibility / not deleted).
+    const ids = {};
+    state.activity.codes.concat(state.activity.views).forEach((x) => { if (x.postId) ids[x.postId] = 1; });
+    const idList = Object.keys(ids);
+    const readable = {};
+    for (let i = 0; i < idList.length; i++) {
+      const id = idList[i];
+      const c = state.posts.find((p) => p.id === id);
+      if (c && !c.deleted && canViewPost(c)) { readable[id] = true; continue; }
+      try {
+        const snap = await fdb.collection('posts').doc(id).get();
+        if (snap.exists) {
+          const pp = Object.assign({ id: snap.id }, snap.data());
+          readable[id] = (!pp.deleted && canViewPost(pp));
+        } else readable[id] = false;
+      } catch (e) { readable[id] = false; }
+    }
+    state.activity.readable = readable;
     if (state.view === 'activity') renderActivity();
   }
   function renderActivity() {
@@ -1149,8 +1268,10 @@
     $$('#activitySubtabs .subtab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-acttab') === state.activityTab));
     const root = $('#activityRoot');
     if (!root) return;
+    const readableMap = state.activity.readable || null;
+    const actVisible = (x) => !readableMap || readableMap[x.postId] !== false;
     if (state.activityTab === 'codes') {
-      const list = state.activity.codes || [];
+      const list = (state.activity.codes || []).filter(actVisible);
       if (!list.length) { root.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>' + esc(t('activity.emptyCodes')) + '</p></div>'; return; }
       root.innerHTML = list.map((c) => {
         let recHtml = '';
@@ -1168,7 +1289,7 @@
           recHtml + '</div></div>';
       }).join('');
     } else {
-      const list = state.activity.views || [];
+      const list = (state.activity.views || []).filter(actVisible);
       if (!list.length) { root.innerHTML = '<div class="empty-state"><div class="empty-icon">👁</div><p>' + esc(t('activity.emptyViews')) + '</p></div>'; return; }
       root.innerHTML = list.map((v) => {
         const via = v.shareId ? '<span class="badge both">' + esc(t('activity.viaShare')) + '</span>' : '<span class="badge">' + esc(t('activity.direct')) + '</span>';
@@ -1259,7 +1380,7 @@
     const cat0 = taxActiveIds('categories')[0] || 'general';
     const sh0 = taxActiveIds('shells')[0] || 'cmd';
     return {
-      id: null, title_en: '', title_ko: '', summary_en: '', summary_ko: '', category: cat0, shell: sh0, tags: '',
+      id: null, title_en: '', title_ko: '', summary_en: '', summary_ko: '', category: cat0, shell: sh0, tags: '', minGrade: 1,
       body_en: '', body_ko: '',
       codeBlocks: [{ id: '', label_en: '', label_ko: '', shell: sh0, code: '', recoveryOption: '', recoveryCode: '' }],
       toolLinks: [], confer: [], qa: []
@@ -1269,7 +1390,7 @@
     const sh0 = taxActiveIds('shells')[0] || 'cmd';
     return {
       id: p.id, title_en: p.title_en || '', title_ko: p.title_ko || '', summary_en: p.summary_en || '', summary_ko: p.summary_ko || '',
-      category: p.category || taxActiveIds('categories')[0] || 'general', shell: p.shell || sh0, tags: (p.tags || []).join(', '),
+      category: p.category || taxActiveIds('categories')[0] || 'general', shell: p.shell || sh0, tags: (p.tags || []).join(', '), minGrade: postMinGrade(p),
       body_en: p.body_en || '', body_ko: p.body_ko || '',
       codeBlocks: (p.codeBlocks || []).map((b) => ({ id: b.id || '', label_en: b.label_en || '', label_ko: b.label_ko || '', shell: b.shell || sh0, code: b.code || '', recoveryOption: b.recoveryOption || '', recoveryCode: b.recoveryCode || '' })),
       toolLinks: (p.toolLinks || []).map((x) => ({ name: x.name || '', url: x.url || '', desc_en: x.desc_en || '', desc_ko: x.desc_ko || '' })),
@@ -1277,6 +1398,7 @@
       qa: (p.qa || []).map((x) => ({ q_en: x.q_en || '', q_ko: x.q_ko || '', a_en: x.a_en || '', a_ko: x.a_ko || '' }))
     };
   }
+  function maxGradeForEditor() { return state.role === 'admin' ? 10 : myGrade(); }
   function canUseEditor() {
     if (!state.user || !state.profile) return false;
     if (state.role === 'admin') return true; // admin: unrestricted — no readOnly/lockdown/flag gate
@@ -1340,6 +1462,16 @@
     html += '<div class="two-col"><div class="field"><label>' + esc(t('create.category')) + '</label><select data-path="category">' + catOpts.map((c) => '<option value="' + escAttr(c) + '"' + (d.category === c ? ' selected' : '') + '>' + esc(catLabel(c)) + (catActive.indexOf(c) < 0 ? ' (' + esc(t('create.inactive')) + ')' : '') + '</option>').join('') + '</select></div>';
     html += '<div class="field"><label>' + esc(t('create.shell')) + '</label><select data-path="shell">' + shellOpts.map((s) => '<option value="' + escAttr(s) + '"' + (d.shell === s ? ' selected' : '') + '>' + esc(shellLabel(s)) + (shellActive.indexOf(s) < 0 ? ' (' + esc(t('create.inactive')) + ')' : '') + '</option>').join('') + '</select></div></div>';
     html += '<div class="field"><label>' + esc(t('create.tags')) + ' <span style="font-weight:400;opacity:.7">— ' + esc(t('create.tagsHint')) + '</span></label><input type="text" maxlength="400" data-path="tags" value="' + escAttr(d.tags) + '"></div>';
+    const visMax = maxGradeForEditor();
+    const visOrig = Math.max(1, Math.min(10, parseInt(d.minGrade, 10) || 1));
+    const visCur = Math.min(visOrig, visMax);
+    d.minGrade = visCur;
+    const visOpts = [];
+    for (let n = 1; n <= visMax; n++) visOpts.push(n);
+    html += '<div class="field" id="visibilityField"><label>' + esc(t('create.visibility')) + '</label><select data-path="minGrade" id="visibilitySelect" class="' + errCls('minGrade').trim() + '">' +
+      visOpts.map((n) => '<option value="' + n + '"' + (visCur === n ? ' selected' : '') + '>' + esc(t('post.gradeBadge', { n: n })) + ' · ' + esc(gradeNameOf(n)) + '</option>').join('') + '</select>' +
+      '<span class="panel-hint" id="visibilityHint">' + esc(t('create.visibilityHint', { n: visCur })) + '</span>' +
+      (visOrig > visMax ? '<span class="panel-hint" id="visibilityClamped" data-orig="' + visOrig + '">' + esc(t('create.visibilityClamped', { orig: visOrig, g: visMax })) + '</span>' : '') + '</div>';
     html += '</div>';
 
     html += '<div class="editor-section"><h3>' + esc(t('create.contentSection')) + '</h3>';
@@ -1415,7 +1547,7 @@
 
     // bindings
     const form = $('.editor-form', root);
-    const onEdit = () => { collectDraftFromDom(); updateEditorPreview(); };
+    const onEdit = () => { collectDraftFromDom(); updateVisibilityHint(); updateEditorPreview(); };
     form.addEventListener('input', onEdit);
     form.addEventListener('change', onEdit);
     root.onclick = onEditorClick;
@@ -1453,6 +1585,11 @@
     state.draftErrors = [];
     renderEditor();
   }
+  function updateVisibilityHint() {
+    const el = $('#visibilityHint'); if (!el || !state.draft) return;
+    const n = Math.max(1, Math.min(10, parseInt(state.draft.minGrade, 10) || 1));
+    el.textContent = t('create.visibilityHint', { n: n });
+  }
   function setByPath(obj, pathName, value) {
     const parts = pathName.split('.');
     let cur = obj;
@@ -1478,6 +1615,7 @@
       id: d.id, title_en: String(d.title_en || '').trim(), title_ko: String(d.title_ko || '').trim(),
       summary_en: String(d.summary_en || '').trim(), summary_ko: String(d.summary_ko || '').trim(),
       category: String(d.category || '').trim(), shell: String(d.shell || '').trim(), tags: tags,
+      minGrade: (() => { const n = Number(d.minGrade); return (Number.isInteger(n) && n >= 1 && n <= 10) ? n : 1; })(),
       body_en: String(d.body_en || ''), body_ko: String(d.body_ko || ''),
       codeBlocks: (d.codeBlocks || []).map((b, i) => ({
         id: String(b.id || '').trim() || ('cb' + (i + 1)),
@@ -1500,6 +1638,8 @@
     if (!String(d.title_ko || '').trim()) errs.push({ msg: t('create.errTitleKo'), path: 'title_ko' });
     if (taxActiveIds('categories').indexOf(d.category) < 0) errs.push({ msg: t('create.errCategory'), path: 'category' });
     if (taxActiveIds('shells').indexOf(d.shell) < 0) errs.push({ msg: t('create.errShell'), path: 'shell' });
+    const mg = Number(d.minGrade);
+    if (!Number.isInteger(mg) || mg < 1 || mg > maxGradeForEditor()) errs.push({ msg: t('create.errVisibility', { g: maxGradeForEditor() }), path: 'minGrade' });
     (d.codeBlocks || []).forEach((b, i) => {
       if (!String(b.code || '').trim()) errs.push({ msg: t('create.errCode', { n: i + 1 }), path: 'codeBlocks.' + i + '.code' });
       if (!b.recoveryOption) errs.push({ msg: t('create.errRecovery', { n: i + 1 }), path: 'codeBlocks.' + i + '.recoveryOption' });
@@ -1526,6 +1666,8 @@
       toolLinks: d.toolLinks || [], confer: d.confer || [], qa: d.qa || []
     };
     let h = '<span class="badge cat">' + esc(catLabel(preview.category)) + '</span> <span class="badge ' + escAttr(preview.shell) + '">' + esc(shellLabel(preview.shell)) + '</span>';
+    const pvMin = Math.max(1, Math.min(10, parseInt(d.minGrade, 10) || 1));
+    if (pvMin > 1) h += ' <span class="badge grade">🔒 ' + esc(t('post.gradeBadge', { n: pvMin })) + '</span>';
     h += '<h2 class="post-title">' + esc(postTitle(preview)) + '</h2>';
     if (postSummary(preview)) h += '<p class="post-summary">' + esc(postSummary(preview)) + '</p>';
     h += '<div class="post-body">' + renderBody(postBody(preview)) + '</div>';
@@ -1563,7 +1705,7 @@
     const postData = {
       authorUid: existing ? existing.authorUid : state.user.uid,
       authorName: existing ? existing.authorName : (state.profile && state.profile.displayName ? state.profile.displayName : (state.user.email || 'Member')),
-      category: clean.category, shell: clean.shell, tags: clean.tags,
+      category: clean.category, shell: clean.shell, tags: clean.tags, minGrade: clean.minGrade,
       title_en: clean.title_en, title_ko: clean.title_ko, summary_en: clean.summary_en, summary_ko: clean.summary_ko,
       body_en: clean.body_en, body_ko: clean.body_ko,
       codeBlocks: clean.codeBlocks, toolLinks: clean.toolLinks, confer: clean.confer, qa: clean.qa,
@@ -1633,7 +1775,7 @@
     const displayName = (user.displayName || String(user.email || '').split('@')[0] || 'Member').slice(0, 60);
     const profile = {
       email: user.email || '', displayName: displayName, status: status, lang: state.lang,
-      restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 },
+      restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 }, grade: 1,
       createdAt: now, lastSeenAt: now, lastUserAgent: ua400(),
       approvedBy: '', approvedAt: status === 'approved' ? now : 0,
     };
@@ -1658,7 +1800,7 @@
       const status = state.siteControl.autoApproveSignup ? 'approved' : 'pending';
       const profile = {
         email: user.email || '', displayName: displayName.slice(0, 60), status: status, lang: state.lang,
-        restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 },
+        restrictions: { canCreate: true, canShare: true, canEditOwn: true, banned: false, timeoutUntil: 0 }, grade: 1,
         createdAt: now, lastSeenAt: now, lastUserAgent: ua400(),
         approvedBy: '', approvedAt: status === 'approved' ? now : 0,
       };
@@ -1872,13 +2014,22 @@
     detachProfileListeners();
     state.listenerProfileUser = uid;
     state.profileUnsubs = [];
+    // gradeNames/main — admin-editable grade display names (signed-in read); defaults if missing/denied
+    const namesUnsub = fdb.collection('gradeNames').doc('main').onSnapshot((snap) => {
+      const v = snap.exists ? (snap.data() || {}) : {};
+      state.gradeNames = (v.names && typeof v.names === 'object') ? v.names : {};
+      renderProfileUI();
+      if (state.access === 'ok') rerenderCurrentView();
+    }, () => {});
+    state.profileUnsubs.push(namesUnsub);
     // roles/{uid} exists ONLY for admin / subadmin (Console-only); missing doc = regular user
     const roleUnsub = fdb.collection('roles').doc(uid).onSnapshot((snap) => {
       const rv = snap.exists ? String((snap.data() || {}).role || '') : '';
       state.role = (rv === 'admin' || rv === 'subadmin') ? rv : 'user';
       renderProfileUI(); renderBanners();
       evaluateAccess();
-    }, () => { state.role = 'user'; evaluateAccess(); });
+      maybeReloadPostsForGrade();
+    }, () => { state.role = 'user'; evaluateAccess(); maybeReloadPostsForGrade(); });
     state.profileUnsubs.push(roleUnsub);
     // merged user profile + approval state in users/{uid}
     const userUnsub = fdb.collection('users').doc(uid).onSnapshot((snap) => {
@@ -1899,6 +2050,7 @@
       }
       renderProfileUI();
       evaluateAccess();
+      maybeReloadPostsForGrade();
     }, () => {});
     state.profileUnsubs.push(userUnsub);
   }
@@ -1975,5 +2127,5 @@
   }
 
   // expose internals used by tests / debug
-  window.WM._internals = { t: t, openTrustModal: openTrustModal, renderBody: renderBody, highlightCode: highlightCode, state: state, catLabel: catLabel, shellLabel: shellLabel, taxActiveIds: taxActiveIds };
+  window.WM._internals = { t: t, openTrustModal: openTrustModal, renderBody: renderBody, highlightCode: highlightCode, state: state, catLabel: catLabel, shellLabel: shellLabel, taxActiveIds: taxActiveIds, gradeOf: gradeOf, gradeNameOf: gradeNameOf, myGrade: myGrade, postMinGrade: postMinGrade };
 })();
