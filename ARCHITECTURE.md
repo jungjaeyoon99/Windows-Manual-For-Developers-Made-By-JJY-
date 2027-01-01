@@ -166,7 +166,7 @@ admin/index.html      admin console (vertical left sidebar) + css/admin.css + js
 share/index.html      /share?id=… → router → desktop/mobile with ?share=
 js/app.js             shared core: inline firebaseConfig, auth, i18n (EN/KO), views, editor, share, logging
 js/admin.js           admin console logic (own inline firebaseConfig)
-seed/initial-posts.json   16 official EN/KO posts (seeded by admin "Seed Official Posts")
+seed/initial-posts.json   17 official EN/KO posts (seeded by admin "Seed Official Posts")
 assets/logo.png       brand logo (top-left on every page)
 scripts/              local verification tooling (rules simulation + Playwright mock E2E)
 404.html              404 → routes back to the app
@@ -227,7 +227,7 @@ scripts/              local verification tooling (rules simulation + Playwright 
    automatically (`approvedBy: ""`, `approvedAt == createdAt`).
 6. In `/admin/` → **Site Control**, save the initial settings (`dailyShareLimit`,
    `autoApproveSignup`, `readOnly`, `lockdown`, message). This creates `siteControl/state`.
-7. In `/admin/` → **Seed & Export** → **Seed Official Posts** (all 16) or **Custom Seed Official
+7. In `/admin/` → **Seed & Export** → **Seed Official Posts** (all 17) or **Custom Seed Official
    Posts** (choose a subset) to write the official bilingual posts into Firestore. Each seeded
    post is authored by the signed-in admin (`authorUid` = admin uid, `authorName` = admin
    display name, `isSeed: true`). The first save in **Categories & Shells** migrates the built-in

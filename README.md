@@ -83,7 +83,7 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
 - **Status can go back to `pending`**: users can be set to Pending / Approved / Rejected; going
   to `pending` or `rejected` clears `approvedBy`/`approvedAt` and the user gets the pending gate
   again (logged as `admin.user_pending` / `admin.user_approve` / `admin.user_reject`).
-- **Custom Seed Official Posts**: pick any subset of the 16 official posts (Select all / none,
+- **Custom Seed Official Posts**: pick any subset of the 17 official posts (Select all / none,
   Overwrite option) and seed only those. Every seeded post is authored by the signed-in admin
   (`authorUid` = admin uid, `authorName` = admin display name, `isSeed: true`); rules only allow
   a real `admin` role holder to create/re-seed `isSeed` posts with their own uid as author.
@@ -97,10 +97,11 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
 - **Cloud Firestore only** — no Realtime Database SDK, no RTDB connection URL, no mirrors.
 - **Logging**: `auth.*`, `post.*`, `code.copy`, `share.*`, `admin.*`, `security.*` with
   User-Agent and cookie id (append-only, immutable `logs`).
-- **16 official seeded posts** (`seed/initial-posts.json`) covering BCDEdit Safe Mode, bootlog,
+- **17 official seeded posts** (`seed/initial-posts.json`) covering BCDEdit Safe Mode, bootlog,
   basevideo, bootstatuspolicy, enumeration, export/import, `/delete`, the raw BCD registry hive,
   SFC, DISM, `0xc0000098`/`winload.efi`, Safe-Mode comparison, `shutdown -s -f -t 0` (the
-  irreversible example), Sysinternals PsTools, and Windows Sandbox / VirtualBox.
+  irreversible example), Sysinternals PsTools, Windows Sandbox / VirtualBox, and the detailed
+  bilingual yt-dlp usage guide (install, formats, audio, subtitles, playlists).
 
 ## Repository layout
 

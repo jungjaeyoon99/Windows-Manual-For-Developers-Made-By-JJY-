@@ -1207,6 +1207,288 @@
       "deletedBy": "",
       "createdAt": 1798686000000,
       "updatedAt": 1798686000000
+    },
+    {
+      "id": "yt-dlp-detailed-usage",
+      "authorUid": "official-seed",
+      "authorName": "Jeong Jae Yun",
+      "category": "tools",
+      "shell": "tool",
+      "tags": [
+        "yt-dlp",
+        "YouTube",
+        "video download",
+        "ffmpeg",
+        "동영상 다운로드",
+        "CLI"
+      ],
+      "title_en": "yt-dlp — Detailed usage guide (install, formats, audio, subtitles, playlists)",
+      "title_ko": "yt-dlp — 상세 사용법 (설치, 포맷 선택, 오디오, 자막, 재생목록)",
+      "summary_en": "A detailed yt-dlp guide for Windows: install with winget, update, list and pick formats, merge video + audio with ffmpeg, cap at 1080p, force MP4, extract MP3/M4A, download subtitles, thumbnails, playlists, archives, cookies and speed limits.",
+      "summary_ko": "Windows용 yt-dlp 상세 가이드: winget 설치, 업데이트, 포맷 목록과 선택, ffmpeg 병합, 1080p 제한, MP4 강제, MP3/M4A 오디오 추출, 자막·썸네일, 재생목록, 아카이브, 쿠키, 속도 제한까지 다룹니다.",
+      "body_en": "**What it is.** `yt-dlp` is a command-line video and audio downloader for YouTube and thousands of other sites — the actively maintained fork of `youtube-dl`. It picks the best quality available, can download video and audio separately and merge them, extract audio, save subtitles and thumbnails, and batch-download playlists. Everything is controlled by the options you type after `yt-dlp`.\n\n**Install it first.** On Windows the easiest way is winget (block 1 below): it installs both `yt-dlp` and `ffmpeg`. `ffmpeg` is not really optional — yt-dlp needs it to merge separate video + audio streams (YouTube serves anything above 720p as two separate streams), to convert audio, to embed subtitles/thumbnails and to cut clips. After winget finishes, open a **new** terminal window so `yt-dlp` and `ffmpeg` are found on `PATH`; confirm with `yt-dlp --version` and `ffmpeg -version`. Other install routes: download the standalone `yt-dlp.exe` from the GitHub Releases page and put it in a folder on your `PATH`, or, if you use Python, run `pip install -U yt-dlp`. To remove the winget installs later, run the uninstall command in the recovery badge of block 1.\n\n**Keep it updated.** YouTube changes things often, so update regularly: `yt-dlp -U` self-updates the standalone `yt-dlp.exe` (including the copy winget installs). If you installed with pip, run `pip install -U yt-dlp` instead; with winget you can also run `winget upgrade --id yt-dlp.yt-dlp -e`.\n\n**Write the URL in quotes.** Always wrap the URL in double quotes: `yt-dlp \"https://www.youtube.com/watch?v=VIDEO_ID\"`. A YouTube share link often contains `&` (for example `&list=...` or `&t=30`), and both CMD and PowerShell treat an unquoted `&` as a command separator, which splits the URL and gives errors like `'list' is not recognized`. With quotes it is also easy to add options such as `--no-playlist` next to the link.\n\n**Read before you download: formats.** `yt-dlp -F \"URL\"` prints every available format with its ID, extension, resolution, codecs and size. On YouTube the high-quality entries are usually **video-only** (e.g. `137` mp4 1080p, `248` webm 1080p) and **audio-only** (e.g. `140` m4a, `251` opus). The default behaviour (`-f \"bv*+ba/b\"`, block 5) already chooses the best video plus the best audio and falls back to a single combined file (`/b`) when the video has no separate audio — so for most downloads you do not need to type anything. Pick exact streams when you want a specific size or codec: `-f \"137+140\"` means format 137 video + format 140 audio.\n\n**Quality limits and MP4.** `-S \"res:1080,ext:mp4:m4a\"` (block 6) sorts formats so the best one at or below 1080p is chosen, preferring mp4 video and m4a audio; `-f \"bv*[height<=1080]+ba/b[height<=1080]\"` is the explicit filter version. To guarantee an `.mp4` output, add `--merge-output-format mp4` (block 7) — ffmpeg then remuxes the merge into the MP4 container. If you want an MP4 that plays everywhere without remuxing, ask for H.264/AAC directly: `-f \"bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]\"`. Note that `--merge-output-format` only affects merges; a single webm file is still saved as webm.\n\n**Save where and how you like.** `-o` sets the file name template and `-P` the folder: block 8 saves to `D:\\Videos` with names like `2024-05-17 - Video title [dQw4w9WgXcQ].mp4`. Templates use `%(field)s` — `%(title)s`, `%(id)s`, `%(ext)s`, `%(uploader)s`, `%(upload_date>%Y-%m-%d)s` (the `>` applies date formatting). Add `--windows-filenames` to force Windows-safe names, `--restrict-filenames` for ASCII-only names with no spaces, or `--trim-filenames 120` to shorten long titles. Inside a `.bat` file, double every `%` (`%%(title)s`).\n\n**Audio only.** `-x` extracts the audio, `--audio-format mp3` (or `m4a`, `flac`, `wav`, `opus`) converts it, `--audio-quality 0` means best VBR quality (0 best – 10 worst, or a bitrate like `192K`), `--embed-thumbnail` adds cover art and `--embed-metadata` writes title/artist/album tags. All of it runs through ffmpeg. For a straight AAC copy use `--audio-format m4a`.\n\n**Subtitles, thumbnails and metadata.** `--write-subs` saves the uploader's subtitle files, `--write-auto-subs` also saves YouTube's auto-generated captions, `--sub-langs \"en,ko\"` limits which languages, `--convert-subs srt` converts to `.srt` and `--embed-subs` embeds them into the media container (mp4/webm/mkv) as selectable soft subtitle tracks. Add `--skip-download` if you only want the subtitle files. For the thumbnail: `--write-thumbnail` saves the image, `--convert-thumbnails jpg` converts it (ffmpeg), and `--embed-metadata` stores metadata inside the video. `--embed-thumbnail` puts the image inside the video as cover art.\n\n**Playlists.** Point yt-dlp at a playlist URL and it downloads everything in it. Limit it with `--playlist-items 1-10` (a range), `1,3,5-7` (a list) or `--playlist-start 3 --playlist-end 8` (same as `-I 3:8`). When a link contains both a video and a playlist (`watch?v=...&list=...`), add `--no-playlist` to grab only that one video.\n\n**Skip what you already have.** `--download-archive \"D:\\Videos\\archive.txt\"` records the ID of every video it downloads; later runs with the same archive skip those IDs. It is the right way to keep a channel or playlist mirrored — run the same command again and only new uploads are fetched. Delete the archive file (see the recovery badge) if you want to re-download everything.\n\n**Speed and reliability.** `--limit-rate 5M` (or `-r 5M`) caps the bandwidth, `-N 4` downloads 4 fragments at once for faster DASH downloads, `-R 3` sets overall retries and `--fragment-retries 5` sets per-fragment retries (defaults are 10 for both; `infinite` is allowed). If a download starts fast and then crawls, `--throttled-rate 100K` tells yt-dlp to re-extract the video when the speed drops below that. yt-dlp resumes partial files automatically (`--continue` is on by default).\n\n**Cut a clip.** `--download-sections \"*10:00-12:30\"` downloads only that time range (needs ffmpeg). The `*` prefix means a time range instead of a chapter name; `*0:30-inf` runs to the end and negative numbers count from the end. Add `--force-keyframes-at-cuts` for more accurate cuts (it re-encodes, so it is slower).\n\n**Signed-in or \"not a bot\" pages.** `--cookies-from-browser chrome` lets yt-dlp use the Chrome cookies of a site you are already logged into — needed for age-restricted or members-only videos, or when YouTube asks you to \"sign in to confirm you're not a bot\" (block 14). Other browser names: `edge`, `firefox`, `brave`. Close the browser first if the cookie database is locked; on recent Chrome versions cookies may fail to decrypt, in which case use `--cookies-from-browser firefox`, or export a `cookies.txt` with a \"Get cookies.txt\" extension and pass `--cookies cookies.txt`. Treat a cookies file like a password — it holds your session for every site.\n\n**SponsorBlock.** With `--sponsorblock-remove sponsor,selfpromo` yt-dlp asks the SponsorBlock API for crowd-sourced segment markers and cuts those parts out of the downloaded file (needs ffmpeg). Categories include `sponsor`, `selfpromo`, `intro`, `outro`, `interaction`, `music_offtopic`, `filler` and `preview`; `--sponsorblock-mark all` only adds chapters instead of cutting. Because the removed segments are discarded from the output, the cut is marked irreversible — re-download without the option to get the full video.\n\n**Look without downloading.** `--simulate --print \"%(title)s | %(duration_string)s | %(upload_date>%Y%m%d)s\"` prints the fields you choose and downloads nothing (block 18). `yt-dlp -J \"URL\"` dumps the full metadata as JSON, `yt-dlp -F` lists formats and `yt-dlp --list-subs` lists subtitle languages. Handy for scripts and for checking a link before saving it.\n\n**Undo and clean-up.** Downloads are additive: yt-dlp writes new files and never edits existing ones unless you add `--force-overwrites`, so the way to undo a download is to delete the file it created. An interrupted download leaves `.part` fragments next to the output — remove them with `del \"%USERPROFILE%\\Downloads\\*.part\"` (the recovery badge of block 5) or the same command pointed at your output folder. Nothing on the system or in the registry is changed by a download.\n\n**Use it responsibly.** Download only videos you own or that are licensed for reuse (for example Creative Commons), or where the licence or the site's terms allow it; respect copyright and YouTube's Terms of Service. Do not redistribute or re-upload content you do not have rights to.",
+      "body_ko": "**무엇인가요?** `yt-dlp`는 YouTube를 비롯한 수천 개 사이트의 동영상·오디오를 내려받는 명령줄 도구로, `youtube-dl`의 활발히 유지되는 포크입니다. 최고 화질을 선택해 영상과 오디오를 따로 받아 병합할 수 있고, 오디오 추출, 자막·썸네일 저장, 재생목록 일괄 다운로드도 지원합니다. 모든 동작은 `yt-dlp` 뒤에 붙이는 옵션으로 제어합니다.\n\n**먼저 설치하세요.** Windows에서는 winget이 가장 간단합니다(아래 1번 블록): `yt-dlp`와 `ffmpeg`를 함께 설치합니다. 실질적으로 `ffmpeg`는 선택이 아닙니다 — YouTube는 720p 위 화질을 영상·오디오가 분리된 두 스트림으로 제공하고, yt-dlp는 이 둘을 병합하거나 오디오를 변환하고, 자막·썸네일을 넣고, 클립을 자를 때 ffmpeg을 사용합니다. winget 설치가 끝나면 **새** 터미널 창을 열어야 `yt-dlp`와 `ffmpeg`가 `PATH`에서 잡힙니다. `yt-dlp --version`, `ffmpeg -version`으로 확인하세요. 다른 설치 방법: GitHub Releases 페이지에서 독립 실행 `yt-dlp.exe`를 내려받아 `PATH`가 잡힌 폴더에 넣거나, Python을 쓴다면 `pip install -U yt-dlp`를 실행합니다. 나중에 winget 설치를 지우려면 1번 블록 복구 배지의 제거 명령을 쓰세요.\n\n**계속 업데이트하세요.** YouTube는 자주 바뀌므로 정기적으로 업데이트하세요. `yt-dlp -U`는 독립 실행 `yt-dlp.exe`(winget이 설치한 복사본 포함)를 스스로 업데이트합니다. pip로 설치했다면 `pip install -U yt-dlp`를, winget이라면 `winget upgrade --id yt-dlp.yt-dlp -e`도 사용할 수 있습니다.\n\n**URL은 큰따옴표로 감싸세요.** 항상 URL을 큰따옴표로 감싸세요: `yt-dlp \"https://www.youtube.com/watch?v=VIDEO_ID\"`. YouTube 공유 링크에는 `&`가 들어가는 경우가 많고(`&list=...`, `&t=30` 등), CMD와 PowerShell 모두 따옴표 없는 `&`를 명령 구분자로 해석해 URL이 조각나며 `'list'은(는) 내부 또는 외부 명령...` 같은 오류가 납니다. 따옴표로 감싸면 `--no-playlist` 같은 옵션도 링크 옆에 쉽게 붙일 수 있습니다.\n\n**받기 전에 읽기: 포맷.** `yt-dlp -F \"URL\"`은 사용 가능한 모든 포맷의 ID, 확장자, 해상도, 코덱, 크기를 표로 보여줍니다. YouTube에서 고화질 항목은 보통 **영상만**(예: `137` mp4 1080p, `248` webm 1080p) 또는 **오디오만**(예: `140` m4a, `251` opus) 있습니다. 기본 동작(`-f \"bv*+ba/b\"`, 5번 블록)이 이미 최고 영상과 최고 오디오를 고르고, 오디오가 따로 없는 영상이면 단일 파일(`/b`)로 대체하므로 대부분은 아무것도 지정하지 않아도 됩니다. 특정 화질·코덱을 원할 때만 `-f \"137+140\"`처럼 정확히 지정하세요(137 영상 + 140 오디오).\n\n**화질 제한과 MP4.** `-S \"res:1080,ext:mp4:m4a\"`(6번 블록)는 1080p 이하에서 가장 좋은 포맷을 고르도록 정렬하며 mp4 영상과 m4a 오디오를 우선합니다. `-f \"bv*[height<=1080]+ba/b[height<=1080]\"`은 같은 조건의 명시적 필터입니다. 결과를 `.mp4`로 보장하려면 `--merge-output-format mp4`를 붙이세요(7번 블록) — ffmpeg가 병합 결과를 MP4 컨테이너로 리먹스합니다. 리먹스 없이 어디서나 재생되는 MP4를 원하면 `-f \"bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]\"`처럼 H.264/AAC를 직접 요청하세요. `--merge-output-format`은 병합할 때만 적용되며, 단일 webm 파일은 그대로 webm로 저장됩니다.\n\n**저장 위치와 이름.** `-o`는 파일 이름 템플릿, `-P`는 폴더를 정합니다. 8번 블록은 `D:\\Videos`에 `2024-05-17 - 영상 제목 [dQw4w9WgXcQ].mp4` 같은 이름으로 저장합니다. 템플릿은 `%(title)s`, `%(id)s`, `%(ext)s`, `%(uploader)s`, `%(upload_date>%Y-%m-%d)s`처럼 `%(필드)s` 형식을 쓰며, `>` 뒤에 날짜 서식을 지정합니다. `--windows-filenames`는 Windows에서 안전한 이름을 강제하고, `--restrict-filenames`는 공백 없는 ASCII 이름만 만듭니다. 긴 제목은 `--trim-filenames 120`으로 줄이세요. `.bat` 파일 안에서는 `%`를 두 번 써야 합니다(`%%(title)s`).\n\n**오디오만.** `-x`는 오디오를 추출하고, `--audio-format mp3`(또는 `m4a`, `flac`, `wav`, `opus`)는 형식을 변환하며, `--audio-quality 0`은 최고 VBR 품질(0이 최고, 10이 최저, `192K` 같은 비트레이트도 가능), `--embed-thumbnail`은 커버 아트, `--embed-metadata`는 제목·아티스트·앨범 태그를 넣습니다. 모두 ffmpeg을 통해 처리됩니다. AAC를 그대로 복사하려면 `--audio-format m4a`를 쓰세요.\n\n**자막, 썸네일, 메타데이터.** `--write-subs`는 업로더가 올린 자막 파일을, `--write-auto-subs`는 YouTube 자동 생성 자막도 저장합니다. `--sub-langs \"en,ko\"`로 언어를 고르고, `--convert-subs srt`로 `.srt`로 변환하며, `--embed-subs`는 mp4/webm/mkv 컨테이너에 선택 가능한 소프트 자막 트랙으로 넣습니다. 자막 파일만 받고 싶다면 `--skip-download`을 추가하세요. 썸네일은 `--write-thumbnail`로 저장하고 `--convert-thumbnails jpg`로 변환하며(ffmpeg), `--embed-metadata`는 영상 안에 메타데이터를 저장합니다. `--embed-thumbnail`은 이미지를 영상 커버로 넣습니다.\n\n**재생목록.** 재생목록 URL을 주면 그 안의 모든 영상을 받습니다. `--playlist-items 1-10`(구간), `1,3,5-7`(목록), `--playlist-start 3 --playlist-end 8`(`-I 3:8`과 동일)로 범위를 제한하세요. 링크에 영상과 재생목록이 함께 있을 때(`watch?v=...&list=...`) 그 영상만 받으려면 `--no-playlist`를 붙입니다.\n\n**이미 받은 것은 건너뛰기.** `--download-archive \"D:\\Videos\\archive.txt\"`는 받은 영상의 ID를 기록하며, 이후 같은 아카이브로 실행하면 그 ID는 건너뜁니다. 채널이나 재생목록을 계속 따라 받을 때 좋습니다 — 같은 명령을 다시 실행하면 새로 올라온 영상만 받습니다. 전부 다시 받고 싶으면 아카이브 파일을 지우세요(복구 배지 참고).\n\n**속도와 안정성.** `--limit-rate 5M`(또는 `-r 5M`)은 대역폭을 제한하고, `-N 4`는 DASH 다운로드에서 프래그먼트 4개를 동시에 받아 빠르게 하며, `-R 3`은 전체 재시도, `--fragment-retries 5`는 프래그먼트별 재시도를 정합니다(기본값은 둘 다 10, `infinite`도 가능). 처음엔 빠르다가 갑자기 느려지면 `--throttled-rate 100K`로 속도가 그 아래로 떨어질 때 다시 추출하게 하세요. yt-dlp는 기본적으로(`--continue`) 부분 파일을 이어받습니다.\n\n**구간만 자르기.** `--download-sections \"*10:00-12:30\"`은 그 시간 구간만 받습니다(ffmpeg 필요). `*` 접두사는 챕터 이름이 아닌 시간 구간을 뜻하며, `*0:30-inf`는 끝까지, 음수는 끝에서부터 셉니다. 컷을 더 정확히 하려면 `--force-keyframes-at-cuts`를 붙이세요(재인코딩이 필요해 느립니다).\n\n**로그인·\"봇이 아님\" 확인 페이지.** `--cookies-from-browser chrome`은 이미 로그인한 사이트의 Chrome 쿠키를 yt-dlp에 넘깁니다 — 연령 제한·멤버십 영상이나 YouTube가 \"sign in to confirm you're not a bot\"을 요구할 때 필요합니다(14번 블록). 다른 브라우저 이름은 `edge`, `firefox`, `brave`입니다. 쿠키 데이터베이스가 잠겨 있으면 브라우저를 먼저 닫으세요. 최신 Chrome은 쿠키 복호화를 막을 수 있으니 그때는 `--cookies-from-browser firefox`를 쓰거나, \"Get cookies.txt\" 확장으로 `cookies.txt`를 내보내 `--cookies cookies.txt`로 넘기세요. 쿠키 파일은 모든 사이트의 세션을 담고 있으니 비밀번호처럼 다루세요.\n\n**SponsorBlock.** `--sponsorblock-remove sponsor,selfpromo`는 SponsorBlock API에서 크라우드소싱 구간 표시를 가져와 받은 파일에서 그 부분을 잘라냅니다(ffmpeg 필요). 카테고리에는 `sponsor`, `selfpromo`, `intro`, `outro`, `interaction`, `music_offtopic`, `filler`, `preview` 등이 있습니다. `--sponsorblock-mark all`은 자르지 않고 챕터만 추가합니다. 잘려 나간 구간은 결과물에서 버려지므로 복구 불가로 표시했습니다 — 전체 영상이 필요하면 이 옵션 없이 다시 받으세요.\n\n**받지 않고 살펴보기.** `--simulate --print \"%(title)s | %(duration_string)s | %(upload_date>%Y%m%d)s\"`는 원하는 필드만 출력하고 아무것도 받지 않습니다(18번 블록). `yt-dlp -J \"URL\"`은 전체 메타데이터를 JSON으로 덤프하고, `yt-dlp -F`는 포맷 목록, `yt-dlp --list-subs`는 자막 언어를 보여줍니다. 스크립트나 저장 전 확인에 유용합니다.\n\n**되돌리기와 정리.** 다운로드는 파일을 새로 쓰기만 합니다. yt-dlp는 `--force-overwrites`를 붙이지 않는 한 기존 파일을 바꾸지 않으므로, 되돌리는 방법은 받은 파일을 지우는 것입니다. 중단된 다운로드는 출력 옆에 `.part` 조각 파일을 남기니 `del \"%USERPROFILE%\\Downloads\\*.part\"`(5번 블록의 복구 배지)로 지우거나, 같은 명령의 경로를 실제 저장 폴더로 바꿔 정리하세요. 다운로드는 시스템이나 레지스트리의 어떤 것도 변경하지 않습니다.\n\n**책임 있게 사용하세요.** 본인 소유이거나 재사용이 허용된 라이선스(예: 크리에이티브 커먼즈) 영상, 또는 라이선스나 사이트 약관이 허용하는 경우에만 받으세요. 저작권과 YouTube 서비스 약관을 지키고, 권리가 없는 콘텐츠를 재배포·재업로드하지 마세요.",
+      "codeBlocks": [
+        {
+          "id": "install-winget",
+          "label_en": "Install yt-dlp and FFmpeg with winget",
+          "label_ko": "winget으로 yt-dlp와 FFmpeg 설치",
+          "shell": "cmd",
+          "code": "winget install --id yt-dlp.yt-dlp -e\nwinget install --id Gyan.FFmpeg -e",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "winget uninstall --id yt-dlp.yt-dlp -e\nwinget uninstall --id Gyan.FFmpeg -e"
+        },
+        {
+          "id": "update",
+          "label_en": "Update yt-dlp to the latest version (standalone exe)",
+          "label_ko": "yt-dlp 최신 버전으로 업데이트 (독립 실행 exe)",
+          "shell": "cmd",
+          "code": "yt-dlp -U",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "basic-download",
+          "label_en": "Download a video in the best quality (keep the URL in quotes)",
+          "label_ko": "최고 화질로 동영상 다운로드 (URL은 큰따옴표로 감싸기)",
+          "shell": "cmd",
+          "code": "yt-dlp \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "list-formats",
+          "label_en": "List every available format (read-only)",
+          "label_ko": "사용 가능한 모든 포맷 나열 (읽기 전용)",
+          "shell": "cmd",
+          "code": "yt-dlp -F \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "pick-format-merge",
+          "label_en": "Pick exact formats and merge video + audio (aborted runs leave .part files)",
+          "label_ko": "원하는 포맷을 지정해 영상+오디오 병합 (중단 시 .part 파일이 남음)",
+          "shell": "cmd",
+          "code": "yt-dlp -f \"137+140\" \"https://www.youtube.com/watch?v=VIDEO_ID\"\nyt-dlp -f \"bv*+ba/b\" \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "del \"%USERPROFILE%\\Downloads\\*.part\""
+        },
+        {
+          "id": "cap-1080p",
+          "label_en": "Cap the quality at 1080p",
+          "label_ko": "화질을 1080p로 제한",
+          "shell": "cmd",
+          "code": "yt-dlp -S \"res:1080,ext:mp4:m4a\" \"https://www.youtube.com/watch?v=VIDEO_ID\"\nyt-dlp -f \"bv*[height<=1080]+ba/b[height<=1080]\" \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "force-mp4",
+          "label_en": "Force the merged output to MP4 (needs FFmpeg)",
+          "label_ko": "병합 결과를 MP4로 강제 (FFmpeg 필요)",
+          "shell": "cmd",
+          "code": "yt-dlp -f \"bv*+ba/b\" --merge-output-format mp4 \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "output-template",
+          "label_en": "Custom file name template and download folder",
+          "label_ko": "파일 이름 템플릿과 다운로드 폴더 지정",
+          "shell": "cmd",
+          "code": "yt-dlp -o \"%(upload_date>%Y-%m-%d)s - %(title)s [%(id)s].%(ext)s\" -P \"D:\\Videos\" \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "audio-mp3",
+          "label_en": "Audio only → MP3 with cover art and tags",
+          "label_ko": "오디오만 추출 → 커버 아트와 태그가 있는 MP3",
+          "shell": "cmd",
+          "code": "yt-dlp -x --audio-format mp3 --audio-quality 0 --embed-thumbnail --embed-metadata \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "subtitles",
+          "label_en": "Download subtitles (manual + auto) and embed them",
+          "label_ko": "자막(수동 + 자동) 다운로드 및 영상에 포함",
+          "shell": "cmd",
+          "code": "yt-dlp --write-subs --write-auto-subs --sub-langs \"en,ko\" --embed-subs --convert-subs srt \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "thumbnail-metadata",
+          "label_en": "Save the thumbnail as JPG and embed metadata",
+          "label_ko": "썸네일을 JPG로 저장하고 메타데이터 포함",
+          "shell": "cmd",
+          "code": "yt-dlp --write-thumbnail --convert-thumbnails jpg --embed-metadata \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "playlist-range",
+          "label_en": "Download a playlist range — or just one video from a playlist",
+          "label_ko": "재생목록의 일부 구간 — 또는 재생목록 속 영상 하나만 다운로드",
+          "shell": "cmd",
+          "code": "yt-dlp --playlist-items 1-10 \"https://www.youtube.com/playlist?list=PLAYLIST_ID\"\nyt-dlp --no-playlist \"https://www.youtube.com/watch?v=VIDEO_ID&list=PLAYLIST_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "archive",
+          "label_en": "Skip already-downloaded videos with an archive file",
+          "label_ko": "아카이브 파일로 이미 받은 영상 건너뛰기",
+          "shell": "cmd",
+          "code": "yt-dlp --download-archive \"D:\\Videos\\archive.txt\" \"https://www.youtube.com/playlist?list=PLAYLIST_ID\"",
+          "recoveryOption": "recoverable",
+          "recoveryCode": "del \"D:\\Videos\\archive.txt\""
+        },
+        {
+          "id": "cookies-from-browser",
+          "label_en": "Use Chrome cookies for sign-in or \"not a bot\" checks (or a cookies.txt file)",
+          "label_ko": "로그인·\"봇이 아님\" 확인을 위해 Chrome 쿠키 사용 (또는 cookies.txt 파일)",
+          "shell": "cmd",
+          "code": "yt-dlp --cookies-from-browser chrome \"https://www.youtube.com/watch?v=VIDEO_ID\"\nyt-dlp --cookies \"D:\\cookies\\cookies.txt\" \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "speed-retries",
+          "label_en": "Limit speed, download fragments in parallel and set retries",
+          "label_ko": "속도 제한, 프래그먼트 병렬 다운로드, 재시도 횟수 설정",
+          "shell": "cmd",
+          "code": "yt-dlp --limit-rate 5M -N 4 -R 3 --fragment-retries 5 \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "download-section",
+          "label_en": "Download only a time range (clip) — needs FFmpeg",
+          "label_ko": "특정 구간(클립)만 다운로드 — FFmpeg 필요",
+          "shell": "cmd",
+          "code": "yt-dlp --download-sections \"*10:00-12:30\" \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        },
+        {
+          "id": "sponsorblock",
+          "label_en": "Remove sponsor / self-promo segments with SponsorBlock (cut parts are not kept)",
+          "label_ko": "SponsorBlock으로 스폰서·자기홍보 구간 제거 (잘린 부분은 보관되지 않음)",
+          "shell": "cmd",
+          "code": "yt-dlp --sponsorblock-remove sponsor,selfpromo \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "irreversible",
+          "recoveryCode": ""
+        },
+        {
+          "id": "print-info",
+          "label_en": "Print video info without downloading",
+          "label_ko": "다운로드 없이 영상 정보만 출력",
+          "shell": "cmd",
+          "code": "yt-dlp --simulate --print \"%(title)s | %(duration_string)s | %(upload_date>%Y%m%d)s\" \"https://www.youtube.com/watch?v=VIDEO_ID\"\nyt-dlp -J \"https://www.youtube.com/watch?v=VIDEO_ID\"",
+          "recoveryOption": "none",
+          "recoveryCode": ""
+        }
+      ],
+      "toolLinks": [
+        {
+          "name": "yt-dlp Releases — GitHub (yt-dlp.exe)",
+          "url": "https://github.com/yt-dlp/yt-dlp/releases",
+          "desc_en": "Official release page: standalone yt-dlp.exe, checksums and all versions.",
+          "desc_ko": "공식 릴리스 페이지: 독립 실행 yt-dlp.exe, 체크섬, 전체 버전."
+        },
+        {
+          "name": "FFmpeg — Download",
+          "url": "https://ffmpeg.org/download.html",
+          "desc_en": "Official FFmpeg downloads and Windows build links (winget installs Gyan.FFmpeg).",
+          "desc_ko": "FFmpeg 공식 다운로드와 Windows 빌드 링크 (winget은 Gyan.FFmpeg 설치)."
+        },
+        {
+          "name": "yt-dlp Wiki — Installation",
+          "url": "https://github.com/yt-dlp/yt-dlp/wiki/Installation",
+          "desc_en": "Install and update instructions for binaries, pip and package managers (winget, scoop, choco).",
+          "desc_ko": "바이너리, pip, 패키지 관리자(winget, scoop, choco) 설치·업데이트 안내."
+        }
+      ],
+      "confer": [
+        {
+          "title": "yt-dlp README — Usage and Options",
+          "url": "https://github.com/yt-dlp/yt-dlp#usage-and-options",
+          "part_en": "Full option list: `-f`, `-S`, `-o`, `-P`, `-x`, `--download-sections`",
+          "part_ko": "전체 옵션 목록: `-f`, `-S`, `-o`, `-P`, `-x`, `--download-sections`"
+        },
+        {
+          "title": "yt-dlp Wiki — FAQ",
+          "url": "https://github.com/yt-dlp/yt-dlp/wiki/FAQ",
+          "part_en": "Quoting URLs with `&`, Windows PATH setup, passing cookies, cutting accuracy",
+          "part_ko": "`&`가 든 URL 인용, Windows PATH 설정, 쿠키 전달, 컷 정확도"
+        },
+        {
+          "title": "yt-dlp README — Format Selection",
+          "url": "https://github.com/yt-dlp/yt-dlp#format-selection",
+          "part_en": "`bv*+ba/b` and `-S` format sorting examples",
+          "part_ko": "`bv*+ba/b`와 `-S` 포맷 정렬 예시"
+        },
+        {
+          "title": "yt-dlp README — Output Template",
+          "url": "https://github.com/yt-dlp/yt-dlp#output-template",
+          "part_en": "`%(field)s` names and `>%Y-%m-%d` date formatting",
+          "part_ko": "`%(field)s` 필드 이름과 `>%Y-%m-%d` 날짜 서식"
+        }
+      ],
+      "qa": [
+        {
+          "q_en": "yt-dlp says \"ffmpeg not found\" or merging separate video and audio fails. What now?",
+          "q_ko": "yt-dlp가 \"ffmpeg not found\"라고 하거나 영상·오디오 병합이 실패합니다. 어떻게 하나요?",
+          "a_en": "Install FFmpeg and make sure it is on PATH: run `winget install --id Gyan.FFmpeg -e`, open a new terminal and check `ffmpeg -version`. yt-dlp looks for ffmpeg/ffprobe next to itself or on PATH. It needs the FFmpeg program, not the Python package named ffmpeg.",
+          "a_ko": "FFmpeg을 설치하고 PATH에 있는지 확인하세요: `winget install --id Gyan.FFmpeg -e` 실행 후 새 터미널에서 `ffmpeg -version`을 확인합니다. yt-dlp는 자신과 같은 폴더 또는 PATH에서 ffmpeg/ffprobe를 찾습니다. Python 패키지 이름이 ffmpeg인 것이 아니라 FFmpeg 프로그램이 필요합니다."
+        },
+        {
+          "q_en": "Why do I get \"Requested format is not available\"?",
+          "q_ko": "\"Requested format is not available\" 오류는 왜 나나요?",
+          "a_en": "The format ID you typed with `-f` (for example `137`) is not offered for that video or has changed. Run `yt-dlp -F \"URL\"` on the same link to see the current IDs, or use an adaptive selector such as `-f \"bv*+ba/b\"` or `-S \"res:1080\"`. Age-restricted or members-only videos also list fewer formats until you pass cookies.",
+          "a_ko": "`-f`로 지정한 포맷 ID(예: `137`)가 그 영상에 없거나 바뀐 경우입니다. 같은 링크에서 `yt-dlp -F \"URL\"`로 현재 ID를 확인하거나, 적응형 선택지인 `-f \"bv*+ba/b\"` 또는 `-S \"res:1080\"`을 사용하세요. 연령 제한·멤버십 영상은 쿠키를 넘기기 전까지 포맷이 적게 보입니다."
+        },
+        {
+          "q_en": "YouTube says \"Sign in to confirm you're not a bot\". How do I get past it?",
+          "q_ko": "YouTube가 \"Sign in to confirm you're not a bot\"라고 합니다. 어떻게 해결하나요?",
+          "a_en": "First update yt-dlp (`yt-dlp -U` or `pip install -U yt-dlp`) — YouTube changes often break older builds. If it still happens, pass cookies from a browser where you are signed in to YouTube: `--cookies-from-browser chrome` (close Chrome first if the cookie DB is locked) or `--cookies cookies.txt`. Recent Chrome builds may block cookie decryption — then use `--cookies-from-browser firefox` or export cookies.txt from your browser.",
+          "a_ko": "먼저 yt-dlp를 최신 버전으로 업데이트하세요(`yt-dlp -U` 또는 `pip install -U yt-dlp`). YouTube 변경으로 구버전이 깨진 경우가 많습니다. 그래도 안 되면 YouTube에 로그인된 브라우저의 쿠키를 넘기세요: `--cookies-from-browser chrome`(쿠키 DB가 잠겨 있으면 Chrome을 먼저 닫기) 또는 `--cookies cookies.txt`. 최신 Chrome은 쿠키 복호화를 막을 수 있으니 그때는 `--cookies-from-browser firefox`를 쓰거나 브라우저에서 cookies.txt를 내보내세요."
+        },
+        {
+          "q_en": "`yt-dlp -U` says updating is not supported (or nothing happens). Why?",
+          "q_ko": "`yt-dlp -U`가 업데이트를 지원하지 않는다고 합니다(또는 아무 일도 없습니다). 왜인가요?",
+          "a_en": "`-U` works for the standalone `yt-dlp.exe` (including the copy winget installs). A pip install cannot update itself: run `pip install -U yt-dlp` (or `python -m pip install -U yt-dlp`). For winget, `winget upgrade --id yt-dlp.yt-dlp -e` also works. Check the current version with `yt-dlp --version`.",
+          "a_ko": "`-U`는 독립 실행 `yt-dlp.exe`(winget이 설치한 복사본 포함)에서 동작합니다. pip 설치는 스스로 업데이트할 수 없으니 `pip install -U yt-dlp`(또는 `python -m pip install -U yt-dlp`)를 실행하세요. winget 설치는 `winget upgrade --id yt-dlp.yt-dlp -e`도 됩니다. 현재 버전은 `yt-dlp --version`으로 확인하세요."
+        },
+        {
+          "q_en": "A YouTube link has both `v=` and `list=`. How do I download only that one video?",
+          "q_ko": "YouTube 링크에 `v=`와 `list=`가 함께 있습니다. 그 영상 하나만 받으려면?",
+          "a_en": "Add `--no-playlist`: `yt-dlp --no-playlist \"https://www.youtube.com/watch?v=VIDEO_ID&list=PLAYLIST_ID\"`. Conversely, to force the whole playlist use `--yes-playlist`, and to take only part of it use `--playlist-items 1-10`.",
+          "a_ko": "`--no-playlist`를 붙이세요: `yt-dlp --no-playlist \"https://www.youtube.com/watch?v=VIDEO_ID&list=PLAYLIST_ID\"`. 반대로 재생목록 전체를 받으려면 `--yes-playlist`, 일부만 받으려면 `--playlist-items 1-10`을 사용하세요."
+        },
+        {
+          "q_en": "Can a yt-dlp download be undone?",
+          "q_ko": "yt-dlp 다운로드를 되돌릴 수 있나요?",
+          "a_en": "Downloads are additive — yt-dlp writes new files and does not edit existing ones unless you add `--force-overwrites`, so delete the downloaded file to undo it. An interrupted run leaves `.part` fragments: remove them with `del \"%USERPROFILE%\\Downloads\\*.part\"`. To undo the winget install, run the uninstall commands in block 1.",
+          "a_ko": "다운로드는 파일을 새로 쓰기만 하고 `--force-overwrites`를 붙이지 않는 한 기존 파일을 바꾸지 않으므로, 받은 파일을 삭제하면 됩니다. 중단된 실행은 `.part` 조각 파일을 남기니 `del \"%USERPROFILE%\\Downloads\\*.part\"`로 지우세요. winget 설치를 되돌리려면 1번 블록의 제거 명령을 실행하세요."
+        },
+        {
+          "q_en": "Is it legal to download YouTube videos with yt-dlp?",
+          "q_ko": "yt-dlp로 YouTube 영상을 받는 것은 법적으로 괜찮나요?",
+          "a_en": "Download only what you have the right to keep: your own uploads, videos licensed for reuse (such as Creative Commons), or content whose licence or the site's terms allow it. Respect copyright and YouTube's Terms of Service — do not redistribute or re-upload content you do not own.",
+          "a_ko": "권리가 있는 것만 받으세요: 본인 업로드, 재사용이 허용된 라이선스(예: 크리에이티브 커먼즈) 영상, 또는 라이선스나 사이트 약관이 허용하는 콘텐츠입니다. 저작권과 YouTube 서비스 약관을 지키고, 소유하지 않은 콘텐츠를 재배포·재업로드하지 마세요."
+        }
+      ],
+      "viewCount": 0,
+      "copyCount": 0,
+      "deleted": false,
+      "deletedAt": 0,
+      "deletedBy": "",
+      "createdAt": 1798686000000,
+      "updatedAt": 1798686000000
     }
   ]
 }

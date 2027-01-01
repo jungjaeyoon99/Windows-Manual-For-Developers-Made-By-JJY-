@@ -171,7 +171,7 @@ def build_seed(include_admin_share=False):
             "status": status, "lang": "en", "restrictions": restr, "createdAt": t0, "lastSeenAt": t0, "lastUserAgent": "Mozilla/5.0 seed",
             "approvedBy": "uid-admin" if status == "approved" else "", "approvedAt": t0 if status == "approved" else 0,
         }
-    # 16 official seed posts
+    # 17 official seed posts
     for i, p in enumerate(SEED_POSTS):
         doc = json.loads(json.dumps(p, ensure_ascii=False))
         doc.pop("id", None)
@@ -384,7 +384,8 @@ def run_desktop_main(browser):
     page.wait_for_selector("#view-manual", state="visible")
     page.wait_for_selector("#postGrid .post-card")
     cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
-    C.check("manual lists 17 posts (16 official + 1 user)", len(cards) == 17, str(len(cards)))
+    C.check("manual lists 18 posts (17 official + 1 user)", len(cards) == 18, str(len(cards)))
+    C.check("manual list includes the yt-dlp detailed usage post", "yt-dlp-detailed-usage" in cards, str(cards[:5]))
     C.check("admin tab hidden for normal user", page.eval_on_selector("#adminTab", "el => el.hidden") is True)
     C.check("profile shows display name", page.inner_text("#profileName") == "User Kid", page.inner_text("#profileName"))
     C.check("profile uses initial, no avatar photo", page.eval_on_selector("#profileInitial", "el => el.textContent") == "U" and page.eval_on_selector_all("#profileBtn img", "els => els.length") == 0)
@@ -401,12 +402,12 @@ def run_desktop_main(browser):
     C.check("search '0xc0000098' finds the winload.efi post", "fix-0xc0000098-winload-efi" in sc1 and len(sc1) >= 1, str(sc1))
     page.click("#searchClear")
     page.wait_for_timeout(150)
-    C.check("search clear restores 17 posts", len(page.eval_on_selector_all("#postGrid .post-card", "els => els")) == 17)
+    C.check("search clear restores 18 posts", len(page.eval_on_selector_all("#postGrid .post-card", "els => els")) == 18)
     # shell filter
     page.click('#filterShell [data-shell="tool"]')
     page.wait_for_timeout(150)
     tool_cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
-    C.check("shell filter 'tool' shows only tool posts", tool_cards == ["sysinternals-pstools"], str(tool_cards))
+    C.check("shell filter 'tool' shows only tool posts", tool_cards == ["yt-dlp-detailed-usage", "sysinternals-pstools"], str(tool_cards))
     page.click('#filterShell [data-shell="all"]')
     page.click('#filterCategory [data-cat="recovery"]')
     page.wait_for_timeout(150)
@@ -716,7 +717,7 @@ def run_desktop_main(browser):
     C.check("author soft delete sets deleted/deletedBy", d.get("deleted") is True and d.get("deletedBy") == "uid-user" and d.get("deletedAt", 0) > 0)
     page.wait_for_selector("#view-manual", state="visible")
     after_ids = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
-    C.check("soft-deleted post disappears from manual list", new_post_id not in after_ids and len(after_ids) == 17, str(len(after_ids)))
+    C.check("soft-deleted post disappears from manual list", new_post_id not in after_ids and len(after_ids) == 18, str(len(after_ids)))
     page.fill("#searchInput", "Smoke Test Post Edited")
     page.wait_for_timeout(200)
     C.check("deleted post not searchable", page.eval_on_selector_all("#postGrid .post-card", "els => els.length") == 0 and page.is_visible("#manualEmpty"))
@@ -833,7 +834,7 @@ def run_mobile(browser):
     tab_h = page.eval_on_selector("#mainTabs .tab", "el => el.getBoundingClientRect().height")
     C.check("mobile tap targets >= 44px", tab_h >= 44, str(tab_h))
     card_count = page.eval_on_selector_all("#postGrid .post-card", "els => els.length")
-    C.check("mobile manual lists 17 single-column cards", card_count == 17 and page.eval_on_selector("#postGrid", "el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 1, str(card_count))
+    C.check("mobile manual lists 18 single-column cards", card_count == 18 and page.eval_on_selector("#postGrid", "el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 1, str(card_count))
     C.check("mobile search placeholder localized", "Search titles" in page.get_attribute("#searchInput", "placeholder"))
     page.wait_for_timeout(500)
     page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-mobile-home.png"))
@@ -1154,7 +1155,7 @@ def run_admin(browser):
     acts2 = page.eval_on_selector_all("#adminContent button", "els => els.map(e => e.getAttribute('data-act'))")
     C.check("Activity tab: only activity filter/delete controls",
             all(a in ("act-type", "act-clear", "refresh-activity", "act-soft", "act-restore", "act-hard", None) for a in acts2), str(acts2))
-    # standard seed (all 16) → missing post restored, authored by the signed-in admin
+    # standard seed (all 17) → missing post restored, authored by the signed-in admin
     page.evaluate("() => window.__mockFsDelete('posts/sfc-scannow')")
     page.click('#sideNav [data-sec="posts"]')
     page.wait_for_selector("#adminContent [data-act='refresh-fs']")
@@ -1163,9 +1164,9 @@ def run_admin(browser):
     page.click('#sideNav [data-sec="seed"]')
     page.wait_for_selector("#seedOverwrite")
     page.click('[data-act="seed"]')
-    wait_toast(page, "Seeded 1 posts, skipped 15.", timeout=8000)
+    wait_toast(page, "Seeded 1 posts, skipped 16.", timeout=8000)
     restored = fs_get(page, "posts/sfc-scannow")
-    C.check("Seed Official Posts restores missing post (16 official total)", restored is not None and restored.get("title_en", "").startswith("sfc /scannow"), str(restored.get("title_en") if restored else None))
+    C.check("Seed Official Posts restores missing post (17 official total)", restored is not None and restored.get("title_en", "").startswith("sfc /scannow"), str(restored.get("title_en") if restored else None))
     C.check("seeded post authorUid == signed-in admin uid (not official-seed)", restored.get("authorUid") == "uid-admin" and restored.get("authorName") == "Admin" and restored.get("isSeed") is True, str({"authorUid": restored.get("authorUid"), "authorName": restored.get("authorName"), "isSeed": restored.get("isSeed")}))
     C.check("admin.seed_posts logged", any(d.get("action") == "admin.seed_posts" for p, d in fs_dump(page).items() if p.startswith("logs/")))
     page.wait_for_timeout(400)
@@ -1175,7 +1176,7 @@ def run_admin(browser):
     d = dl.value
     C.check("export posts JSON download filename", re.match(r"^posts-\d{4}-\d{2}-\d{2}\.json$", d.suggested_filename) is not None, d.suggested_filename)
     exported = json.loads(open(d.path(), encoding="utf-8").read())
-    C.check("exported posts JSON contains official posts", isinstance(exported, list) and len(exported) >= 16 and any(p.get("id") == "sfc-scannow" for p in exported), str(len(exported)))
+    C.check("exported posts JSON contains official posts", isinstance(exported, list) and len(exported) >= 17 and any(p.get("id") == "sfc-scannow" for p in exported), str(len(exported)))
     with page.expect_download() as dl:
         page.click('[data-act="export"][data-kind="users"][data-format="csv"]')
     d2 = dl.value
@@ -1362,12 +1363,14 @@ def run_admin(browser):
     page.wait_for_selector('#adminContent [data-act="seed-custom-open"]')
     page.click('#adminContent [data-act="seed-custom-open"]')
     page.wait_for_selector("#seedPickList")
-    C.check("custom seed picker lists all 16 official posts with checkboxes", page.eval_on_selector_all("#seedPickList .seed-pick-cb", "els => els.length") == 16)
+    C.check("custom seed picker lists all 17 official posts with checkboxes", page.eval_on_selector_all("#seedPickList .seed-pick-cb", "els => els.length") == 17)
+    ytdlp_pick = page.inner_text('#seedPickList [data-seed-row="yt-dlp-detailed-usage"]')
+    C.check("custom seed picker lists the yt-dlp post", "yt-dlp" in ytdlp_pick and "tools" in ytdlp_pick.lower(), ytdlp_pick[:200])
     row_txt = page.inner_text('#seedPickList [data-seed-row="sfc-scannow"]')
     C.check("picker row shows title, category, shell and preview", "sfc /scannow" in row_txt and "recovery" in row_txt.lower() and "cmd" in row_txt.lower() and "System File Checker" in row_txt, row_txt[:200])
     page.click('#modalRoot [data-act="seed-sel-all"]')
-    page.wait_for_function("() => document.querySelectorAll('#seedPickList .seed-pick-cb:checked').length === 16")
-    C.check("Select all checks 16 and updates the counter", "16 selected" in page.inner_text("#seedSelCount"), page.inner_text("#seedSelCount"))
+    page.wait_for_function("() => document.querySelectorAll('#seedPickList .seed-pick-cb:checked').length === 17")
+    C.check("Select all checks 17 and updates the counter", "17 selected" in page.inner_text("#seedSelCount"), page.inner_text("#seedSelCount"))
     page.click('#modalRoot [data-act="seed-sel-none"]')
     page.wait_for_function("() => document.querySelectorAll('#seedPickList .seed-pick-cb:checked').length === 0")
     C.check("Select none clears all selections", "0 selected" in page.inner_text("#seedSelCount"))
