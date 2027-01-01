@@ -962,7 +962,7 @@ def run_admin(browser):
     C.check("subadmin row has NO Permissions → button", page.eval_on_selector_all("#adminContent [data-act='open-permissions']", "els => els.length") == 0)
     C.check("subadmin Users view has no restriction controls", page.eval_on_selector_all("#adminContent #permCanShare, #adminContent [data-xcol='canShare']", "els => els.length") == 0)
     # deep links to blocked admin sections show Access denied
-    for sec in ["permissions", "logs", "shares", "sitecontrol", "trash", "seed", "taxonomy", "overview"]:
+    for sec in ["permissions", "activity", "audit", "logs", "shares", "sitecontrol", "trash", "seed", "taxonomy", "overview"]:
         page.evaluate("(s) => { location.hash = '#sec=' + s; }", sec)
         page.wait_for_selector("#sectionDenied", state="visible")
         ok = page.is_visible("#sectionDenied") and "Access denied" in page.inner_text("#sectionDenied") and page.eval_on_selector_all("#adminContent table, #adminContent input, #adminContent select, #adminContent [data-act]", "els => els.length") == 0
@@ -1034,7 +1034,18 @@ def run_admin(browser):
     page.wait_for_selector("#adminApp", state="visible")
     page.wait_for_selector(".stat-grid .stat-card")
     nav_vis = page.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => !e.hidden).map(e => e.getAttribute('data-sec'))")
-    C.check("admin sees all 10 sidebar tabs (incl. taxonomy)", nav_vis == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "logs", "trash", "seed", "taxonomy"], str(nav_vis))
+    C.check("admin sees all 11 sidebar tabs (Activity and Audit Logs split into two tabs)", nav_vis == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy"], str(nav_vis))
+    fit = page.evaluate("""() => {
+      const nav = document.getElementById('sideNav');
+      const items = Array.from(document.querySelectorAll('#sideNav .side-item')).map(e => e.getBoundingClientRect());
+      const foot = document.querySelector('.side-foot').getBoundingClientRect();
+      const side = document.querySelector('.sidebar').getBoundingClientRect();
+      return { count: items.length, navScroll: nav.scrollHeight, navClient: nav.clientHeight,
+        lastBottom: Math.max(...items.map(r => r.bottom)), footTop: foot.top, footBottom: foot.bottom,
+        sideBottom: side.bottom, vh: window.innerHeight, navOverflow: getComputedStyle(nav).overflowY };
+    }""")
+    C.check("sidebar 11 tabs fit 1280x800 without clipping (no scroll, last tab above the side-foot)",
+            fit["count"] == 11 and fit["navScroll"] <= fit["navClient"] + 1 and fit["lastBottom"] <= fit["footTop"] + 1 and fit["footBottom"] <= fit["vh"] + 1, json.dumps(fit))
     C.check("overview shows 8 stat cards", page.eval_on_selector_all(".stat-grid .stat-card", "els => els.length") == 8)
     page.wait_for_timeout(3000)
     page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin.png"))
@@ -1118,20 +1129,31 @@ def run_admin(browser):
     page.wait_for_timeout(400)
     C.check("trash is empty after hard delete", page.eval_on_selector_all('[data-trash-post="user-owned-post"]', "els => els.length") == 0)
     page.wait_for_timeout(2600)
-    # logs tab
-    page.click('#sideNav [data-sec="logs"]')
-    page.wait_for_selector("#adminContent table.tbl")
+    # split sidebar tabs: Audit Logs (immutable system logs) and Activity (users' activity only)
+    page.click('#sideNav [data-sec="audit"]')
+    page.wait_for_selector("#auditTable")
+    page.wait_for_function("() => document.querySelectorAll('#auditTable tr[data-log-row]').length > 0")
+    C.check("Audit Logs tab: section title is Audit Logs", page.inner_text("#admSectionTitle").strip() == "Audit Logs", page.inner_text("#admSectionTitle"))
+    C.check("Audit Logs tab: Activity table is not rendered on this tab", page.eval_on_selector_all("#activityTable, #actTypeTabs, #actSearch", "els => els.length") == 0)
     lt = page.inner_text("#adminContent")
-    C.check("logs tab shows audit actions including hard delete", "admin.hard_delete_post" in lt and "admin.site_control_update" in lt)
-    # Activity & Audit Logs (#17091): unified admin activity viewer; system audit-log rows stay immutable
-    page.wait_for_selector("#activityTable")
-    page.wait_for_function("() => document.querySelectorAll(\"#activityTable tr[data-act-row='log']\").length > 0")
-    log_rows = page.eval_on_selector_all('#activityTable tr[data-act-row="log"]', "els => els.map(e => ({ btns: e.querySelectorAll('button').length, locked: e.querySelectorAll('.badge.locked').length, txt: e.textContent.slice(0, 80) }))")
-    C.check("logs tab: system audit-log rows have NO delete buttons and show the Immutable badge",
-            len(log_rows) > 0 and all(r["btns"] == 0 and r["locked"] >= 1 for r in log_rows), str(log_rows[:2]))
+    C.check("Audit Logs tab shows audit actions including hard delete", "admin.hard_delete_post" in lt and "admin.site_control_update" in lt)
+    log_rows = page.eval_on_selector_all('#auditTable tr[data-log-row]', "els => els.map(e => ({ btns: e.querySelectorAll('button').length, locked: e.querySelectorAll('[data-immutable-log]').length, txt: e.textContent.slice(0, 80) }))")
+    C.check("Audit Logs tab: system audit-log rows have NO delete buttons and show the Immutable badge",
+            len(log_rows) > 0 and all(r["btns"] == 0 and r["locked"] == 1 for r in log_rows), str(log_rows[:2]))
+    C.check("Audit Logs tab: immutable log table has zero buttons anywhere", page.eval_on_selector_all("#auditTable button", "els => els.length") == 0)
     acts = page.eval_on_selector_all("#adminContent button", "els => els.map(e => e.getAttribute('data-act'))")
-    C.check("logs tab: only activity filter/delete controls (no system-log edit controls)",
-            all(a in ("act-type", "act-clear", "refresh-activity", "act-soft", "act-restore", "act-hard", None) for a in acts), str(acts))
+    C.check("Audit Logs tab: only audit filter controls (no log edit/delete controls)",
+            all(a in ("audit-prefix", "audit-clear", "refresh-audit", None) for a in acts), str(acts))
+    page.click('#sideNav [data-sec="activity"]')
+    page.wait_for_selector("#activityTable")
+    C.check("Activity tab: section title is Activity; audit table not rendered here",
+            page.inner_text("#admSectionTitle").strip() == "Activity" and page.eval_on_selector_all("#auditTable, #auditSearch, #auditTypeTabs", "els => els.length") == 0)
+    C.check("Activity tab: no system audit-log rows or Audit-logs sub-tab mixed in",
+            page.eval_on_selector_all('#activityTable tr[data-act-row="log"]', "els => els.length") == 0 and
+            page.eval_on_selector_all('#actTypeTabs [data-type]', "els => els.map(e => e.getAttribute('data-type'))") == ["all", "code", "view", "visit"])
+    acts2 = page.eval_on_selector_all("#adminContent button", "els => els.map(e => e.getAttribute('data-act'))")
+    C.check("Activity tab: only activity filter/delete controls",
+            all(a in ("act-type", "act-clear", "refresh-activity", "act-soft", "act-restore", "act-hard", None) for a in acts2), str(acts2))
     # standard seed (all 16) → missing post restored, authored by the signed-in admin
     page.evaluate("() => window.__mockFsDelete('posts/sfc-scannow')")
     page.click('#sideNav [data-sec="posts"]')
@@ -1701,6 +1723,24 @@ def build_activity_seed():
     return seed
 
 
+def build_audit_seed():
+    now = int(time.time() * 1000)
+    seed = build_activity_seed()
+    fs = seed["fs"]
+    logs = [
+        ("log-post-1", "uid-user", "user@wm.test", "user", "post.create", "post", "user-owned-post", "{\"title\":\"My test note\"}", "Mozilla/5.0 AuditUA", "cookie-audit-1", now - 5000),
+        ("log-user-1", "uid-admin", "admin@wm.test", "admin", "admin.user_approve", "user", "uid-user", "{\"status\":\"approved\"}", "Mozilla/5.0 AuditUA", "cookie-audit-1", now - 4000),
+        ("log-share-1", "uid-other", "other@wm.test", "user", "share.create", "shareLink", "sh_visit0001", "{}", "Mozilla/5.0 OtherUA", "cookie-audit-2", now - 3000),
+        ("log-settings-1", "uid-admin", "admin@wm.test", "admin", "admin.site_control_update", "siteControl", "state", "{\"readOnly\":false}", "Mozilla/5.0 AuditUA", "cookie-audit-1", now - 2000),
+        ("log-auth-1", "", "", "anon", "auth.signin_failed", "auth", "unknown@wm.test", "{\"reason\":\"bad-password\"}", "Mozilla/5.0 AnonUA", "cookie-audit-3", now - 1000),
+        ("log-security-1", "uid-user", "user@wm.test", "user", "security.external_link_opened", "post", "user-owned-post", "{\"url\":\"https://example.test\"}", "Mozilla/5.0 AuditUA", "cookie-audit-1", now - 500),
+    ]
+    for lid, auid, aemail, arole, action, ttype, tid, meta, ua, cid, at in logs:
+        fs["logs/" + lid] = {"actorUid": auid, "actorEmail": aemail, "actorRole": arole, "action": action, "targetType": ttype,
+                               "targetId": tid, "meta": meta, "userAgent": ua, "cookieId": cid, "createdAt": at}
+    return seed
+
+
 def run_admin_unrestricted_e2e(browser):
     seed = build_activity_seed()
 
@@ -1914,11 +1954,16 @@ def run_admin_unrestricted_e2e(browser):
     p5.click('#admSigninForm button[type="submit"]')
     p5.wait_for_selector("#adminApp", state="visible")
     p5.wait_for_selector(".stat-grid .stat-card")
-    p5.click('#sideNav [data-sec="logs"]')
+    p5.click('#sideNav [data-sec="activity"]')
     p5.wait_for_selector("#activityTable")
     p5.wait_for_function("() => document.querySelectorAll('#activityTable tr[data-act-row]').length >= 5")
-    C.check("activity viewer: section title is Activity & Audit Logs", p5.inner_text("#admSectionTitle").strip() == "Activity & Audit Logs", p5.inner_text("#admSectionTitle"))
-    C.check("activity viewer: unified feed lists all users' activity_codes, activity_views and shareVisits",
+    C.check("activity viewer: section title is Activity", p5.inner_text("#admSectionTitle").strip() == "Activity", p5.inner_text("#admSectionTitle"))
+    C.check("activity viewer: Activity feed has only activity rows (no log rows, no Audit logs sub-tab)",
+            p5.eval_on_selector_all('#activityTable tr[data-act-row="log"]', "els => els.length") == 0 and
+            p5.eval_on_selector_all('#actTypeTabs [data-type]', "els => els.map(e => e.getAttribute('data-type'))") == ["all", "code", "view", "visit"])
+    C.check("activity viewer: Audit Logs table/filters are not on the Activity tab",
+            p5.eval_on_selector_all("#auditTable, #auditSearch, #auditTypeTabs", "els => els.length") == 0)
+    C.check("activity viewer: feed lists all users' activity_codes, activity_views and shareVisits",
             p5.eval_on_selector_all('#activityTable tr[data-act-row="code"]', "els => els.length") == 2 and
             p5.eval_on_selector_all('#activityTable tr[data-act-row="view"]', "els => els.length") == 2 and
             p5.eval_on_selector_all('#activityTable tr[data-act-row="visit"]', "els => els.length") == 1)
@@ -1927,6 +1972,9 @@ def run_admin_unrestricted_e2e(browser):
     feed_txt = p5.inner_text("#activityTable")
     C.check("activity viewer: feed shows code snippets, recovery code, post titles and share id from different users",
             "echo hello-other" in feed_txt and "echo undo-other" in feed_txt and "sfc /scannow" in feed_txt and "sh_visit0001" in feed_txt and "My test note" in feed_txt, feed_txt[:220])
+    p5.mouse.move(700, 24)
+    p5.wait_for_timeout(450)
+    p5.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin-activity-tab.png"))
 
     # filter by user
     p5.select_option("#actUserFilter", "uid-user")
@@ -2001,7 +2049,7 @@ def run_admin_unrestricted_e2e(browser):
     p5.wait_for_function("() => !document.querySelector('#activityTable tr[data-act-id=\"code-user-1\"]')")
     cnt_after_del = p5.inner_text("#actCount")
     C.check("activity viewer soft delete: row hidden from default list (count excludes deleted row)",
-            p5.eval_on_selector_all('#activityTable tr[data-act-id="code-user-1"]', "els => els.length") == 0 and ("of 6 entries" in cnt_after_del or "of 5 entries" in cnt_after_del) and "Showing 5 of" in cnt_after_del, cnt_after_del)
+            p5.eval_on_selector_all('#activityTable tr[data-act-id="code-user-1"]', "els => els.length") == 0 and "Showing 4 of 5 entries" in cnt_after_del, cnt_after_del)
     C.check("activity viewer soft delete: admin.activity_soft_delete logged",
             any(d.get("action") == "admin.activity_soft_delete" and d.get("actorUid") == "uid-admin" and d.get("targetId") == "code-user-1" for q, d in fs_dump(p5).items() if q.startswith("logs/")))
     p5.check("#actShowDeleted")
@@ -2054,18 +2102,173 @@ def run_admin_unrestricted_e2e(browser):
     C.check("activity viewer hard delete: admin.activity_hard_delete logged (visit)",
             any(d.get("action") == "admin.activity_hard_delete" and d.get("targetType") == "activity_visit" and d.get("targetId") == "visit-1" for q, d in fs_dump(p5).items() if q.startswith("logs/")))
 
-    # audit log rows remain immutable (no delete controls, Immutable badge) — type filter log
+    # system audit logs stay out of Activity even after admin.activity_* logs were written
     p5.uncheck("#actShowDeleted")
-    p5.click('#actTypeTabs [data-type="log"]')
     p5.wait_for_timeout(200)
-    log_rows = p5.eval_on_selector_all('#activityTable tr[data-act-row="log"]', "els => els.map(e => ({ btns: e.querySelectorAll('button').length, locked: e.querySelectorAll('.badge.locked').length }))")
-    C.check("activity viewer: audit-log rows stay append-only (no delete buttons, Immutable badge)",
-            len(log_rows) >= 4 and all(r["btns"] == 0 and r["locked"] >= 1 for r in log_rows), str(log_rows[:3]))
-    p5.click('#actTypeTabs [data-type="all"]')
-    p5.wait_for_timeout(150)
-    p5.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin-activity.png"))
+    C.check("activity viewer: admin.activity_* logs created by deletes never leak into the Activity feed",
+            "admin.activity_hard_delete" not in p5.inner_text("#activityTable") and
+            "admin.activity_soft_delete" not in p5.inner_text("#activityTable") and
+            p5.eval_on_selector_all('#activityTable tr[data-act-row="log"]', "els => els.length") == 0)
+    C.check("activity viewer: remaining Activity count after hard deletes counts activity only (3 of 3)",
+            "Showing 3 of 3 entries" in p5.inner_text("#actCount"), p5.inner_text("#actCount"))
     C.check("zero console/page errors (activity viewer)", len(errors5) == 0, str(errors5[:5]))
     ctx5.close()
+
+    # ── D2. Audit Logs: its own sidebar tab over the immutable system logs only ──
+    C.set_group("admin:audit_tab")
+    ctx8 = make_context(browser, build_audit_seed(), {"width": 1280, "height": 800})
+    errors8 = []
+    p8 = new_page(ctx8, errors8)
+    p8.goto(BASE + "/admin/")
+    p8.wait_for_selector("#adminAuth", state="visible")
+    p8.fill("#admEmail", "admin@wm.test")
+    p8.fill("#admPassword", "adminpw123")
+    p8.click('#admSigninForm button[type="submit"]')
+    p8.wait_for_selector("#adminApp", state="visible")
+    p8.wait_for_selector(".stat-grid .stat-card")
+    p8.click('#sideNav [data-sec="audit"]')
+    p8.wait_for_selector("#auditTable")
+    p8.wait_for_function("() => document.querySelectorAll('#auditTable tr[data-log-row]').length >= 6")
+    C.check("audit tab: section title is Audit Logs", p8.inner_text("#admSectionTitle").strip() == "Audit Logs", p8.inner_text("#admSectionTitle"))
+    C.check("audit tab: sidebar Audit Logs item is active", p8.eval_on_selector('#sideNav [data-sec="audit"]', "el => el.classList.contains('active')") is True)
+    C.check("audit tab: Activity table/filters are not rendered here", p8.eval_on_selector_all("#activityTable, #actSearch, #actTypeTabs", "els => els.length") == 0)
+    audit_rows = p8.eval_on_selector_all('#auditTable tr[data-log-row]', "els => els.map(e => ({ id: e.getAttribute('data-log-id'), btns: e.querySelectorAll('button').length, locked: e.querySelectorAll('[data-immutable-log]').length }))")
+    C.check("audit tab: seeded logs all listed (6 rows)", len(audit_rows) == 6, str(len(audit_rows)))
+    C.check("audit tab: every log row has NO delete/edit buttons and an Immutable badge",
+            all(r["btns"] == 0 and r["locked"] == 1 for r in audit_rows), str(audit_rows[:3]))
+    C.check("audit tab: table has zero buttons anywhere", p8.eval_on_selector_all("#auditTable button", "els => els.length") == 0)
+    C.check("audit tab: count shows Showing 6 of 6 entries", "Showing 6 of 6 entries" in p8.inner_text("#auditCount"), p8.inner_text("#auditCount"))
+    audit_txt = p8.inner_text("#auditTable")
+    C.check("audit tab: rows show action, actor email+role, target and meta",
+            "post.create" in audit_txt and "admin.user_approve" in audit_txt and "user@wm.test" in audit_txt and "admin@wm.test" in audit_txt and "shareLink:sh_visit0001" in audit_txt and "bad-password" in audit_txt, audit_txt[:240])
+    cat_tabs = p8.eval_on_selector_all("#auditTypeTabs [data-prefix]", "els => els.map(e => e.getAttribute('data-prefix'))")
+    C.check("audit tab: action-category filter buttons (all/posts/users/shares/activity/settings/auth/security)",
+            cat_tabs == ["all", "post", "user", "share", "activity", "settings", "auth", "security"], str(cat_tabs))
+    for cat, ids in [("post", ["log-post-1"]), ("user", ["log-user-1"]), ("share", ["log-share-1"]),
+                     ("settings", ["log-settings-1"]), ("auth", ["log-auth-1"]), ("security", ["log-security-1"])]:
+        p8.click('#auditTypeTabs [data-prefix="' + cat + '"]')
+        p8.wait_for_timeout(120)
+        got = sorted(p8.eval_on_selector_all('#auditTable tr[data-log-row]', "els => els.map(e => e.getAttribute('data-log-id'))"))
+        C.check("audit tab: action category '" + cat + "' shows only its logs", got == ids, str(got))
+    p8.click('#auditTypeTabs [data-prefix="activity"]')
+    p8.wait_for_timeout(120)
+    C.check("audit tab: action category 'activity' is empty before any admin.activity_* log (empty state)",
+            p8.eval_on_selector_all('#auditTable tr[data-log-row]', "els => els.length") == 0 and p8.is_visible("#auditEmpty"))
+    p8.click('#auditTypeTabs [data-prefix="all"]')
+    p8.wait_for_timeout(120)
+    C.check("audit tab: back to All shows 6 entries", "Showing 6 of 6 entries" in p8.inner_text("#auditCount"), p8.inner_text("#auditCount"))
+    p8.fill("#auditSearch", "bad-password")
+    p8.wait_for_timeout(150)
+    C.check("audit tab: keyword matches meta (log-auth-1 only)",
+            p8.eval_on_selector_all('#auditTable tr[data-log-row]', "els => els.map(e => e.getAttribute('data-log-id'))") == ["log-auth-1"], p8.inner_text("#auditCount"))
+    p8.fill("#auditSearch", "AuditUA")
+    p8.wait_for_timeout(150)
+    got_ua = sorted(p8.eval_on_selector_all('#auditTable tr[data-log-row]', "els => els.map(e => e.getAttribute('data-log-id'))"))
+    C.check("audit tab: keyword matches user-agent (4 rows)", got_ua == ["log-post-1", "log-security-1", "log-settings-1", "log-user-1"], str(got_ua))
+    p8.fill("#auditSearch", "site_control_update")
+    p8.wait_for_timeout(150)
+    C.check("audit tab: keyword matches action name (log-settings-1 only)",
+            p8.eval_on_selector_all('#auditTable tr[data-log-row]', "els => els.map(e => e.getAttribute('data-log-id'))") == ["log-settings-1"])
+    p8.fill("#auditSearch", "")
+    p8.wait_for_timeout(150)
+    p8.select_option("#auditActorFilter", "uid-user")
+    p8.wait_for_timeout(150)
+    got_u = sorted(p8.eval_on_selector_all('#auditTable tr[data-log-row]', "els => els.map(e => e.getAttribute('data-log-id'))"))
+    C.check("audit tab: actor filter uid-user shows only uid-user's logs (2)", got_u == ["log-post-1", "log-security-1"], str(got_u))
+    p8.select_option("#auditActorFilter", "uid-admin")
+    p8.wait_for_timeout(150)
+    got_a = sorted(p8.eval_on_selector_all('#auditTable tr[data-log-row]', "els => els.map(e => e.getAttribute('data-log-id'))"))
+    C.check("audit tab: actor filter uid-admin shows only admin's logs (2)", got_a == ["log-settings-1", "log-user-1"], str(got_a))
+    p8.select_option("#auditActorFilter", "__anon__")
+    p8.wait_for_timeout(150)
+    C.check("audit tab: actor filter Anonymous shows only the anonymous failed sign-in",
+            p8.eval_on_selector_all('#auditTable tr[data-log-row]', "els => els.map(e => e.getAttribute('data-log-id'))") == ["log-auth-1"])
+    p8.click('[data-act="audit-clear"]')
+    p8.wait_for_timeout(150)
+    C.check("audit tab: Clear filters resets actor + search", p8.input_value("#auditActorFilter") == "all" and p8.input_value("#auditSearch") == "" and "Showing 6 of 6 entries" in p8.inner_text("#auditCount"))
+    today = today_str()
+    tomorrow = time.strftime("%Y-%m-%d", time.localtime(time.time() + 86400))
+    p8.evaluate("(v) => { const el = document.getElementById('auditFrom'); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }", today)
+    p8.wait_for_timeout(120)
+    p8.evaluate("(v) => { const el = document.getElementById('auditTo'); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }", today)
+    p8.wait_for_timeout(120)
+    C.check("audit tab: date range today..today keeps all 6 entries", "Showing 6 of 6 entries" in p8.inner_text("#auditCount"), p8.inner_text("#auditCount"))
+    p8.evaluate("(v) => { const el = document.getElementById('auditFrom'); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }", tomorrow)
+    p8.wait_for_timeout(120)
+    C.check("audit tab: date range from tomorrow shows 0 entries + empty state",
+            "Showing 0 of 6 entries" in p8.inner_text("#auditCount") and p8.is_visible("#auditEmpty"), p8.inner_text("#auditCount"))
+    p8.click('[data-act="audit-clear"]')
+    p8.wait_for_timeout(150)
+    C.check("audit tab: Clear filters restores date + keyword filters", p8.input_value("#auditSearch") == "" and p8.input_value("#auditFrom") == "" and "Showing 6 of 6 entries" in p8.inner_text("#auditCount"))
+    p8.evaluate("() => window.__mockFsSet('logs/log-extra-1', { actorUid: 'uid-other', actorEmail: 'other@wm.test', actorRole: 'user', action: 'post.update', targetType: 'post', targetId: 'user-owned-post', meta: '{}', userAgent: 'Mozilla/5.0 NewUA', cookieId: 'cookie-audit-2', createdAt: Date.now() })")
+    p8.click('[data-act="refresh-audit"]')
+    p8.wait_for_function("() => document.querySelectorAll('#auditTable tr[data-log-row]').length === 7")
+    C.check("audit tab: Refresh logs picks up a newly appended log (7 entries)", "Showing 7 of 7 entries" in p8.inner_text("#auditCount"), p8.inner_text("#auditCount"))
+    p8.click('#sideNav [data-sec="activity"]')
+    p8.wait_for_selector("#activityTable")
+    C.check("tab switch: Activity tab opens its own table (title Activity, #auditTable gone)",
+            p8.inner_text("#admSectionTitle").strip() == "Activity" and p8.eval_on_selector_all("#auditTable", "els => els.length") == 0)
+    p8.fill("#actSearch", "sfc")
+    p8.wait_for_timeout(150)
+    p8.click('#sideNav [data-sec="audit"]')
+    p8.wait_for_selector("#auditTable")
+    C.check("tab switch: Audit Logs keeps its own filters (search blank, 7 entries shown)",
+            p8.input_value("#auditSearch") == "" and "Showing 7 of 7 entries" in p8.inner_text("#auditCount"), p8.input_value("#auditSearch"))
+    p8.mouse.move(700, 24)
+    p8.wait_for_timeout(450)
+    p8.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin-audit-tab.png"))
+    p8.click('#sideNav [data-sec="activity"]')
+    p8.wait_for_selector("#activityTable")
+    C.check("tab switch: back on Activity, its keyword filter is still applied", p8.input_value("#actSearch") == "sfc", p8.input_value("#actSearch"))
+    p8.click('[data-act="act-clear"]')
+    p8.wait_for_timeout(150)
+    p8.evaluate("() => { location.hash = '#sec=audit'; }")
+    p8.wait_for_selector("#auditTable")
+    C.check("deep link #sec=audit opens Audit Logs", p8.inner_text("#admSectionTitle").strip() == "Audit Logs")
+    p8.evaluate("() => { location.hash = '#sec=activity'; }")
+    p8.wait_for_selector("#activityTable")
+    C.check("deep link #sec=activity opens Activity", p8.inner_text("#admSectionTitle").strip() == "Activity")
+    p8.evaluate("() => { location.hash = '#sec=logs'; }")
+    p8.wait_for_selector("#activityTable")
+    C.check("legacy deep link #sec=logs redirects to Activity", p8.inner_text("#admSectionTitle").strip() == "Activity")
+    C.check("zero console/page errors (audit tab)", len(errors8) == 0, str(errors8[:5]))
+    ctx8.close()
+
+    # ── D3. mobile 390x844: admin sidebar still fits the 11-tab strip ──
+    C.set_group("admin:mobile_tabs")
+    ctx9 = make_context(browser, build_audit_seed(), {"width": 390, "height": 844})
+    errors9 = []
+    p9 = new_page(ctx9, errors9)
+    p9.goto(BASE + "/admin/")
+    p9.wait_for_selector("#adminAuth", state="visible")
+    p9.fill("#admEmail", "admin@wm.test")
+    p9.fill("#admPassword", "adminpw123")
+    p9.click('#admSigninForm button[type="submit"]')
+    p9.wait_for_selector("#adminApp", state="visible")
+    p9.wait_for_selector(".stat-grid .stat-card")
+    mob = p9.evaluate("""() => {
+      const nav = document.getElementById('sideNav');
+      const side = document.querySelector('.sidebar').getBoundingClientRect();
+      const items = Array.from(document.querySelectorAll('#sideNav .side-item')).filter(e => !e.hidden);
+      return { sidebarW: side.width, vw: window.innerWidth, dir: getComputedStyle(nav).flexDirection, ox: getComputedStyle(nav).overflowX,
+        count: items.length, secs: items.map(e => e.getAttribute('data-sec')), navH: nav.getBoundingClientRect().height,
+        itemH: items[0].getBoundingClientRect().height, pageOverflow: document.documentElement.scrollWidth > window.innerWidth + 1 };
+    }""")
+    C.check("mobile 390x844: admin sidebar becomes a full-width horizontal tab strip with all 11 tabs",
+            mob["sidebarW"] <= 390 and mob["dir"] == "row" and mob["ox"] == "auto" and mob["count"] == 11 and
+            mob["secs"] == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy"] and not mob["pageOverflow"], json.dumps(mob))
+    C.check("mobile 390x844: tab strip is one row of 44px+ tap targets, no vertical clipping",
+            mob["itemH"] >= 44 and mob["navH"] <= 90, json.dumps(mob))
+    p9.evaluate("() => { const b = document.querySelector('#sideNav [data-sec=\"audit\"]'); b.click(); }")
+    p9.wait_for_selector("#auditTable")
+    C.check("mobile 390x844: Audit Logs tab opens without horizontal page overflow",
+            no_overflow(p9) and p9.inner_text("#admSectionTitle").strip() == "Audit Logs", p9.inner_text("#admSectionTitle"))
+    p9.evaluate("() => { const b = document.querySelector('#sideNav [data-sec=\"activity\"]'); b.click(); }")
+    p9.wait_for_selector("#activityTable")
+    C.check("mobile 390x844: Activity tab opens without horizontal page overflow",
+            no_overflow(p9) and p9.inner_text("#admSectionTitle").strip() == "Activity", p9.inner_text("#admSectionTitle"))
+    C.check("zero console/page errors (mobile admin tabs)", len(errors9) == 0, str(errors9[:4]))
+    ctx9.close()
 
     # ── E. subadmin + plain user are blocked from other users' activity (UI + rules) ──
     C.set_group("admin:activity_blocked")
@@ -2078,10 +2281,13 @@ def run_admin_unrestricted_e2e(browser):
     p6.wait_for_selector("#adminApp", state="visible")
     p6.wait_for_selector("#usersTable")
     p6.evaluate("() => window.__mockFsSet('logs/l-sub-check', { actorUid: 'uid-user', actorEmail: 'user@wm.test', actorRole: 'user', action: 'post.view', targetType: 'post', targetId: 'user-owned-post', meta: '{}', userAgent: 'UA', cookieId: 'cookie-sub-check', createdAt: Date.now() })")
-    p6.evaluate("() => { location.hash = '#sec=logs'; }")
-    p6.wait_for_selector("#sectionDenied", state="visible")
-    C.check("subadmin blocked: #sec=logs shows Access denied (no activity viewer, no filters)",
-            p6.is_visible("#sectionDenied") and p6.eval_on_selector_all("#activityTable, #actUserFilter, #actSearch", "els => els.length") == 0)
+    for blocked_sec in ["activity", "audit", "logs"]:
+        p6.evaluate("(s) => { location.hash = '#sec=' + s; }", blocked_sec)
+        p6.wait_for_selector("#sectionDenied", state="visible")
+        C.check("subadmin blocked: #sec=" + blocked_sec + " shows Access denied (no Activity/Audit viewer, no filters)",
+                p6.is_visible("#sectionDenied") and p6.eval_on_selector_all("#activityTable, #actUserFilter, #actSearch, #auditTable, #auditActorFilter, #auditSearch", "els => els.length") == 0)
+    C.check("subadmin sidebar hides both Activity and Audit Logs tabs",
+            p6.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => !e.hidden).map(e => e.getAttribute('data-sec'))") == ["users", "posts"])
     sub_tries = [
         ("subadmin read another user's activity_codes doc DENIED", "await firebase.firestore().collection('users').doc('uid-user').collection('activity_codes').doc('code-user-1').get().then((s) => s.exists ? 'ok' : 'ok')"),
         ("subadmin list another user's activity_codes DENIED", "await firebase.firestore().collection('users').doc('uid-user').collection('activity_codes').get().then(() => 'ok')"),

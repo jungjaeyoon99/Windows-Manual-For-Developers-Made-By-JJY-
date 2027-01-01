@@ -52,7 +52,7 @@
       'adm.backToManual': '← Back to Manual', 'adm.deniedTitle': 'Access denied', 'adm.deniedText': 'This console is only available to administrators and sub-admins.',
       'adm.signOut': 'Sign Out', 'adm.refresh': '⟳ Refresh',
       'adm.nav.overview': 'Overview', 'adm.nav.users': 'Users & Approvals', 'adm.nav.permissions': 'Permissions & Restrictions', 'adm.nav.posts': 'Posts Moderation',
-      'adm.nav.shares': 'Share Links & Quota', 'adm.nav.sitecontrol': 'Site Control', 'adm.nav.logs': 'Activity & Audit Logs', 'adm.nav.trash': 'Trash & Hard Delete', 'adm.nav.seed': 'Seed & Export', 'adm.nav.taxonomy': 'Categories & Shells',
+      'adm.nav.shares': 'Share Links & Quota', 'adm.nav.sitecontrol': 'Site Control', 'adm.nav.activity': 'Activity', 'adm.nav.audit': 'Audit Logs', 'adm.nav.trash': 'Trash & Hard Delete', 'adm.nav.seed': 'Seed & Export', 'adm.nav.taxonomy': 'Categories & Shells',
       'adm.sectionDenied': 'Access denied — your role cannot open this section.',
       'adm.subadmin.usersOnly': 'Sub-admins can only review signups (Users & Approvals) and moderate posts (Posts Moderation).',
       'adm.stat.totalPosts': 'Total posts', 'adm.stat.livePosts': 'Live posts', 'adm.stat.totalUsers': 'Total users', 'adm.stat.pending': 'Pending approvals',
@@ -111,8 +111,8 @@
       'adm.adminImmutable': 'Admin · immutable', 'adm.locked': 'Locked',
       'adm.perm.adminLocked': 'Admin accounts are immutable — restrictions are locked in Firestore rules and cannot be changed by anyone (not even yourself or another admin).',
       'adm.shares.unlimited': 'Unlimited',
-      'adm.act.hint': 'Admin-only view of every user’s copied codes, viewed posts, share visits and system audit logs. Soft-deleted rows can be restored; hard delete requires re-authentication. System audit logs stay append-only and immutable.',
-      'adm.act.tabAll': 'All', 'adm.act.tabCodes': 'Copied codes', 'adm.act.tabViews': 'Viewed posts', 'adm.act.tabVisits': 'Share visits', 'adm.act.tabLogs': 'Audit logs',
+      'adm.act.hint': 'Admin-only view of every user’s copied codes, viewed posts and share visits (activity only — system audit logs live in their own Audit Logs tab). Soft-deleted rows can be restored; hard delete requires re-authentication.',
+      'adm.act.tabAll': 'All', 'adm.act.tabCodes': 'Copied codes', 'adm.act.tabViews': 'Viewed posts', 'adm.act.tabVisits': 'Share visits',
       'adm.act.allUsers': 'All users', 'adm.act.search': 'Search code, recovery code, post title, post ID, share ID, user-agent, action…',
       'adm.act.from': 'From', 'adm.act.to': 'To', 'adm.act.clear': 'Clear filters', 'adm.act.showDeleted': 'Show deleted', 'adm.act.refresh': '⟳ Refresh activity',
       'adm.act.count': 'Showing {n} of {m} entries', 'adm.act.loading': 'Loading all users’ activity…', 'adm.act.empty': 'No activity matches the current filters.',
@@ -121,14 +121,21 @@
       'adm.act.deletedBadge': 'Deleted', 'adm.act.softDelete': 'Soft delete', 'adm.act.restore': 'Restore', 'adm.act.hardDelete': 'Hard delete', 'adm.act.immutable': 'Immutable',
       'adm.act.softDeleted': 'Activity entry soft-deleted (restorable with Show deleted).', 'adm.act.restored': 'Activity entry restored.',
       'adm.act.hardDeleted': 'Activity entry permanently deleted.', 'adm.act.otherUser': 'another user',
-      'adm.act.recovery': 'Recovery', 'adm.act.code': 'Code', 'adm.act.visitor': 'visitor', 'adm.act.creator': 'creator', 'adm.act.filterType': 'Activity type', 'adm.act.filterUser': 'User'
+      'adm.act.recovery': 'Recovery', 'adm.act.code': 'Code', 'adm.act.visitor': 'visitor', 'adm.act.creator': 'creator', 'adm.act.filterType': 'Activity type', 'adm.act.filterUser': 'User',
+      'adm.aud.hint': 'Admin-only append-only system audit log. Every entry is immutable — there are no delete controls. Activity (copied codes, viewed posts, share visits) lives in its own Activity tab.',
+      'adm.aud.tabAll': 'All', 'adm.aud.tabPost': 'Posts', 'adm.aud.tabUser': 'Users', 'adm.aud.tabShare': 'Shares', 'adm.aud.tabActivity': 'Activity', 'adm.aud.tabSettings': 'Settings', 'adm.aud.tabAuth': 'Auth', 'adm.aud.tabSecurity': 'Security',
+      'adm.aud.allActors': 'All actors', 'adm.aud.anon': 'Anonymous', 'adm.aud.search': 'Search action, target, meta, actor, user-agent…',
+      'adm.aud.from': 'From', 'adm.aud.to': 'To', 'adm.aud.clear': 'Clear filters', 'adm.aud.refresh': '⟳ Refresh logs',
+      'adm.aud.count': 'Showing {n} of {m} entries', 'adm.aud.empty': 'No audit logs match the current filters.', 'adm.aud.loading': 'Loading audit logs…',
+      'adm.aud.colTime': 'Time', 'adm.aud.colActor': 'Actor', 'adm.aud.colAction': 'Action', 'adm.aud.colTarget': 'Target', 'adm.aud.colMeta': 'Meta', 'adm.aud.colActions': 'Actions',
+      'adm.aud.immutable': 'Immutable', 'adm.aud.filterActor': 'Actor', 'adm.aud.filterType': 'Action category'
     },
     ko: {
       'adm.title': '관리자 콘솔', 'adm.signinSub': '관리자 또는 부관리자 계정으로 로그인하세요.', 'adm.email': '이메일', 'adm.password': '비밀번호', 'adm.signIn': '로그인',
       'adm.backToManual': '← 매뉴얼로 돌아가기', 'adm.deniedTitle': '접근 거부', 'adm.deniedText': '이 콘솔은 관리자와 부관리자만 사용할 수 있습니다.',
       'adm.signOut': '로그아웃', 'adm.refresh': '⟳ 새로고침',
       'adm.nav.overview': '개요', 'adm.nav.users': '사용자 · 승인', 'adm.nav.permissions': '권한 · 제한', 'adm.nav.posts': '게시물 관리',
-      'adm.nav.shares': '공유 링크 · 할당량', 'adm.nav.sitecontrol': '사이트 제어', 'adm.nav.logs': '활동 · 감사 로그', 'adm.nav.trash': '휴지통 · 영구 삭제', 'adm.nav.seed': '시드 · 내보내기', 'adm.nav.taxonomy': '카테고리 · 셸',
+      'adm.nav.shares': '공유 링크 · 할당량', 'adm.nav.sitecontrol': '사이트 제어', 'adm.nav.activity': '활동', 'adm.nav.audit': '감사 로그', 'adm.nav.trash': '휴지통 · 영구 삭제', 'adm.nav.seed': '시드 · 내보내기', 'adm.nav.taxonomy': '카테고리 · 셸',
       'adm.sectionDenied': '접근 거부 — 현재 역할로는 이 섹션을 열 수 없습니다.',
       'adm.subadmin.usersOnly': '부관리자는 가입 검토(사용자 · 승인)와 게시물 관리만 할 수 있습니다.',
       'adm.stat.totalPosts': '전체 게시물', 'adm.stat.livePosts': '게시 중', 'adm.stat.totalUsers': '전체 사용자', 'adm.stat.pending': '승인 대기',
@@ -186,8 +193,8 @@
       'adm.adminImmutable': '관리자 · 변경 불가', 'adm.locked': '잠금',
       'adm.perm.adminLocked': '관리자 계정은 변경할 수 없습니다 — 권한·제한은 Firestore rules에서 잠겨 있어 본인이나 다른 관리자도 바꿀 수 없습니다.',
       'adm.shares.unlimited': '무제한',
-      'adm.act.hint': '관리자 전용 전체 사용자 활동 보기 — 코드 복사, 게시물 열람, 공유 방문, 감사 로그. 소프트 삭제한 항목은 복원할 수 있고 영구 삭제는 비밀번호 재인증이 필요합니다. 감사 로그는 추가 전용으로 불변입니다.',
-      'adm.act.tabAll': '전체', 'adm.act.tabCodes': '코드 복사 기록', 'adm.act.tabViews': '열람한 게시물', 'adm.act.tabVisits': '공유 방문', 'adm.act.tabLogs': '감사 로그',
+      'adm.act.hint': '관리자 전용 전체 사용자 활동 보기 — 코드 복사, 게시물 열람, 공유 방문. 소프트 삭제한 항목은 복원할 수 있고 영구 삭제는 비밀번호 재인증이 필요합니다. 시스템 감사 로그는 별도의 감사 로그 탭에서 확인합니다.',
+      'adm.act.tabAll': '전체', 'adm.act.tabCodes': '코드 복사 기록', 'adm.act.tabViews': '열람한 게시물', 'adm.act.tabVisits': '공유 방문',
       'adm.act.allUsers': '전체 사용자', 'adm.act.search': '코드, 복구 코드, 게시물 제목, 게시물 ID, 공유 ID, user-agent, 동작 검색…',
       'adm.act.from': '시작일', 'adm.act.to': '종료일', 'adm.act.clear': '필터 지우기', 'adm.act.showDeleted': '삭제된 항목 표시', 'adm.act.refresh': '⟳ 활동 새로고침',
       'adm.act.count': '{m}개 중 {n}개 표시', 'adm.act.loading': '전체 사용자 활동을 불러오는 중…', 'adm.act.empty': '현재 필터와 일치하는 활동이 없습니다.',
@@ -196,7 +203,14 @@
       'adm.act.deletedBadge': '삭제됨', 'adm.act.softDelete': '소프트 삭제', 'adm.act.restore': '복원', 'adm.act.hardDelete': '영구 삭제', 'adm.act.immutable': '불변',
       'adm.act.softDeleted': '활동 기록을 소프트 삭제했습니다(삭제된 항목 표시로 복원 가능).', 'adm.act.restored': '활동 기록을 복원했습니다.',
       'adm.act.hardDeleted': '활동 기록을 영구 삭제했습니다.', 'adm.act.otherUser': '다른 사용자',
-      'adm.act.recovery': '복구', 'adm.act.code': '코드', 'adm.act.visitor': '방문자', 'adm.act.creator': '생성자', 'adm.act.filterType': '활동 유형', 'adm.act.filterUser': '사용자'
+      'adm.act.recovery': '복구', 'adm.act.code': '코드', 'adm.act.visitor': '방문자', 'adm.act.creator': '생성자', 'adm.act.filterType': '활동 유형', 'adm.act.filterUser': '사용자',
+      'adm.aud.hint': '관리자 전용 추가 전용 시스템 감사 로그입니다. 모든 항목은 불변이며 삭제 버튼이 없습니다. 활동 기록(코드 복사, 게시물 열람, 공유 방문)은 별도의 활동 탭에 있습니다.',
+      'adm.aud.tabAll': '전체', 'adm.aud.tabPost': '게시물', 'adm.aud.tabUser': '사용자', 'adm.aud.tabShare': '공유', 'adm.aud.tabActivity': '활동', 'adm.aud.tabSettings': '설정', 'adm.aud.tabAuth': '인증', 'adm.aud.tabSecurity': '보안',
+      'adm.aud.allActors': '전체 행위자', 'adm.aud.anon': '익명', 'adm.aud.search': '동작, 대상, 메타, 행위자, user-agent 검색…',
+      'adm.aud.from': '시작일', 'adm.aud.to': '종료일', 'adm.aud.clear': '필터 지우기', 'adm.aud.refresh': '⟳ 로그 새로고침',
+      'adm.aud.count': '{m}개 중 {n}개 표시', 'adm.aud.empty': '현재 필터와 일치하는 감사 로그가 없습니다.', 'adm.aud.loading': '감사 로그를 불러오는 중…',
+      'adm.aud.colTime': '시각', 'adm.aud.colActor': '행위자', 'adm.aud.colAction': '동작', 'adm.aud.colTarget': '대상', 'adm.aud.colMeta': '메타', 'adm.aud.colActions': '작업',
+      'adm.aud.immutable': '불변', 'adm.aud.filterActor': '행위자', 'adm.aud.filterType': '동작 분류'
     }
   };
   function t(key, vars) {
@@ -220,7 +234,8 @@
     activityData: { codes: [], views: [], visits: [], loaded: false }, activityLoading: false,
     myProfile: null, dataUnsubs: [], roleUnsub: null, profileUnsub: null, quotaTimer: null,
     ui: { userFilter: 'all', userQuery: '', postFilter: 'live', postQuery: '', logQuery: '', logPrefix: 'all', permUid: '', usersView: 'list', excelEdits: {}, excelErrors: [], taxDraft: null, taxDirty: false, taxErrors: '',
-      actType: 'all', actUser: 'all', actQuery: '', actFrom: '', actTo: '', actShowDeleted: false },
+      actType: 'all', actUser: 'all', actQuery: '', actFrom: '', actTo: '', actShowDeleted: false,
+      logActor: 'all', logFrom: '', logTo: '' },
     listenersAttached: false,
     booted: false,
     lastUid: null
@@ -242,7 +257,7 @@
       { id: 'tool', en: 'Tool', ko: '도구' }
     ]
   };
-  const ALL_SECTIONS = ['overview', 'users', 'permissions', 'posts', 'shares', 'sitecontrol', 'logs', 'trash', 'seed', 'taxonomy'];
+  const ALL_SECTIONS = ['overview', 'users', 'permissions', 'posts', 'shares', 'sitecontrol', 'activity', 'audit', 'trash', 'seed', 'taxonomy'];
   const SUBADMIN_SECTIONS = ['users', 'posts'];
 
   /* ── taxonomy helpers (same merge rules as js/app.js) ── */
@@ -334,11 +349,11 @@
       }).then(() => refreshLogs()).catch(() => {});
     } catch (e) { /* ignore */ }
   }
-  async function refreshLogs() {
+  async function refreshLogs(force) {
     try {
       const ls = await fdb.collection('logs').get();
       state.logs = ls.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      if (isStaff() && (state.section === 'logs' || state.section === 'overview')) renderSection();
+      if (isAdmin() && (force || state.section === 'audit' || state.section === 'overview')) renderSection();
     } catch (e) { /* ignore */ }
   }
 
@@ -386,6 +401,8 @@
       state.taxonomy = { categories: {}, shells: {} }; state.myProfile = null;
       state.activityData = { codes: [], views: [], visits: [], loaded: false }; state.activityLoading = false;
       state.ui.excelEdits = {}; state.ui.excelErrors = []; state.ui.taxDraft = null; state.ui.taxDirty = false; state.ui.taxErrors = '';
+      state.ui.actType = 'all'; state.ui.actUser = 'all'; state.ui.actQuery = ''; state.ui.actFrom = ''; state.ui.actTo = ''; state.ui.actShowDeleted = false;
+      state.ui.logQuery = ''; state.ui.logPrefix = 'all'; state.ui.logActor = 'all'; state.ui.logFrom = ''; state.ui.logTo = '';
       showGate('adminAuth');
       return;
     }
@@ -399,6 +416,8 @@
       state.ui.userFilter = 'all'; state.ui.userQuery = '';
       state.ui.usersView = 'list'; state.ui.excelEdits = {}; state.ui.excelErrors = [];
       state.ui.taxDraft = null; state.ui.taxDirty = false; state.ui.taxErrors = '';
+      state.ui.actType = 'all'; state.ui.actUser = 'all'; state.ui.actQuery = ''; state.ui.actFrom = ''; state.ui.actTo = ''; state.ui.actShowDeleted = false;
+      state.ui.logQuery = ''; state.ui.logPrefix = 'all'; state.ui.logActor = 'all'; state.ui.logFrom = ''; state.ui.logTo = '';
     }
     // role listener — roles/{uid} exists ONLY for admin / subadmin (Console-only); missing doc = regular user
     if (state.roleUnsub) { try { state.roleUnsub(); } catch (e) {} state.roleUnsub = null; }
@@ -433,7 +452,7 @@
     try {
       const p = new URLSearchParams(h);
       const out = {};
-      const sec = p.get('sec'); if (sec) out.sec = sec;
+      const sec = p.get('sec'); if (sec) out.sec = sec === 'logs' ? 'activity' : sec;
       const uid = p.get('uid'); if (uid) out.uid = uid;
       return out.sec || out.uid ? out : null;
     } catch (e) { return null; }
@@ -885,7 +904,7 @@
     }
     const fn = {
       overview: renderOverview, users: renderUsers, permissions: renderPermissions, posts: renderPosts,
-      shares: renderShares, sitecontrol: renderSiteControl, logs: renderLogs, trash: renderTrash, seed: renderSeed, taxonomy: renderTaxonomy
+      shares: renderShares, sitecontrol: renderSiteControl, activity: renderActivity, audit: renderAuditLogs, trash: renderTrash, seed: renderSeed, taxonomy: renderTaxonomy
     }[state.section];
     if (!fn) return;
     root.innerHTML = fn();
@@ -1359,7 +1378,7 @@
     return '<div class="toggle-row"><div class="tr-text"><b>' + esc(title) + '</b><span>' + esc(text) + '</span></div><label class="switch"><input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + '><span class="slider"></span></label></div>';
   }
 
-  /* ── Activity & Audit Logs (#17091): admin-only viewer of ALL users' activity ── */
+  /* ── Activity (#17091): admin-only viewer of ALL users' activity (codes / views / visits only) ── */
   function activityCollection(kind, uid) {
     if (kind === 'code') return fdb.collection('users').doc(uid).collection('activity_codes');
     if (kind === 'view') return fdb.collection('users').doc(uid).collection('activity_views');
@@ -1389,7 +1408,7 @@
     } catch (e) { /* ignore */ }
     state.activityData = { codes: codes, views: views, visits: visits, loaded: true };
     state.activityLoading = false;
-    if (state.section === 'logs') renderSection();
+    if (state.section === 'activity') renderSection();
   }
   function activityEnsureLoaded() {
     if (!isAdmin()) return;
@@ -1424,15 +1443,6 @@
         title: sv.postId || '', postId: sv.postId || '', shareId: sv.shareId || '',
         code: '', shell: '', recoveryOption: '', recoveryCode: '',
         userAgent: sv.userAgent || '', cookieId: sv.cookieId || '', referrer: sv.referrer || '', action: ''
-      });
-    });
-    (state.logs || []).forEach((l) => {
-      rows.push({
-        kind: 'log', id: l.id, uid: l.actorUid || '', at: Number(l.createdAt || 0),
-        deleted: false, deletedAt: 0, deletedBy: '',
-        title: l.action || '', postId: '', shareId: '', code: '', shell: '', recoveryOption: '', recoveryCode: '',
-        userAgent: l.userAgent || '', cookieId: l.cookieId || '', action: l.action || '',
-        targetType: l.targetType || '', targetId: l.targetId || '', meta: l.meta || '', actorEmail: l.actorEmail || '', actorRole: l.actorRole || ''
       });
     });
     return rows;
@@ -1519,20 +1529,20 @@
     openReauthModal('act_' + kind, kind === 'visit' ? id : (uid + '/' + id));
   }
 
-  function renderLogs() {
+  function renderActivity() {
     if (!isAdmin()) return '<div class="warn-box">' + esc(t('adm.action.denied')) + '</div>';
     activityEnsureLoaded();
     const f = state.ui;
     const all = buildActivityRows();
     const rows = all.filter((r) => activityMatchesRow(r, f)).sort((a, b) => (b.at || 0) - (a.at || 0));
-    const counts = { all: 0, code: 0, view: 0, visit: 0, log: 0 };
+    const counts = { all: 0, code: 0, view: 0, visit: 0 };
     all.forEach((r) => {
       if (r.deleted && !f.actShowDeleted) return;
       counts.all++; counts[r.kind] = (counts[r.kind] || 0) + 1;
     });
     const uids = Object.keys(state.users || {}).sort((a, b) => String((state.users[a] || {}).email || '').localeCompare(String((state.users[b] || {}).email || '')));
     let h = '<div class="hint-box">' + esc(t('adm.act.hint')) + '</div>';
-    const typeTabs = [['all', t('adm.act.tabAll')], ['code', t('adm.act.tabCodes')], ['view', t('adm.act.tabViews')], ['visit', t('adm.act.tabVisits')], ['log', t('adm.act.tabLogs')]];
+    const typeTabs = [['all', t('adm.act.tabAll')], ['code', t('adm.act.tabCodes')], ['view', t('adm.act.tabViews')], ['visit', t('adm.act.tabVisits')]];
     h += '<div class="toolbar act-tabs" id="actTypeTabs">' + typeTabs.map(([k, lbl]) =>
       '<button class="btn small' + (f.actType === k ? ' primary' : '') + '" type="button" data-act="act-type" data-type="' + k + '" data-acttab="' + k + '">' + esc(lbl) + ' <span class="mono">' + (counts[k] || 0) + '</span></button>').join('') + '</div>';
     h += '<div class="toolbar act-filters">' +
@@ -1547,25 +1557,111 @@
       '</div>';
     h += '<div class="act-summary"><span id="actCount" class="mono">' + esc(t('adm.act.count', { n: rows.length, m: all.length })) + '</span>' +
       (state.activityLoading ? ' <span class="mono" id="actLoading">' + esc(t('adm.act.loading')) + '</span>' : '') + '</div>';
-    h += '<div class="panel"><div class="tbl-wrap"><table class="tbl" id="activityTable"><thead><tr>' +
+    h += activityTableHtml(rows);
+    return h;
+  }
+  function activityTableHtml(rows) {
+    let h = '<div class="panel"><div class="tbl-wrap"><table class="tbl" id="activityTable"><thead><tr>' +
       '<th>' + esc(t('adm.act.colTime')) + '</th><th>' + esc(t('adm.act.colUser')) + '</th><th>' + esc(t('adm.act.colType')) + '</th><th>' + esc(t('adm.act.colDetails')) + '</th><th>' + esc(t('adm.act.colActions')) + '</th></tr></thead><tbody>';
     if (!rows.length) h += '<tr><td colspan="5"><div class="empty-state" id="actEmpty">' + esc(t('adm.act.empty')) + '</div></td></tr>';
     rows.slice(0, 300).forEach((r) => {
-      const kindLabel = r.kind === 'code' ? t('adm.act.kindCode') : r.kind === 'view' ? t('adm.act.kindView') : r.kind === 'visit' ? t('adm.act.kindVisit') : t('adm.act.kindLog');
-      const badges = '<span class="badge ' + (r.kind === 'log' ? 'user' : r.kind === 'visit' ? 'subadmin' : r.kind === 'code' ? 'ok' : 'pending') + '">' + esc(kindLabel) + '</span>' + (r.deleted ? ' <span class="badge deleted">' + esc(t('adm.act.deletedBadge')) + '</span>' : '');
+      const kindLabel = r.kind === 'code' ? t('adm.act.kindCode') : r.kind === 'view' ? t('adm.act.kindView') : t('adm.act.kindVisit');
+      const badges = '<span class="badge ' + (r.kind === 'visit' ? 'subadmin' : r.kind === 'code' ? 'ok' : 'pending') + '">' + esc(kindLabel) + '</span>' + (r.deleted ? ' <span class="badge deleted">' + esc(t('adm.act.deletedBadge')) + '</span>' : '');
       const userCell = r.kind === 'visit'
         ? esc(actUserLabel(r.uid)) + (r.visitorUid ? '<div class="mono">→ ' + esc(actUserLabel(r.visitorUid)) + '</div>' : '')
         : esc(actUserLabel(r.uid)) + (r.uid ? '<div class="mono">' + esc(roleOfUid(r.uid)) + '</div>' : '');
-      const actions = r.kind === 'log'
-        ? '<span class="badge locked">' + esc(t('adm.act.immutable')) + '</span>'
-        : '<div class="row-actions">' +
-          (r.deleted
-            ? '<button class="btn small green" type="button" data-act="act-restore" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.restore')) + '</button>'
-            : '<button class="btn small danger" type="button" data-act="act-soft" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.softDelete')) + '</button>') +
-          '<button class="btn small danger" type="button" data-act="act-hard" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.hardDelete')) + '</button></div>';
+      const actions = '<div class="row-actions">' +
+        (r.deleted
+          ? '<button class="btn small green" type="button" data-act="act-restore" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.restore')) + '</button>'
+          : '<button class="btn small danger" type="button" data-act="act-soft" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.softDelete')) + '</button>') +
+        '<button class="btn small danger" type="button" data-act="act-hard" data-kind="' + escAttr(r.kind) + '" data-uid="' + escAttr(r.uid) + '" data-id="' + escAttr(r.id) + '">' + esc(t('adm.act.hardDelete')) + '</button></div>';
       h += '<tr data-act-row="' + escAttr(r.kind) + '" data-act-uid="' + escAttr(r.uid || '') + '" data-act-id="' + escAttr(r.id || '') + '"' + (r.deleted ? ' class="act-deleted"' : '') + '>' +
         '<td class="mono">' + esc(fmtDate(r.at)) + (r.deleted ? '<div class="mono">' + esc(t('adm.act.deletedBadge')) + ' ' + esc(fmtDate(r.deletedAt)) + '</div>' : '') + '</td>' +
         '<td>' + userCell + '</td><td>' + badges + '</td><td>' + actDetailsHtml(r) + '</td><td>' + actions + '</td></tr>';
+    });
+    h += '</tbody></table></div></div>';
+    return h;
+  }
+
+  /* ── Audit Logs: immutable system `logs` collection only (no delete controls) ── */
+  const AUDIT_CATS = [['all', 'adm.aud.tabAll'], ['post', 'adm.aud.tabPost'], ['user', 'adm.aud.tabUser'], ['share', 'adm.aud.tabShare'], ['activity', 'adm.aud.tabActivity'], ['settings', 'adm.aud.tabSettings'], ['auth', 'adm.aud.tabAuth'], ['security', 'adm.aud.tabSecurity']];
+  function auditCategoryOf(action) {
+    const a = String(action || '');
+    if (a.indexOf('post.') === 0 || a === 'admin.post_soft_delete' || a === 'admin.post_restore' || a === 'admin.hard_delete_post' || a === 'admin.seed_posts') return 'post';
+    if (a.indexOf('admin.user') === 0 || a.indexOf('admin.restrictions') === 0 || a === 'admin.self_approve') return 'user';
+    if (a.indexOf('share.') === 0 || a.indexOf('admin.share') === 0 || a === 'admin.hard_delete_share' || a.indexOf('security.share') === 0) return 'share';
+    if (a.indexOf('admin.activity_') === 0 || a === 'code.copy' || a === 'admin.export') return 'activity';
+    if (a.indexOf('admin.site_control') === 0 || a === 'admin.daily_limit_update' || a === 'admin.taxonomy_update') return 'settings';
+    if (a.indexOf('auth.') === 0) return 'auth';
+    if (a.indexOf('security.') === 0) return 'security';
+    return 'other';
+  }
+  function auditCategoryLabel(cat) {
+    const hit = AUDIT_CATS.find((c) => c[0] === cat);
+    return hit ? t(hit[1]) : t('adm.aud.tabAll');
+  }
+  function auditMatchesRow(l, f) {
+    if (f.logPrefix !== 'all' && auditCategoryOf(l.action) !== f.logPrefix) return false;
+    if (f.logActor && f.logActor !== 'all') {
+      const au = String(l.actorUid || '');
+      if (f.logActor === '__anon__') { if (au) return false; }
+      else if (au !== f.logActor) return false;
+    }
+    if (f.logFrom || f.logTo) {
+      const d = localDateStr(new Date(Number(l.createdAt || 0)));
+      if (f.logFrom && d < f.logFrom) return false;
+      if (f.logTo && d > f.logTo) return false;
+    }
+    const q = String(f.logQuery || '').trim().toLowerCase();
+    if (q) {
+      const user = state.users[l.actorUid] || {};
+      const hay = [l.action, l.targetType, l.targetId, l.meta, l.actorEmail, l.actorUid, l.actorRole, l.userAgent, l.cookieId, user.email || '', user.displayName || ''].join(' ').toLowerCase();
+      if (hay.indexOf(q) < 0) return false;
+    }
+    return true;
+  }
+  function renderAuditLogs() {
+    if (!isAdmin()) return '<div class="warn-box">' + esc(t('adm.action.denied')) + '</div>';
+    const f = state.ui;
+    const all = (state.logs || []).slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    const rows = all.filter((l) => auditMatchesRow(l, f));
+    const counts = { all: all.length };
+    all.forEach((l) => { const c = auditCategoryOf(l.action); counts[c] = (counts[c] || 0) + 1; });
+    const actorUids = {};
+    all.forEach((l) => { if (l.actorUid) actorUids[l.actorUid] = true; });
+    Object.keys(state.users || {}).forEach((uid) => { actorUids[uid] = true; });
+    const uids = Object.keys(actorUids).sort((a, b) => String((state.users[a] || {}).email || a).localeCompare(String((state.users[b] || {}).email || b)));
+    let h = '<div class="hint-box">' + esc(t('adm.aud.hint')) + '</div>';
+    h += '<div class="toolbar act-tabs" id="auditTypeTabs">' + AUDIT_CATS.map(([k, key]) =>
+      '<button class="btn small' + (f.logPrefix === k ? ' primary' : '') + '" type="button" data-act="audit-prefix" data-prefix="' + k + '" data-acttab="' + k + '">' + esc(t(key)) + ' <span class="mono">' + (counts[k] || 0) + '</span></button>').join('') + '</div>';
+    h += '<div class="toolbar act-filters">' +
+      '<select id="auditActorFilter" aria-label="' + esc(t('adm.aud.filterActor')) + '"><option value="all">' + esc(t('adm.aud.allActors')) + '</option>' +
+      '<option value="__anon__"' + (f.logActor === '__anon__' ? ' selected' : '') + '>' + esc(t('adm.aud.anon')) + '</option>' +
+      uids.map((uid) => { const u = state.users[uid] || {}; const lbl = (u.email || uid) + ' · ' + (u.displayName || '') + ' · ' + roleOfUid(uid); return '<option value="' + escAttr(uid) + '"' + (f.logActor === uid ? ' selected' : '') + '>' + esc(lbl) + '</option>'; }).join('') + '</select>' +
+      '<input type="search" id="auditSearch" placeholder="' + escAttr(t('adm.aud.search')) + '" value="' + escAttr(f.logQuery) + '">' +
+      '<label class="act-date">' + esc(t('adm.aud.from')) + ' <input type="date" id="auditFrom" value="' + escAttr(f.logFrom) + '"></label>' +
+      '<label class="act-date">' + esc(t('adm.aud.to')) + ' <input type="date" id="auditTo" value="' + escAttr(f.logTo) + '"></label>' +
+      '<button class="btn small" type="button" data-act="audit-clear">' + esc(t('adm.aud.clear')) + '</button>' +
+      '<button class="btn small" type="button" data-act="refresh-audit">' + esc(t('adm.aud.refresh')) + '</button>' +
+      '</div>';
+    h += '<div class="act-summary"><span id="auditCount" class="mono">' + esc(t('adm.aud.count', { n: rows.length, m: all.length })) + '</span>' +
+      (!state.fsLoaded ? ' <span class="mono" id="auditLoading">' + esc(t('adm.aud.loading')) + '</span>' : '') + '</div>';
+    h += '<div class="panel"><div class="tbl-wrap"><table class="tbl" id="auditTable"><thead><tr>' +
+      '<th>' + esc(t('adm.aud.colTime')) + '</th><th>' + esc(t('adm.aud.colActor')) + '</th><th>' + esc(t('adm.aud.colAction')) + '</th><th>' + esc(t('adm.aud.colTarget')) + '</th><th>' + esc(t('adm.aud.colMeta')) + '</th><th>' + esc(t('adm.aud.colActions')) + '</th></tr></thead><tbody>';
+    if (!rows.length) h += '<tr><td colspan="6"><div class="empty-state" id="auditEmpty">' + esc(t('adm.aud.empty')) + '</div></td></tr>';
+    rows.slice(0, 300).forEach((l) => {
+      const cat = auditCategoryOf(l.action);
+      const actorTxt = l.actorEmail || l.actorUid || '—';
+      const actorRole = String(l.actorRole || '');
+      const actorCell = esc(actorTxt) + (actorRole ? ' <span class="badge ' + (actorRole === 'admin' ? 'admin' : actorRole === 'subadmin' ? 'subadmin' : 'user') + '">' + esc(actorRole) + '</span>' : '') +
+        (l.actorUid ? '<div class="mono">' + esc(l.actorUid) + '</div>' : '');
+      h += '<tr data-log-row data-log-id="' + escAttr(l.id || '') + '" data-log-action="' + escAttr(l.action || '') + '" data-log-cat="' + escAttr(cat) + '" data-log-actor="' + escAttr(l.actorUid || '') + '">' +
+        '<td class="mono">' + esc(fmtDate(l.createdAt)) + '</td>' +
+        '<td>' + actorCell + '</td>' +
+        '<td><span class="badge ' + (cat === 'post' ? 'ok' : cat === 'user' ? 'pending' : cat === 'share' ? 'subadmin' : cat === 'activity' ? 'user' : '') + '">' + esc(auditCategoryLabel(cat)) + '</span> <span class="mono log-action">' + esc(l.action || '') + '</span></td>' +
+        '<td class="mono">' + esc((l.targetType || '') + (l.targetId ? ':' + l.targetId : '')) + '</td>' +
+        '<td><div class="act-snippet mono">' + esc(String(l.meta || '').slice(0, 220)) + '</div>' + (l.userAgent ? '<div class="act-ua mono">' + esc(String(l.userAgent).slice(0, 110)) + '</div>' : '') + '</td>' +
+        '<td><span class="badge locked" data-immutable-log="' + escAttr(l.id || '') + '">' + esc(t('adm.aud.immutable')) + '</span></td></tr>';
     });
     h += '</tbody></table></div></div>';
     return h;
@@ -1732,6 +1828,17 @@
     if (actTo) actTo.addEventListener('change', () => { state.ui.actTo = actTo.value || ''; renderSection(); });
     const actDel = $('#actShowDeleted');
     if (actDel) actDel.addEventListener('change', () => { state.ui.actShowDeleted = !!actDel.checked; renderSection(); });
+    const audActor = $('#auditActorFilter');
+    if (audActor) audActor.addEventListener('change', () => { state.ui.logActor = audActor.value || 'all'; renderSection(); });
+    const audSearch = $('#auditSearch');
+    if (audSearch) audSearch.addEventListener('input', () => {
+      state.ui.logQuery = audSearch.value; renderSection();
+      const el = $('#auditSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    });
+    const audFrom = $('#auditFrom');
+    if (audFrom) audFrom.addEventListener('change', () => { state.ui.logFrom = audFrom.value || ''; renderSection(); });
+    const audTo = $('#auditTo');
+    if (audTo) audTo.addEventListener('change', () => { state.ui.logTo = audTo.value || ''; renderSection(); });
   }
 
   /* ── inline cell / taxonomy input handlers (no re-render, keeps focus) ── */
@@ -1821,6 +1928,9 @@
     else if (act === 'hard-share') openReauthModal('share', id);
     else if (act === 'refresh-fs') { state.fsLoaded = false; loadFirestore(); if (isAdmin()) scheduleQuotaRefresh(); }
     else if (act === 'log-prefix') { state.ui.logPrefix = btn.getAttribute('data-prefix'); renderSection(); }
+    else if (act === 'audit-prefix') { state.ui.logPrefix = btn.getAttribute('data-prefix') || 'all'; renderSection(); }
+    else if (act === 'audit-clear') { state.ui.logPrefix = 'all'; state.ui.logActor = 'all'; state.ui.logQuery = ''; state.ui.logFrom = ''; state.ui.logTo = ''; renderSection(); }
+    else if (act === 'refresh-audit') { refreshLogs(true); }
     else if (act === 'seed') seedOfficialPosts({ overwrite: !!($('#seedOverwrite') || {}).checked });
     else if (act === 'seed-custom-open') openSeedPicker();
     else if (act === 'export') exportData(btn.getAttribute('data-kind'), btn.getAttribute('data-format'));

@@ -189,10 +189,13 @@ scripts/              local verification tooling (rules simulation + Playwright 
 - **Admin console**: vertical sidebar tabs — Overview, Users & Approvals (list view + **Excel /
   Spreadsheet Edit** mode with inline cells, validation, bulk save, CSV export & CSV/TSV paste),
   Permissions & Restrictions (reachable via the **Permissions →** button on each user row, deep
-  link `#sec=permissions&uid=…`), Posts Moderation, Share Links & Quota, Site Control, Activity
-  & Audit Logs, Trash & Hard Delete, Seed & Export (**Seed Official Posts** + **Custom Seed
-  Official Posts** picker), Categories & Shells (taxonomy editor: add / rename EN+KO / reorder /
-  soft-remove / restore). Status can be set to Pending / Approved / Rejected; seeded posts are
+  link `#sec=permissions&uid=…`), Posts Moderation, Share Links & Quota, Site Control, **Activity**
+  (`#sec=activity` — all users' `activity_codes` + `activity_views` + `shareVisits` only, with
+  soft delete / restore / re-auth hard delete), **Audit Logs** (`#sec=audit` — the immutable
+  append-only `logs` collection only, with action-category / actor / keyword / date filters and
+  no delete controls; legacy `#sec=logs` redirects to Activity), Trash & Hard Delete, Seed &
+  Export (**Seed Official Posts** + **Custom Seed Official Posts** picker), Categories & Shells
+  (taxonomy editor: add / rename EN+KO / reorder / soft-remove / restore). Status can be set to Pending / Approved / Rejected; seeded posts are
   authored by the signed-in admin (`authorUid` = admin uid, `isSeed: true`). **`subadmin` sees
   exactly two tabs — Users & Approvals and Posts Moderation** — status-only on plain users, no
   restrictions/permissions, no logs/shares/quota/site-control/trash/seed/taxonomy; blocked hash

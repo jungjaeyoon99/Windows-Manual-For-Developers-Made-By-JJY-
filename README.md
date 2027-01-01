@@ -41,8 +41,8 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
 - **Soft delete everywhere**; permanent **Hard delete** exists only in `/admin/` → Trash & Hard
   Delete, only for `admin`, and requires password re-authentication.
 - **Admin console** (`/admin/`, vertical left sidebar tabs): Overview, Users & Approvals,
-  Permissions & Restrictions, Posts Moderation, Share Links & Quota, Site Control, Activity &
-  Audit Logs, Trash & Hard Delete, Seed & Export, Categories & Shells (JSON/CSV).
+  Permissions & Restrictions, Posts Moderation, Share Links & Quota, Site Control, **Activity**,
+  **Audit Logs**, Trash & Hard Delete, Seed & Export, Categories & Shells (JSON/CSV).
   `subadmin` is limited to **exactly two tabs** — **Users & Approvals** and **Posts Moderation**:
   it may only change the `status` (`approved` / `rejected` / `pending`) of plain `user` accounts
   (never admin/sub-admin/self, never restrictions or permissions), and may soft-delete/restore
@@ -54,16 +54,21 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   `roles/{uid}` stays Console-only, and an admin account's `restrictions` map is **immutable
   forever** (locked in rules and marked `Admin · immutable` in the Users list, Excel edit mode
   and Permissions & Restrictions; Excel bulk save never writes admin restriction changes).
-- **Activity & Audit Logs (admin-only, all users)** — the `/admin/` Activity & Audit Logs tab is
-  a unified viewer over every user's `activity_codes` (copied codes + recovery code),
-  `activity_views` (viewed posts), `shareVisits` and the append-only `logs`. Filters:
-  sub-tabs (All / Copied codes / Viewed posts / Share visits / Audit logs), user dropdown
-  (email · name · role, or All users), keyword search (code, recovery code, post title/ID,
-  share ID, user-agent, action, meta) and from/to date range, plus Clear filters and a matching
-  count. Per-row **Soft delete** / **Restore** (via Show deleted) and **Hard delete** (password
-  re-authentication) on activity rows, logged as `admin.activity_soft_delete` / restore /
-  `admin.activity_hard_delete`. System `logs` rows stay immutable (no delete controls).
-  Sub-admins and plain users are denied in rules and UI.
+- **Activity (admin-only, all users)** — one of two separate sidebar tabs (`#sec=activity`): all
+  users' `activity_codes` (copied codes + recovery code), `activity_views` (viewed posts) and
+  `shareVisits`, with no system audit logs mixed in. Filters: sub-tabs (All / Copied codes /
+  Viewed posts / Share visits), user dropdown (email · name · role, or All users), keyword search
+  (code, recovery code, post title/ID, share ID, user-agent) and from/to date range, plus Clear
+  filters, Refresh activity and a matching count. Per-row **Soft delete** / **Restore** (via
+  Show deleted) and **Hard delete** (password re-authentication), logged as
+  `admin.activity_soft_delete` / restore / `admin.activity_hard_delete`.
+- **Audit Logs (admin-only)** — its own sidebar tab (`#sec=audit`) over the append-only `logs`
+  collection only. Own search box (action, target, meta, actor, user-agent), action-category
+  filter (All / Posts / Users / Shares / Activity / Settings / Auth / Security), actor dropdown
+  (All actors / Anonymous / each account), from/to date range, Clear filters, Refresh logs and a
+  matching count. Rows are **immutable** — no delete controls, an Immutable badge on every row.
+  Sub-admins and plain users are denied both tabs in rules and UI; the legacy `#sec=logs` link
+  redirects to Activity.
 - **Categories & Shells (admin-managed taxonomy)**: the admin console edits categories and shell
   types (`taxonomy/main/categories/{id}`, `taxonomy/main/shells/{id}`) — add, rename (EN + KO
   labels), reorder, soft-remove and restore. The Manual page filter pills and the Create/Edit
