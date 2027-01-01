@@ -52,7 +52,7 @@
       'adm.backToManual': '← Back to Manual', 'adm.deniedTitle': 'Access denied', 'adm.deniedText': 'This console is only available to administrators and sub-admins.',
       'adm.signOut': 'Sign Out', 'adm.refresh': '⟳ Refresh',
       'adm.nav.overview': 'Overview', 'adm.nav.users': 'Users & Approvals', 'adm.nav.permissions': 'Permissions & Restrictions', 'adm.nav.posts': 'Posts Moderation',
-      'adm.nav.shares': 'Share Links & Quota', 'adm.nav.sitecontrol': 'Site Control', 'adm.nav.activity': 'Activity', 'adm.nav.audit': 'Audit Logs', 'adm.nav.trash': 'Trash & Hard Delete', 'adm.nav.seed': 'Seed & Export', 'adm.nav.taxonomy': 'Categories & Shells', 'adm.nav.domains': 'Domains',
+      'adm.nav.shares': 'Share Links & Quota', 'adm.nav.sitecontrol': 'Site Control', 'adm.nav.activity': 'Activity', 'adm.nav.audit': 'Audit Logs', 'adm.nav.trash': 'Trash & Hard Delete', 'adm.nav.seed': 'Seed & Export', 'adm.nav.taxonomy': 'Categories & Shells', 'adm.nav.domains': 'Domains', 'adm.nav.optimization': 'Optimization',
       'adm.sectionDenied': 'Access denied — your role cannot open this section.',
       'adm.subadmin.usersOnly': 'Sub-admins can only review signups (Users & Approvals) and moderate posts (Posts Moderation).',
       'adm.stat.totalPosts': 'Total posts', 'adm.stat.livePosts': 'Live posts', 'adm.stat.totalUsers': 'Total users', 'adm.stat.pending': 'Pending approvals',
@@ -186,13 +186,46 @@
       'adm.dom.scopeChangeDone': 'Rule moved to scope “{scope}”: {pattern}', 'adm.dom.errTargetExists': 'A rule for {host} with scope “{scope}” already exists.',
       'adm.dom.scopeChangeConfirm': 'Move this rule to scope “{scope}”? The old rule document is removed.',
       'adm.dom.hardDeleted': 'Rule permanently deleted.',
+      'adm.opt.hint': 'Progressive loading for the Manual list, My Activity and Shares — users load a small first batch, then more as they scroll. Tune each preset (off / weak / medium / strong) with per-tab batch sizes, choose the default level for new users, or force one level / custom values on everyone. Every save, force and reset requires admin re-authentication. Admin only.',
+      'adm.opt.statusTitle': 'Current status',
+      'adm.opt.docExists': 'Saved config found (optimization/main)', 'adm.opt.docMissing': 'No saved config yet — built-in defaults are in use until you save.',
+      'adm.opt.updatedAt': 'Last updated', 'adm.opt.updatedBy': 'Updated by', 'adm.opt.version': 'Version',
+      'adm.opt.forceNow': 'Active force event', 'adm.opt.forceNone': 'No force event active',
+      'adm.opt.forceSummary': 'Force active · preset {level}', 'adm.opt.forceSummaryCustom': 'Force active · custom values',
+      'adm.opt.forceBy': 'By {uid} · started {date}', 'adm.opt.forceMsg': 'Message: {msg}',
+      'adm.opt.presetsTitle': 'Performance presets',
+      'adm.opt.presetsHint': 'Initial = items rendered on first load · Per scroll = items added each time you scroll (or press Load more). Every value is a whole number from 1 to 2000. Per-tab values override the level default for Manual / My Activity / Shares.',
+      'adm.opt.level.off': 'Off', 'adm.opt.level.weak': 'Weak', 'adm.opt.level.medium': 'Medium', 'adm.opt.level.strong': 'Strong',
+      'adm.opt.offNote': 'Off always renders every item at once — its numbers are kept for rules consistency only.',
+      'adm.opt.initial': 'Initial', 'adm.opt.page': 'Per scroll',
+      'adm.opt.tab.manual': 'Manual', 'adm.opt.tab.activity': 'My Activity', 'adm.opt.tab.shares': 'Shares',
+      'adm.opt.colTab': 'Tab', 'adm.opt.colInitial': 'Initial', 'adm.opt.colPage': 'Per scroll',
+      'adm.opt.defaultTitle': 'Default level for new users', 'adm.opt.defaultHint': 'Used when a user has not picked their own performance mode.',
+      'adm.opt.forceTitle': 'Force performance for everyone',
+      'adm.opt.forceHint': 'While a force event is active every user’s selector is locked and their pages use the forced level (or custom values). Stopping it returns each user to their own choice.',
+      'adm.opt.forceMode': 'Force mode', 'adm.opt.forceModeOff': 'Off — no force event', 'adm.opt.forceModeLevel': 'Force a preset level', 'adm.opt.forceModeCustom': 'Force custom values',
+      'adm.opt.forceLevel': 'Preset level to force', 'adm.opt.forceMessage': 'Message shown to users (optional)', 'adm.opt.forceMessagePh': 'e.g. Exam week: lighter loading until Sunday',
+      'adm.opt.forceCustomNote': 'Custom values apply to every tab; per-tab values override the default.', 'adm.opt.forceCustomDefault': 'All tabs (default)',
+      'adm.opt.applyForce': 'Apply force event', 'adm.opt.stopForce': 'Stop force event',
+      'adm.opt.forceActiveBadge': 'FORCE ACTIVE', 'adm.opt.forceInactiveBadge': 'No force',
+      'adm.opt.save': 'Save presets', 'adm.opt.reset': 'Reset to defaults', 'adm.opt.discard': 'Discard changes',
+      'adm.opt.unsaved': 'Unsaved changes', 'adm.opt.savedToast': 'Saved optimization settings.', 'adm.opt.resetToast': 'Reset optimization settings to defaults.',
+      'adm.opt.forceStartedToast': 'Force event started.', 'adm.opt.forceStoppedToast': 'Force event stopped.', 'adm.opt.noForceToStop': 'There is no active force event to stop.',
+      'adm.opt.needForceMode': 'Choose “Force a preset level” or “Force custom values” before applying.',
+      'adm.opt.reauthSaveTitle': 'Confirm password to save optimization settings', 'adm.opt.reauthSaveText': 'Performance settings apply to every visitor. Enter your admin password to re-authenticate and save.',
+      'adm.opt.reauthForceTitle': 'Confirm password to force performance mode', 'adm.opt.reauthForceText': 'A force event locks every user’s performance selector until you stop it. Enter your admin password to re-authenticate and apply.',
+      'adm.opt.reauthStopTitle': 'Confirm password to stop the force event', 'adm.opt.reauthStopText': 'Users will return to their own performance choice. Enter your admin password to re-authenticate and stop the force event.',
+      'adm.opt.reauthResetTitle': 'Confirm password to reset optimization settings', 'adm.opt.reauthResetText': 'This restores the built-in default presets and default level and turns off any force event. Enter your admin password to re-authenticate.',
+      'adm.opt.reauthConfirmSave': 'Re-authenticate & save', 'adm.opt.reauthConfirmForce': 'Re-authenticate & apply force', 'adm.opt.reauthConfirmStop': 'Re-authenticate & stop force', 'adm.opt.reauthConfirmReset': 'Re-authenticate & reset',
+      'adm.opt.errRange': 'Every batch value must be a whole number from 1 to 2000.', 'adm.opt.errDefault': 'Choose a valid default level.', 'adm.opt.errForceLevel': 'Choose a valid level to force.', 'adm.opt.errCustom': 'Custom batch values must be whole numbers from 1 to 2000.', 'adm.opt.errMessage': 'The user message must be 200 characters or fewer.',
+      'adm.opt.forceSummaryShort': 'preset {level}', 'adm.opt.forceSummaryCustomShort': 'custom {i}/{p}',
     },
     ko: {
       'adm.title': '관리자 콘솔', 'adm.signinSub': '관리자 또는 부관리자 계정으로 로그인하세요.', 'adm.email': '이메일', 'adm.password': '비밀번호', 'adm.signIn': '로그인',
       'adm.backToManual': '← 매뉴얼로 돌아가기', 'adm.deniedTitle': '접근 거부', 'adm.deniedText': '이 콘솔은 관리자와 부관리자만 사용할 수 있습니다.',
       'adm.signOut': '로그아웃', 'adm.refresh': '⟳ 새로고침',
       'adm.nav.overview': '개요', 'adm.nav.users': '사용자 · 승인', 'adm.nav.permissions': '권한 · 제한', 'adm.nav.posts': '게시물 관리',
-      'adm.nav.shares': '공유 링크 · 할당량', 'adm.nav.sitecontrol': '사이트 제어', 'adm.nav.activity': '활동', 'adm.nav.audit': '감사 로그', 'adm.nav.trash': '휴지통 · 영구 삭제', 'adm.nav.seed': '시드 · 내보내기', 'adm.nav.taxonomy': '카테고리 · 셸', 'adm.nav.domains': '도메인 관리',
+      'adm.nav.shares': '공유 링크 · 할당량', 'adm.nav.sitecontrol': '사이트 제어', 'adm.nav.activity': '활동', 'adm.nav.audit': '감사 로그', 'adm.nav.trash': '휴지통 · 영구 삭제', 'adm.nav.seed': '시드 · 내보내기', 'adm.nav.taxonomy': '카테고리 · 셸', 'adm.nav.domains': '도메인 관리', 'adm.nav.optimization': '최적화',
       'adm.sectionDenied': '접근 거부 — 현재 역할로는 이 섹션을 열 수 없습니다.',
       'adm.subadmin.usersOnly': '부관리자는 가입 검토(사용자 · 승인)와 게시물 관리만 할 수 있습니다.',
       'adm.stat.totalPosts': '전체 게시물', 'adm.stat.livePosts': '게시 중', 'adm.stat.totalUsers': '전체 사용자', 'adm.stat.pending': '승인 대기',
@@ -325,6 +358,39 @@
       'adm.dom.scopeChangeDone': '규칙 범위를 “{scope}”(으)로 옮겼습니다: {pattern}', 'adm.dom.errTargetExists': '{host}의 “{scope}” 범위 규칙이 이미 있습니다.',
       'adm.dom.scopeChangeConfirm': '이 규칙을 “{scope}” 범위로 옮길까요? 기존 규칙 문서는 삭제됩니다.',
       'adm.dom.hardDeleted': '규칙을 영구 삭제했습니다.',
+      'adm.opt.hint': '매뉴얼 목록, 내 활동, 공유 링크에 점진적 로딩을 적용합니다. 사용자는 처음에 작은 배치만 불러오고 스크롤하면서 더 불러옵니다. 프리셋(끄기 / 약 / 중 / 강)의 배치 값과 탭별 값을 조정하고, 신규 사용자 기본 단계를 고르거나 모든 사용자에게 특정 단계·사용자 지정 값을 강제할 수 있습니다. 저장·강제·초기화는 모두 관리자 재인증이 필요합니다. 관리자 전용입니다.',
+      'adm.opt.statusTitle': '현재 상태',
+      'adm.opt.docExists': '저장된 설정 있음 (optimization/main)', 'adm.opt.docMissing': '저장된 설정이 아직 없습니다 — 저장하기 전까지 기본값이 사용됩니다.',
+      'adm.opt.updatedAt': '마지막 수정', 'adm.opt.updatedBy': '수정한 관리자', 'adm.opt.version': '버전',
+      'adm.opt.forceNow': '활성 강제 이벤트', 'adm.opt.forceNone': '활성 강제 이벤트 없음',
+      'adm.opt.forceSummary': '강제 적용 중 · {level}', 'adm.opt.forceSummaryCustom': '강제 적용 중 · 사용자 지정 값',
+      'adm.opt.forceBy': '적용자 {uid} · 시작 {date}', 'adm.opt.forceMsg': '메시지: {msg}',
+      'adm.opt.presetsTitle': '성능 프리셋',
+      'adm.opt.presetsHint': '초기 = 처음 불러올 때 표시할 개수 · 스크롤당 = 스크롤(또는 더 불러오기)할 때마다 추가할 개수. 모든 값은 1에서 2000 사이의 정수입니다. 탭별 값은 매뉴얼 / 내 활동 / 공유 링크의 해당 단계 기본값을 덮어씁니다.',
+      'adm.opt.level.off': '끄기', 'adm.opt.level.weak': '약', 'adm.opt.level.medium': '중', 'adm.opt.level.strong': '강',
+      'adm.opt.offNote': '끄기는 항상 모든 항목을 한 번에 표시합니다 — 숫자는 규칙 형식 유지를 위해서만 보관됩니다.',
+      'adm.opt.initial': '초기', 'adm.opt.page': '스크롤당',
+      'adm.opt.tab.manual': '매뉴얼', 'adm.opt.tab.activity': '내 활동', 'adm.opt.tab.shares': '공유 링크',
+      'adm.opt.colTab': '탭', 'adm.opt.colInitial': '초기', 'adm.opt.colPage': '스크롤당',
+      'adm.opt.defaultTitle': '신규 사용자 기본 단계', 'adm.opt.defaultHint': '사용자가 아직 성능 모드를 고르지 않았을 때 사용됩니다.',
+      'adm.opt.forceTitle': '모든 사용자에게 성능 강제 적용',
+      'adm.opt.forceHint': '강제 이벤트가 활성인 동안 모든 사용자의 선택기가 잠기고 강제된 단계(또는 사용자 지정 값)가 적용됩니다. 중지하면 각 사용자의 개별 선택으로 돌아갑니다.',
+      'adm.opt.forceMode': '강제 방식', 'adm.opt.forceModeOff': '끄기 — 강제 이벤트 없음', 'adm.opt.forceModeLevel': '프리셋 단계 강제', 'adm.opt.forceModeCustom': '사용자 지정 값 강제',
+      'adm.opt.forceLevel': '강제할 프리셋 단계', 'adm.opt.forceMessage': '사용자에게 표시할 메시지 (선택)', 'adm.opt.forceMessagePh': '예: 시험 기간에는 일요일까지 가볍게 불러옵니다',
+      'adm.opt.forceCustomNote': '사용자 지정 값은 모든 탭에 적용되며, 탭별 값이 기본값을 덮어씁니다.', 'adm.opt.forceCustomDefault': '모든 탭 (기본)',
+      'adm.opt.applyForce': '강제 이벤트 적용', 'adm.opt.stopForce': '강제 이벤트 중지',
+      'adm.opt.forceActiveBadge': '강제 적용 중', 'adm.opt.forceInactiveBadge': '강제 없음',
+      'adm.opt.save': '프리셋 저장', 'adm.opt.reset': '기본값으로 초기화', 'adm.opt.discard': '변경 취소',
+      'adm.opt.unsaved': '저장되지 않은 변경', 'adm.opt.savedToast': '최적화 설정을 저장했습니다.', 'adm.opt.resetToast': '최적화 설정을 기본값으로 초기화했습니다.',
+      'adm.opt.forceStartedToast': '강제 이벤트를 시작했습니다.', 'adm.opt.forceStoppedToast': '강제 이벤트를 중지했습니다.', 'adm.opt.noForceToStop': '중지할 강제 이벤트가 없습니다.',
+      'adm.opt.needForceMode': '적용 전에 “프리셋 단계 강제” 또는 “사용자 지정 값 강제”를 선택하세요.',
+      'adm.opt.reauthSaveTitle': '최적화 설정 저장을 위한 비밀번호 확인', 'adm.opt.reauthSaveText': '성능 설정은 모든 방문자에게 적용됩니다. 비밀번호를 입력해 다시 인증하고 저장하세요.',
+      'adm.opt.reauthForceTitle': '성능 모드 강제를 위한 비밀번호 확인', 'adm.opt.reauthForceText': '강제 이벤트는 중지할 때까지 모든 사용자의 성능 선택기를 잠급니다. 비밀번호를 입력해 다시 인증하고 적용하세요.',
+      'adm.opt.reauthStopTitle': '강제 이벤트 중지를 위한 비밀번호 확인', 'adm.opt.reauthStopText': '사용자들이 각자의 성능 선택으로 돌아갑니다. 비밀번호를 입력해 다시 인증하고 중지하세요.',
+      'adm.opt.reauthResetTitle': '최적화 설정 초기화를 위한 비밀번호 확인', 'adm.opt.reauthResetText': '기본 프리셋과 기본 단계를 복원하고 활성 강제 이벤트를 끕니다. 비밀번호를 입력해 다시 인증하세요.',
+      'adm.opt.reauthConfirmSave': '재인증 후 저장', 'adm.opt.reauthConfirmForce': '재인증 후 강제 적용', 'adm.opt.reauthConfirmStop': '재인증 후 중지', 'adm.opt.reauthConfirmReset': '재인증 후 초기화',
+      'adm.opt.errRange': '모든 배치 값은 1에서 2000 사이의 정수여야 합니다.', 'adm.opt.errDefault': '올바른 기본 단계를 선택하세요.', 'adm.opt.errForceLevel': '올바른 강제 단계를 선택하세요.', 'adm.opt.errCustom': '사용자 지정 배치 값은 1에서 2000 사이의 정수여야 합니다.', 'adm.opt.errMessage': '사용자 메시지는 200자 이하여야 합니다.',
+      'adm.opt.forceSummaryShort': '프리셋 {level}', 'adm.opt.forceSummaryCustomShort': '사용자 지정 {i}/{p}',
     }
   };
   function t(key, vars) {
@@ -345,6 +411,7 @@
     taxonomy: { categories: {}, shells: {} },
     gradeNames: {},
     domainHosts: {},
+    optimization: null,
     users: {}, roles: {}, shareLinks: {}, shareQuotaToday: {},
     posts: [], logs: [], fsLoaded: false, seedTotal: null, seedTotalLoading: false,
     activityData: { codes: [], views: [], visits: [], redirects: [], loaded: false }, activityLoading: false,
@@ -354,6 +421,7 @@
       domainPolicyFilter: 'all', domainScopeFilter: 'all', domainStatusFilter: 'live', domainQuery: '',
       logActor: 'all', logFrom: '', logTo: '',
       gradeDraft: null, gradeDirty: false, gradeError: '',
+      optDraft: null, optDirty: false, optError: '',
       userSel: {}, userBulkGrade: 1, postSel: {}, postBulkGrade: 1, trashSel: {}, trashBulkGrade: 1, actSel: {} },
     listenersAttached: false,
     booted: false,
@@ -376,7 +444,7 @@
       { id: 'tool', en: 'Tool', ko: '도구' }
     ]
   };
-  const ALL_SECTIONS = ['overview', 'users', 'permissions', 'posts', 'shares', 'sitecontrol', 'activity', 'audit', 'trash', 'seed', 'taxonomy', 'grades', 'domains'];
+  const ALL_SECTIONS = ['overview', 'users', 'permissions', 'posts', 'shares', 'sitecontrol', 'activity', 'audit', 'trash', 'seed', 'taxonomy', 'grades', 'domains', 'optimization'];
   const SUBADMIN_SECTIONS = ['users', 'posts'];
 
   /* ── taxonomy helpers (same merge rules as js/app.js) ── */
@@ -561,6 +629,7 @@
       state.user = null; state.role = 'none'; state.profile = null;
       state.users = {}; state.roles = {}; state.shareLinks = {}; state.shareQuotaToday = {}; state.posts = []; state.logs = [];
       state.taxonomy = { categories: {}, shells: {} }; state.myProfile = null; state.gradeNames = {}; state.domainHosts = {};
+      state.optimization = null; state.ui.optDraft = null; state.ui.optDirty = false; state.ui.optError = '';
       state.ui.gradeDraft = null; state.ui.gradeDirty = false; state.ui.gradeError = '';
       state.ui.userSel = {}; state.ui.postSel = {}; state.ui.trashSel = {}; state.ui.actSel = {};
       state.activityData = { codes: [], views: [], visits: [], redirects: [], loaded: false }; state.activityLoading = false;
@@ -584,6 +653,7 @@
       state.ui.actType = 'all'; state.ui.actUser = 'all'; state.ui.actQuery = ''; state.ui.actFrom = ''; state.ui.actTo = ''; state.ui.actShowDeleted = false;
       state.ui.logQuery = ''; state.ui.logPrefix = 'all'; state.ui.logActor = 'all'; state.ui.logFrom = ''; state.ui.logTo = '';
       state.ui.gradeDraft = null; state.ui.gradeDirty = false; state.ui.gradeError = '';
+      state.ui.optDraft = null; state.ui.optDirty = false; state.ui.optError = '';
       state.ui.userSel = {}; state.ui.postSel = {}; state.ui.trashSel = {}; state.ui.actSel = {};
       state.ui.domainPolicyFilter = 'all'; state.ui.domainScopeFilter = 'all'; state.ui.domainStatusFilter = 'live'; state.ui.domainQuery = '';
       state.ui.userBulkGrade = 1; state.ui.postBulkGrade = 1; state.ui.trashBulkGrade = 1;
@@ -687,6 +757,11 @@
         state.siteControl = Object.assign({}, DEFAULT_SC, snap.exists ? (snap.data() || {}) : {});
         renderSection();
       }, () => {}));
+      // optimization/main — public performance config (presets + force event); refresh the draft unless edited
+      state.dataUnsubs.push(fdb.collection('optimization').doc('main').onSnapshot((snap) => {
+        state.optimization = snap.exists ? (snap.data() || {}) : null;
+        if (state.section === 'optimization' && !state.ui.optDirty) { state.ui.optDraft = null; renderSection(); }
+      }, () => { state.optimization = null; }));
       state.dataUnsubs.push(fdb.collection('shareLinks').onSnapshot((snap) => {
         const map = {};
         snap.docs.forEach((d) => { map[d.id] = d.data(); });
@@ -1772,6 +1847,244 @@
     toast(t('adm.action.done') + ' (' + kind + ' · ' + format.toUpperCase() + ', ' + rows.length + ')', 'green');
   }
 
+  /* ── Optimization tab (#18021): optimization/main — presets per level, per-tab batches, admin force ──
+     { version: 1, defaultLevel, presets: { off|weak|medium|strong: { initial, page, tabs: { manual|activity|shares: { initial, page } } } },
+       force: { active, mode: 'level'|'custom', level, custom: {}, startedAt, endedAt, by, message }, updatedAt, updatedBy }
+     Every write (save / force-start / force-stop / reset) goes through the admin re-auth modal. */
+  const OPT_LEVELS = ['off', 'weak', 'medium', 'strong'];
+  const OPT_TABS = ['manual', 'activity', 'shares'];
+  const OPT_MAX = 2000;
+  function adminDefaultOptimization() {
+    const all = (i, p) => ({ manual: { initial: i, page: p }, activity: { initial: i, page: p }, shares: { initial: i, page: p } });
+    return {
+      version: 1, defaultLevel: 'medium',
+      presets: {
+        off: { initial: 1000, page: 1000, tabs: all(1000, 1000) },
+        weak: { initial: 120, page: 60, tabs: { manual: { initial: 120, page: 60 }, activity: { initial: 80, page: 40 }, shares: { initial: 80, page: 40 } } },
+        medium: { initial: 30, page: 20, tabs: { manual: { initial: 30, page: 20 }, activity: { initial: 20, page: 15 }, shares: { initial: 20, page: 15 } } },
+        strong: { initial: 12, page: 8, tabs: { manual: { initial: 12, page: 8 }, activity: { initial: 8, page: 6 }, shares: { initial: 8, page: 6 } } }
+      },
+      force: { active: false, mode: 'level', level: 'medium', custom: {}, startedAt: 0, endedAt: 0, by: '', message: '' },
+      updatedAt: 0, updatedBy: ''
+    };
+  }
+  function adminOptInt(v, def) { const n = Number(v); return (isFinite(n) && Math.floor(n) === n && n >= 1 && n <= OPT_MAX) ? n : def; }
+  function adminNormOptLevel(l, def) {
+    const src = (l && typeof l === 'object') ? l : {};
+    const tabs = (src.tabs && typeof src.tabs === 'object') ? src.tabs : {};
+    const out = { initial: adminOptInt(src.initial, def.initial), page: adminOptInt(src.page, def.page), tabs: {} };
+    OPT_TABS.forEach((tk) => {
+      const st = (tabs[tk] && typeof tabs[tk] === 'object') ? tabs[tk] : {};
+      out.tabs[tk] = { initial: adminOptInt(st.initial, def.tabs[tk].initial), page: adminOptInt(st.page, def.tabs[tk].page) };
+    });
+    return out;
+  }
+  function adminNormOptimization(raw) {
+    const out = adminDefaultOptimization();
+    if (!raw || typeof raw !== 'object') return out;
+    if (OPT_LEVELS.indexOf(raw.defaultLevel) >= 0) out.defaultLevel = raw.defaultLevel;
+    const pr = (raw.presets && typeof raw.presets === 'object') ? raw.presets : {};
+    OPT_LEVELS.forEach((lv) => { out.presets[lv] = adminNormOptLevel(pr[lv], out.presets[lv]); });
+    const f = (raw.force && typeof raw.force === 'object') ? raw.force : {};
+    out.force.active = !!f.active;
+    out.force.mode = f.mode === 'custom' ? 'custom' : 'level';
+    out.force.level = OPT_LEVELS.indexOf(f.level) >= 0 ? f.level : 'medium';
+    out.force.custom = out.force.mode === 'custom' ? adminNormOptLevel(f.custom, out.presets.medium) : {};
+    out.force.startedAt = Number(f.startedAt) || 0;
+    out.force.endedAt = Number(f.endedAt) || 0;
+    out.force.by = String(f.by || '');
+    out.force.message = String(f.message || '').slice(0, 200);
+    out.updatedAt = Number(raw.updatedAt) || 0;
+    out.updatedBy = String(raw.updatedBy || '');
+    return out;
+  }
+  function optDraft() {
+    if (!state.ui.optDraft) {
+      const o = adminNormOptimization(state.optimization);
+      const forceMode = o.force.active ? (o.force.mode === 'custom' ? 'custom' : 'level') : 'off';
+      const uniform = (i, p) => ({ initial: i, page: p, tabs: { manual: { initial: i, page: p }, activity: { initial: i, page: p }, shares: { initial: i, page: p } } });
+      const customBase = (o.force.mode === 'custom' && o.force.custom && o.force.custom.tabs) ? o.force.custom : uniform(12, 8);
+      state.ui.optDraft = {
+        defaultLevel: o.defaultLevel,
+        presets: JSON.parse(JSON.stringify(o.presets)),
+        forceMode: forceMode,
+        forceLevel: o.force.level,
+        forceCustom: JSON.parse(JSON.stringify(customBase)),
+        forceMessage: o.force.message || ''
+      };
+    }
+    return state.ui.optDraft;
+  }
+  function setOptDraftPath(path, value) {
+    const d = optDraft();
+    const parts = String(path).split('.');
+    let cur = d;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+      cur = cur[parts[i]];
+    }
+    cur[parts[parts.length - 1]] = value;
+  }
+  function cleanOptLevel(src) {
+    const s = (src && typeof src === 'object') ? src : {};
+    const tabs = (s.tabs && typeof s.tabs === 'object') ? s.tabs : {};
+    const out = { initial: Number(s.initial), page: Number(s.page), tabs: {} };
+    OPT_TABS.forEach((tk) => { const t2 = (tabs[tk] && typeof tabs[tk] === 'object') ? tabs[tk] : {}; out.tabs[tk] = { initial: Number(t2.initial), page: Number(t2.page) }; });
+    return out;
+  }
+  function optBatchOk(b) {
+    const ok = (v) => { const n = Number(v); return isFinite(n) && Math.floor(n) === n && n >= 1 && n <= OPT_MAX; };
+    return !!b && ok(b.initial) && ok(b.page) && OPT_TABS.every((tk) => b.tabs && b.tabs[tk] && ok(b.tabs[tk].initial) && ok(b.tabs[tk].page));
+  }
+  function validateOptDraft(kind) {
+    const d = optDraft();
+    if (kind === 'save' || kind === 'reset') {
+      if (OPT_LEVELS.indexOf(d.defaultLevel) < 0) return t('adm.opt.errDefault');
+      for (let i = 0; i < OPT_LEVELS.length; i++) {
+        if (!optBatchOk(d.presets[OPT_LEVELS[i]])) return t('adm.opt.errRange');
+      }
+    }
+    if (kind === 'force-start') {
+      if (d.forceMode === 'off') return t('adm.opt.needForceMode');
+      if (d.forceMode === 'level' && OPT_LEVELS.indexOf(d.forceLevel) < 0) return t('adm.opt.errForceLevel');
+      if (d.forceMode === 'custom' && !optBatchOk(d.forceCustom)) return t('adm.opt.errCustom');
+      if (String(d.forceMessage || '').length > 200) return t('adm.opt.errMessage');
+    }
+    return '';
+  }
+  function buildOptPayload(kind) {
+    const now = Date.now();
+    const saved = adminNormOptimization(state.optimization);
+    if (kind === 'reset') return Object.assign(adminDefaultOptimization(), { updatedAt: now, updatedBy: state.user.uid });
+    const out = JSON.parse(JSON.stringify(saved));
+    const d = optDraft();
+    if (kind === 'save') {
+      out.defaultLevel = d.defaultLevel;
+      out.presets = {};
+      OPT_LEVELS.forEach((lv) => { out.presets[lv] = cleanOptLevel(d.presets[lv]); });
+    } else if (kind === 'force-start') {
+      out.force = {
+        active: true, mode: d.forceMode === 'custom' ? 'custom' : 'level', level: d.forceLevel,
+        custom: d.forceMode === 'custom' ? cleanOptLevel(d.forceCustom) : {},
+        startedAt: now, endedAt: 0, by: state.user.uid, message: String(d.forceMessage || '').trim().slice(0, 200)
+      };
+    } else if (kind === 'force-stop') {
+      out.force = Object.assign({}, out.force, { active: false, endedAt: now });
+    }
+    out.version = 1;
+    out.updatedAt = now;
+    out.updatedBy = state.user.uid;
+    return out;
+  }
+  function adminOptAction(kind) {
+    if (!isAdmin()) { toast(t('adm.action.denied'), 'red'); return; }
+    if (kind === 'force-stop' && !(state.optimization && state.optimization.force && state.optimization.force.active)) {
+      toast(t('adm.opt.noForceToStop')); return;
+    }
+    const err = validateOptDraft(kind);
+    if (err) { state.ui.optError = err; state.ui.optDirty = true; renderSection(); return; }
+    const payload = buildOptPayload(kind);
+    const titleKey = kind === 'force-start' ? 'adm.opt.reauthForceTitle' : kind === 'force-stop' ? 'adm.opt.reauthStopTitle' : kind === 'reset' ? 'adm.opt.reauthResetTitle' : 'adm.opt.reauthSaveTitle';
+    const textKey = kind === 'force-start' ? 'adm.opt.reauthForceText' : kind === 'force-stop' ? 'adm.opt.reauthStopText' : kind === 'reset' ? 'adm.opt.reauthResetText' : 'adm.opt.reauthSaveText';
+    const confirmKey = kind === 'force-start' ? 'adm.opt.reauthConfirmForce' : kind === 'force-stop' ? 'adm.opt.reauthConfirmStop' : kind === 'reset' ? 'adm.opt.reauthConfirmReset' : 'adm.opt.reauthConfirmSave';
+    const d = optDraft();
+    let summary = '';
+    if (kind === 'save') summary = 'defaultLevel=' + d.defaultLevel + ' · medium ' + d.presets.medium.initial + '/' + d.presets.medium.page + ' · manual ' + d.presets.medium.tabs.manual.initial + '/' + d.presets.medium.tabs.manual.page;
+    else if (kind === 'force-start') summary = d.forceMode === 'custom' ? ('force custom · ' + d.forceCustom.initial + '/' + d.forceCustom.page) : ('force level ' + d.forceLevel);
+    else if (kind === 'reset') summary = 'restore built-in defaults';
+    const actName = 'admin.optimization_' + (kind === 'save' ? 'save' : kind === 'force-start' ? 'force_start' : kind === 'force-stop' ? 'force_stop' : 'reset');
+    openBulkReauth({
+      title: t(titleKey), text: t(textKey), summary: summary, confirmLabel: t(confirmKey),
+      danger: kind === 'reset' || kind === 'force-stop',
+      run: async () => {
+        try { await fdb.collection('optimization').doc('main').set(payload); }
+        catch (e) { toast(t('adm.action.failed'), 'red'); throw e; }
+        logAction(actName, 'optimization', 'main', kind === 'force-start' ? { mode: payload.force.mode, level: payload.force.level, message: payload.force.message } : kind === 'force-stop' ? { stopped: true } : kind === 'reset' ? { reset: true } : { defaultLevel: payload.defaultLevel });
+        state.ui.optDirty = false; state.ui.optDraft = null; state.ui.optError = '';
+        state.optimization = payload;
+        toast(t(kind === 'save' ? 'adm.opt.savedToast' : kind === 'force-start' ? 'adm.opt.forceStartedToast' : kind === 'force-stop' ? 'adm.opt.forceStoppedToast' : 'adm.opt.resetToast'), 'green');
+      }
+    });
+  }
+  function optNumInput(attrs, value) {
+    return '<input type="number" min="1" max="2000" step="1" ' + attrs + ' value="' + escAttr(value) + '">';
+  }
+  function renderOptimization() {
+    if (!isAdmin()) return '<div class="warn-box">' + esc(t('adm.action.denied')) + '</div>';
+    const d = optDraft();
+    const saved = adminNormOptimization(state.optimization);
+    const docExists = !!state.optimization;
+    const f = saved.force;
+    const activeNow = !!f.active;
+    let h = '<div class="hint-box" id="optHint">' + esc(t('adm.opt.hint')) + ' <span class="badge pending" id="optUnsaved"' + (state.ui.optDirty ? '' : ' hidden') + '>' + esc(t('adm.opt.unsaved')) + '</span></div>';
+    h += '<div class="form-error" id="optError" role="alert"' + (state.ui.optError ? '' : ' hidden') + '>' + (state.ui.optError ? '⚠ ' + esc(state.ui.optError) : '') + '</div>';
+
+    // 1) current status
+    h += '<div class="panel" id="optStatusPanel"><h2>' + esc(t('adm.opt.statusTitle')) + '</h2><div class="opt-status-grid">';
+    h += '<div class="opt-kv" id="optStatusDoc"><b>' + esc(t('adm.opt.docExists').split(' (')[0]) + '</b>' + esc(docExists ? t('adm.opt.docExists') : t('adm.opt.docMissing')) + '</div>';
+    h += '<div class="opt-kv"><b>' + esc(t('adm.opt.updatedAt')) + '</b>' + esc(saved.updatedAt ? fmtDate(saved.updatedAt) : '—') + (saved.updatedBy ? ' · ' + esc(saved.updatedBy) : '') + '</div>';
+    h += '<div class="opt-kv"><b>' + esc(t('adm.opt.version')) + '</b>' + esc(String(saved.version || 1)) + '</div>';
+    h += '<div class="opt-kv" id="optStatusForce"><b>' + esc(activeNow ? t('adm.opt.forceNow') : t('adm.opt.forceNone')) + '</b>' + esc(activeNow ? ((f.mode === 'custom' ? t('adm.opt.forceSummaryCustom') : t('adm.opt.forceSummary', { level: t('adm.opt.level.' + f.level) })) + (f.message ? ' · ' + t('adm.opt.forceMsg', { msg: f.message }) : '') + ' · ' + t('adm.opt.forceBy', { uid: f.by || '—', date: fmtDate(f.startedAt) })) : '') + '</div>';
+    h += '</div></div>';
+
+    // 2) presets editor (4 levels × base + per-tab)
+    h += '<div class="panel" id="optPresetsPanel" style="margin-top:14px"><h2>' + esc(t('adm.opt.presetsTitle')) + '</h2><div class="hint-box">' + esc(t('adm.opt.presetsHint')) + '</div><div class="opt-cards">';
+    OPT_LEVELS.forEach((lv) => {
+      const p = (d.presets && d.presets[lv]) || {};
+      const tabs = p.tabs || {};
+      h += '<div class="opt-card" id="optPresetCard-' + lv + '" data-opt-card="' + lv + '"><h3>⚡ ' + esc(t('adm.opt.level.' + lv)) + ' <span class="badge grade">' + esc(lv) + '</span></h3>' +
+        (lv === 'off' ? '<div class="opt-note">' + esc(t('adm.opt.offNote')) + '</div>' : '') +
+        '<div class="opt-num-row"><span>' + esc(t('adm.opt.initial')) + '</span>' + optNumInput('id="opt-' + lv + '-initial" data-opt-field="presets.' + lv + '.initial"', p.initial) +
+        '<span>' + esc(t('adm.opt.page')) + '</span>' + optNumInput('id="opt-' + lv + '-page" data-opt-field="presets.' + lv + '.page"', p.page) + '</div>' +
+        '<div class="opt-tabhead"><span>' + esc(t('adm.opt.colTab')) + '</span><span>' + esc(t('adm.opt.colInitial')) + '</span><span>' + esc(t('adm.opt.colPage')) + '</span></div>';
+      OPT_TABS.forEach((tk) => {
+        const t2 = tabs[tk] || {};
+        h += '<div class="opt-tabrow"><span>' + esc(t('adm.opt.tab.' + tk)) + '</span>' +
+          optNumInput('id="opt-' + lv + '-tab-' + tk + '-initial" data-opt-field="presets.' + lv + '.tabs.' + tk + '.initial"', t2.initial) +
+          optNumInput('id="opt-' + lv + '-tab-' + tk + '-page" data-opt-field="presets.' + lv + '.tabs.' + tk + '.page"', t2.page) + '</div>';
+      });
+      h += '</div>';
+    });
+    h += '</div>';
+
+    // 3) default level + save / reset / discard
+    h += '<div id="optDefaultWrap" style="margin-top:14px"><div class="field" style="max-width:320px"><label>' + esc(t('adm.opt.defaultTitle')) + ' — ' + esc(t('adm.opt.defaultHint')) + '</label><select id="optDefaultLevel" data-opt-field="defaultLevel">' +
+      OPT_LEVELS.map((lv) => '<option value="' + lv + '"' + (d.defaultLevel === lv ? ' selected' : '') + '>' + esc(t('adm.opt.level.' + lv)) + '</option>').join('') + '</select></div>' +
+      '<div class="opt-actions"><button class="btn primary" type="button" id="optSaveBtn" data-act="opt-save">' + esc(t('adm.opt.save')) + '</button>' +
+      '<button class="btn danger" type="button" id="optResetBtn" data-act="opt-reset">' + esc(t('adm.opt.reset')) + '</button>' +
+      '<button class="btn ghost" type="button" id="optDiscardBtn" data-act="opt-discard">' + esc(t('adm.opt.discard')) + '</button></div></div></div>';
+
+    // 4) force event
+    const custom = d.forceCustom || {};
+    const customTabs = custom.tabs || {};
+    const cdis = d.forceMode === 'custom' ? '' : ' disabled';
+    h += '<div class="panel" id="optForcePanel" style="margin-top:14px"><h2>' + esc(t('adm.opt.forceTitle')) + ' <span class="badge ' + (activeNow ? 'irreversible' : 'user') + '" id="optForceBadge">' + esc(activeNow ? t('adm.opt.forceActiveBadge') : t('adm.opt.forceInactiveBadge')) + '</span></h2>' +
+      '<div class="hint-box" id="optForceNow">' + esc(activeNow ? ((f.mode === 'custom' ? t('adm.opt.forceSummaryCustom') : t('adm.opt.forceSummary', { level: t('adm.opt.level.' + f.level) })) + (f.message ? ' · ' + t('adm.opt.forceMsg', { msg: f.message }) : '') + ' · ' + t('adm.opt.forceBy', { uid: f.by || '—', date: fmtDate(f.startedAt) })) : t('adm.opt.forceNone')) + '</div>' +
+      '<div class="hint-box">' + esc(t('adm.opt.forceHint')) + '</div>' +
+      '<div class="field" style="max-width:340px"><label>' + esc(t('adm.opt.forceMode')) + '</label><select id="optForceMode" data-opt-field="forceMode">' +
+      '<option value="off"' + (d.forceMode === 'off' ? ' selected' : '') + '>' + esc(t('adm.opt.forceModeOff')) + '</option>' +
+      '<option value="level"' + (d.forceMode === 'level' ? ' selected' : '') + '>' + esc(t('adm.opt.forceModeLevel')) + '</option>' +
+      '<option value="custom"' + (d.forceMode === 'custom' ? ' selected' : '') + '>' + esc(t('adm.opt.forceModeCustom')) + '</option></select></div>' +
+      '<div class="field" style="max-width:340px"><label>' + esc(t('adm.opt.forceLevel')) + '</label><select id="optForceLevel" data-opt-field="forceLevel"' + (d.forceMode === 'level' ? '' : ' disabled') + '>' +
+      OPT_LEVELS.map((lv) => '<option value="' + lv + '"' + (d.forceLevel === lv ? ' selected' : '') + '>' + esc(t('adm.opt.level.' + lv)) + '</option>').join('') + '</select></div>' +
+      '<div class="opt-card" id="optForceCustomCard" style="margin-top:10px;max-width:480px"><h3>' + esc(t('adm.opt.forceModeCustom')) + '</h3><div class="opt-note">' + esc(t('adm.opt.forceCustomNote')) + '</div>' +
+      '<div class="opt-num-row"><span>' + esc(t('adm.opt.forceCustomDefault')) + '</span>' +
+      optNumInput('id="optForceCustomInitial" data-opt-field="forceCustom.initial"' + cdis, custom.initial) +
+      optNumInput('id="optForceCustomPage" data-opt-field="forceCustom.page"' + cdis, custom.page) + '</div>' +
+      '<div class="opt-tabhead"><span>' + esc(t('adm.opt.colTab')) + '</span><span>' + esc(t('adm.opt.colInitial')) + '</span><span>' + esc(t('adm.opt.colPage')) + '</span></div>';
+    OPT_TABS.forEach((tk) => {
+      const t2 = customTabs[tk] || {};
+      h += '<div class="opt-tabrow"><span>' + esc(t('adm.opt.tab.' + tk)) + '</span>' +
+        optNumInput('id="optForceCustomTab-' + tk + '-initial" data-opt-field="forceCustom.tabs.' + tk + '.initial"' + cdis, t2.initial) +
+        optNumInput('id="optForceCustomTab-' + tk + '-page" data-opt-field="forceCustom.tabs.' + tk + '.page"' + cdis, t2.page) + '</div>';
+    });
+    h += '</div>' +
+      '<div class="field" style="margin-top:10px;max-width:520px"><label>' + esc(t('adm.opt.forceMessage')) + '</label><input type="text" id="optForceMessage" maxlength="200" data-opt-field="forceMessage" value="' + escAttr(d.forceMessage || '') + '" placeholder="' + escAttr(t('adm.opt.forceMessagePh')) + '"></div>' +
+      '<div class="opt-actions"><button class="btn primary" type="button" id="optForceApplyBtn" data-act="opt-force-apply">' + esc(t('adm.opt.applyForce')) + '</button>' +
+      '<button class="btn danger" type="button" id="optForceStopBtn" data-act="opt-force-stop"' + (activeNow ? '' : ' disabled') + '>' + esc(t('adm.opt.stopForce')) + '</button></div></div>';
+    return h;
+  }
+
   /* ── section renderers ── */
   function sectionTitle(key) { return t('adm.nav.' + key); }
   function renderSection() {
@@ -1788,7 +2101,7 @@
     }
     const fn = {
       overview: renderOverview, users: renderUsers, permissions: renderPermissions, posts: renderPosts,
-      shares: renderShares, sitecontrol: renderSiteControl, activity: renderActivity, audit: renderAuditLogs, trash: renderTrash, seed: renderSeed, taxonomy: renderTaxonomy, grades: renderGrades, domains: renderDomains
+      shares: renderShares, sitecontrol: renderSiteControl, activity: renderActivity, audit: renderAuditLogs, trash: renderTrash, seed: renderSeed, taxonomy: renderTaxonomy, grades: renderGrades, domains: renderDomains, optimization: renderOptimization
     }[state.section];
     if (!fn) return;
     root.innerHTML = fn();
@@ -2631,7 +2944,7 @@
     if (a.indexOf('admin.user') === 0 || a.indexOf('admin.restrictions') === 0 || a === 'admin.self_approve') return 'user';
     if (a.indexOf('share.') === 0 || a.indexOf('admin.share') === 0 || a === 'admin.hard_delete_share' || a.indexOf('security.share') === 0) return 'share';
     if (a.indexOf('admin.activity_') === 0 || a.indexOf('admin.bulk_activity') === 0 || a.indexOf('link.') === 0 || a === 'code.copy' || a === 'admin.export') return 'activity';
-    if (a.indexOf('admin.site_control') === 0 || a === 'admin.daily_limit_update' || a === 'admin.taxonomy_update' || a === 'admin.grade_names_update' || a.indexOf('admin.domain_') === 0) return 'settings';
+    if (a.indexOf('admin.site_control') === 0 || a === 'admin.daily_limit_update' || a === 'admin.taxonomy_update' || a === 'admin.grade_names_update' || a.indexOf('admin.domain_') === 0 || a.indexOf('admin.optimization_') === 0) return 'settings';
     if (a.indexOf('auth.') === 0) return 'auth';
     if (a.indexOf('security.') === 0) return 'security';
     return 'other';
@@ -2950,11 +3263,41 @@
       state.ui.gradeDirty = true; state.ui.gradeError = '';
       const warn = $('#gradeNamesError'); if (warn) warn.hidden = true;
       const ub = $('#gradeUnsaved'); if (ub) ub.hidden = false;
+      return;
+    }
+    const of = el.getAttribute('data-opt-field');
+    if (of) {
+      if (el.tagName === 'SELECT') return; // selects are handled on change (re-render enables/disables fields)
+      if (of === 'forceCustom.initial' || of === 'forceCustom.page') {
+        // "All tabs (default)" also moves every per-tab value that was still equal to the old default
+        const d0 = optDraft();
+        const key = of === 'forceCustom.initial' ? 'initial' : 'page';
+        const prev = String(d0.forceCustom[key]);
+        setOptDraftPath(of, el.value);
+        OPT_TABS.forEach((tk) => {
+          const cur = (d0.forceCustom.tabs && d0.forceCustom.tabs[tk]) ? String(d0.forceCustom.tabs[tk][key]) : '';
+          if (cur === prev && d0.forceCustom.tabs && d0.forceCustom.tabs[tk]) d0.forceCustom.tabs[tk][key] = el.value;
+          const inp = document.getElementById('optForceCustomTab-' + tk + '-' + key);
+          if (inp) inp.value = d0.forceCustom.tabs[tk][key];
+        });
+      } else {
+        setOptDraftPath(of, el.value);
+      }
+      state.ui.optDirty = true; state.ui.optError = '';
+      const oe = $('#optError'); if (oe) { oe.hidden = true; oe.textContent = ''; }
+      const ou = $('#optUnsaved'); if (ou) ou.hidden = false;
     }
   }
   function onContentChange(e) {
     const el = e.target;
     if (!el || !el.getAttribute) return;
+    const optSel = el.getAttribute('data-opt-field');
+    if (optSel && el.tagName === 'SELECT') {
+      setOptDraftPath(optSel, el.value);
+      state.ui.optDirty = true; state.ui.optError = '';
+      renderSection();
+      return;
+    }
     if (el.id === 'domainHostInput' || el.id === 'domainPolicyInput' || el.id === 'domainScopeInput' || el.id === 'domainNoteInput') { updateDomainFormPreview(); return; }
     const dScopeId = el.getAttribute('data-domain-scope-id');
     if (dScopeId) { changeDomainScope(dScopeId, el.value); return; }
@@ -3129,6 +3472,11 @@
     else if (act === 'domain-scope-filter') { state.ui.domainScopeFilter = btn.getAttribute('data-scope') || 'all'; renderSection(); }
     else if (act === 'domain-status-filter') { state.ui.domainStatusFilter = btn.getAttribute('data-status') || 'live'; renderSection(); }
     else if (act === 'domain-clear') { state.ui.domainPolicyFilter = 'all'; state.ui.domainScopeFilter = 'all'; state.ui.domainStatusFilter = 'live'; state.ui.domainQuery = ''; renderSection(); }
+    else if (act === 'opt-save') adminOptAction('save');
+    else if (act === 'opt-reset') adminOptAction('reset');
+    else if (act === 'opt-discard') { state.ui.optDraft = null; state.ui.optDirty = false; state.ui.optError = ''; renderSection(); }
+    else if (act === 'opt-force-apply') adminOptAction('force-start');
+    else if (act === 'opt-force-stop') adminOptAction('force-stop');
   }
 
   /* ── boot ── */

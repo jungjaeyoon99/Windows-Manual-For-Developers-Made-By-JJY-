@@ -86,6 +86,12 @@
       'profile.viewAuto': 'Auto', 'profile.viewDesktop': 'Desktop', 'profile.viewMobile': 'Mobile', 'profile.signOut': 'Sign Out',
       'profile.role.admin': 'Admin', 'profile.role.subadmin': 'Sub-admin', 'profile.role.user': 'Member',
       'profile.gradeLabel': 'Grade', 'profile.gradeOf': 'Grade {g} · {name}',
+      'profile.performance': 'Performance',
+      'opt.off': 'Off', 'opt.weak': 'Weak', 'opt.medium': 'Medium', 'opt.strong': 'Strong', 'opt.custom': 'Custom',
+      'opt.status': '⚡ Performance: {level}', 'opt.forcedBy': '🔒 Administrator has forced performance to {level}', 'opt.forcedMsg': 'Message: {msg}',
+      'opt.forcedByCustom': '🔒 Administrator has forced custom performance values',
+      'opt.loadMore': 'Load more ({n})', 'opt.showing': 'Showing {shown} of {total}', 'opt.showingAll': 'Showing all {total}',
+      'opt.saved': 'Performance mode: {level}', 'opt.lockedToast': 'Performance mode is locked by the administrator.',
       'banner.readOnly': 'Read-Only Mode — creating, editing, and sharing are temporarily disabled.',
       'banner.readOnlyAdmin': 'Read-Only Mode is active — admin bypass active.',
       'banner.lockdownStaff': 'Full Lockdown is active — admins and sub-admins keep access.',
@@ -184,6 +190,12 @@
       'profile.viewAuto': '자동', 'profile.viewDesktop': '데스크톱', 'profile.viewMobile': '모바일', 'profile.signOut': '로그아웃',
       'profile.role.admin': '관리자', 'profile.role.subadmin': '부관리자', 'profile.role.user': '회원',
       'profile.gradeLabel': '등급', 'profile.gradeOf': '{g}등급 · {name}',
+      'profile.performance': '성능 모드',
+      'opt.off': '끄기', 'opt.weak': '약', 'opt.medium': '중', 'opt.strong': '강', 'opt.custom': '사용자 지정',
+      'opt.status': '⚡ 성능 모드: {level}', 'opt.forcedBy': '🔒 관리자가 성능 모드를 {level}(으)로 강제 설정했습니다', 'opt.forcedMsg': '메시지: {msg}',
+      'opt.forcedByCustom': '🔒 관리자가 사용자 지정 성능 값을 강제 적용했습니다',
+      'opt.loadMore': '더 불러오기 ({n})', 'opt.showing': '{total}개 중 {shown}개 표시', 'opt.showingAll': '전체 {total}개 표시 중',
+      'opt.saved': '성능 모드: {level}', 'opt.lockedToast': '관리자가 성능 모드를 잠금 상태로 설정했습니다.',
       'banner.readOnly': '읽기 전용 모드 — 작성·편집·공유가 일시적으로 비활성화되었습니다.',
       'banner.readOnlyAdmin': '읽기 전용 모드가 켜져 있습니다 — 관리자 우회 적용 중.',
       'banner.lockdownStaff': '전체 잠금 모드가 켜져 있습니다 — 관리자와 부관리자는 계속 접근할 수 있습니다.',
@@ -383,9 +395,68 @@
     return ' <span class="badge grade" data-grade-badge="' + n + '" title="' + escAttr(t('post.gradeBadgeTitle', { n: n })) + '">🔒 ' + esc(t('post.gradeBadge', { n: n })) + '</span>';
   }
 
+  /* ── performance optimization (optimization/main): presets per level, per-tab batches, admin force ── */
+  const OPT_LEVELS = ['off', 'weak', 'medium', 'strong'];
+  const OPT_TABS = ['manual', 'activity', 'shares'];
+  function optDefaultBatch(initial, page) { return { initial: initial, page: page }; }
+  function optDefaultLevel(initial, page, tabs) { return { initial: initial, page: page, tabs: tabs }; }
+  function defaultOptimization() {
+    const all = (i, p) => ({ manual: optDefaultBatch(i, p), activity: optDefaultBatch(i, p), shares: optDefaultBatch(i, p) });
+    return {
+      version: 1,
+      defaultLevel: 'medium',
+      presets: {
+        off: optDefaultLevel(1000, 1000, all(1000, 1000)),
+        weak: optDefaultLevel(120, 60, { manual: optDefaultBatch(120, 60), activity: optDefaultBatch(80, 40), shares: optDefaultBatch(80, 40) }),
+        medium: optDefaultLevel(30, 20, { manual: optDefaultBatch(30, 20), activity: optDefaultBatch(20, 15), shares: optDefaultBatch(20, 15) }),
+        strong: optDefaultLevel(12, 8, { manual: optDefaultBatch(12, 8), activity: optDefaultBatch(8, 6), shares: optDefaultBatch(8, 6) })
+      },
+      force: { active: false, mode: 'level', level: 'medium', custom: {}, startedAt: 0, endedAt: 0, by: '', message: '' },
+      updatedAt: 0, updatedBy: ''
+    };
+  }
+  function optClamp(v, def) {
+    const n = Number(v);
+    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 2000) return (typeof def === 'number' ? def : 10);
+    return n;
+  }
+  function normalizeOptBatch(b, def) {
+    const src = (b && typeof b === 'object') ? b : {};
+    return { initial: optClamp(src.initial, def.initial), page: optClamp(src.page, def.page) };
+  }
+  function normalizeOptLevel(l, def) {
+    const src = (l && typeof l === 'object') ? l : {};
+    const tabs = (src.tabs && typeof src.tabs === 'object') ? src.tabs : {};
+    const out = { initial: optClamp(src.initial, def.initial), page: optClamp(src.page, def.page), tabs: {} };
+    OPT_TABS.forEach((tk) => { out.tabs[tk] = normalizeOptBatch(tabs[tk], def.tabs[tk]); });
+    return out;
+  }
+  function normalizeOptimization(raw) {
+    const out = defaultOptimization();
+    if (!raw || typeof raw !== 'object') return out;
+    if (OPT_LEVELS.indexOf(raw.defaultLevel) >= 0) out.defaultLevel = raw.defaultLevel;
+    const pr = (raw.presets && typeof raw.presets === 'object') ? raw.presets : {};
+    OPT_LEVELS.forEach((lv) => { out.presets[lv] = normalizeOptLevel(pr[lv], out.presets[lv]); });
+    const f = (raw.force && typeof raw.force === 'object') ? raw.force : {};
+    out.force.active = !!f.active;
+    out.force.mode = f.mode === 'custom' ? 'custom' : 'level';
+    out.force.level = OPT_LEVELS.indexOf(f.level) >= 0 ? f.level : 'medium';
+    out.force.custom = (out.force.mode === 'custom') ? normalizeOptLevel(f.custom, out.presets.medium) : {};
+    out.force.startedAt = Number(f.startedAt) || 0;
+    out.force.endedAt = Number(f.endedAt) || 0;
+    out.force.by = String(f.by || '');
+    out.force.message = String(f.message || '').slice(0, 200);
+    out.updatedAt = Number(raw.updatedAt) || 0;
+    out.updatedBy = String(raw.updatedBy || '');
+    return out;
+  }
+
   /* ── state ── */
   const state = {
     mode: 'desktop',
+    optimization: defaultOptimization(),
+    optDocLoaded: false,
+    optChunk: { manual: { sig: '', shown: 0, total: 0 }, activity: { sig: '', shown: 0, total: 0 }, shares: { sig: '', shown: 0, total: 0 } },
     lang: 'en',
     cookieId: '',
     user: null,
@@ -583,6 +654,144 @@
     let curMode = 'auto';
     try { curMode = localStorage.getItem('wm_view_mode') || getCookie('wm_view_mode') || 'auto'; } catch (e) {}
     $$('#pmViewToggle .pm-opt').forEach((b) => b.classList.toggle('active', b.getAttribute('data-viewmode') === curMode));
+    renderOptUI();
+  }
+
+  /* ── optimization: effective level, batching, progressive rendering ── */
+  function optLevelLabel(lv) {
+    if (lv === 'custom') return t('opt.custom');
+    return t('opt.' + (OPT_LEVELS.indexOf(lv) >= 0 ? lv : 'medium'));
+  }
+  function optForceActive() {
+    return !!(state.optimization && state.optimization.force && state.optimization.force.active);
+  }
+  function userOptLevel() {
+    let v = '';
+    try { v = localStorage.getItem('wm_opt_level') || ''; } catch (e) {}
+    if (OPT_LEVELS.indexOf(v) >= 0) return v;
+    const d = state.optimization && state.optimization.defaultLevel;
+    return OPT_LEVELS.indexOf(d) >= 0 ? d : 'medium';
+  }
+  function setUserOptLevel(level) { try { localStorage.setItem('wm_opt_level', level); } catch (e) {} }
+  function optEffectiveLevel() {
+    const f = (state.optimization && state.optimization.force) || {};
+    if (f.active) return f.mode === 'custom' ? 'custom' : (OPT_LEVELS.indexOf(f.level) >= 0 ? f.level : 'medium');
+    return userOptLevel();
+  }
+  function optBatchFor(tab) {
+    const o = state.optimization;
+    const f = o.force || {};
+    const lv = optEffectiveLevel();
+    const tk = OPT_TABS.indexOf(tab) >= 0 ? tab : 'manual';
+    if (lv === 'custom') {
+      const c = (f.custom && typeof f.custom === 'object') ? f.custom : {};
+      const t = (c.tabs && c.tabs[tk]) ? c.tabs[tk] : { initial: c.initial, page: c.page };
+      return { initial: optClamp(t.initial, 10), page: optClamp(t.page, 10), unlimited: false, level: 'custom', forced: true };
+    }
+    if (lv === 'off') return { initial: Infinity, page: Infinity, unlimited: true, level: 'off', forced: !!f.active };
+    const p = (o.presets && o.presets[lv]) || defaultOptimization().presets.medium;
+    const t = (p.tabs && p.tabs[tk]) ? p.tabs[tk] : p;
+    return { initial: optClamp(t.initial, p.initial), page: optClamp(t.page, p.page), unlimited: false, level: lv, forced: !!f.active };
+  }
+  function optResetChunk(kind) {
+    const st = state.optChunk[kind];
+    if (st) { st.sig = ''; st.shown = 0; st.total = 0; }
+  }
+  function optResetAllChunks() { OPT_TABS.forEach(optResetChunk); }
+  function optSlice(kind, items, sigExtra) {
+    const b = optBatchFor(kind);
+    const st = state.optChunk[kind] || (state.optChunk[kind] = { sig: '', shown: 0, total: 0 });
+    const firstId = items.length ? (items[0].id || '') : '';
+    const lastId = items.length ? (items[items.length - 1].id || '') : '';
+    const sig = [kind, optEffectiveLevel(), b.initial, b.page, sigExtra || '', items.length, firstId, lastId].join('|');
+    if (b.unlimited) {
+      st.sig = sig; st.shown = items.length; st.total = items.length;
+      return { list: items, shown: items.length, total: items.length, hasMore: false, batch: b };
+    }
+    if (st.sig !== sig) { st.sig = sig; st.shown = Math.min(b.initial, items.length); }
+    st.shown = Math.max(1, Math.min(st.shown, items.length));
+    st.total = items.length;
+    return { list: items.slice(0, st.shown), shown: st.shown, total: items.length, hasMore: st.shown < items.length, batch: b };
+  }
+  function optFooterHtml(kind, s) {
+    const b = s.batch;
+    if (b.unlimited) return '';
+    const nextN = Math.min(b.page, Math.max(0, s.total - s.shown));
+    return '<div class="opt-foot" data-opt-foot="' + kind + '">' +
+      '<div class="opt-count" id="optCount-' + kind + '">' + esc(s.hasMore ? t('opt.showing', { shown: s.shown, total: s.total }) : t('opt.showingAll', { total: s.total })) + '</div>' +
+      (s.hasMore ? ('<button class="btn small opt-more-btn" type="button" data-opt-more="' + kind + '">' + esc(t('opt.loadMore', { n: nextN })) + '</button>' +
+        '<div class="opt-sentinel" id="optSentinel-' + kind + '" data-opt-sentinel="' + kind + '" aria-hidden="true"></div>') : '') +
+      '</div>';
+  }
+  let optObserver = null;
+  function optArmSentinel(kind) {
+    if (typeof IntersectionObserver === 'undefined') return;
+    if (!optObserver) {
+      optObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) {
+            const k = en.target.getAttribute('data-opt-sentinel');
+            if (k) optLoadMore(k);
+          }
+        });
+      }, { root: null, rootMargin: '0px', threshold: 0.01 });
+    }
+    const el = document.getElementById('optSentinel-' + kind);
+    if (el) optObserver.observe(el);
+  }
+  function optLoadMore(kind) {
+    const st = state.optChunk[kind];
+    if (!st) return;
+    const b = optBatchFor(kind);
+    if (b.unlimited || st.shown >= st.total) return;
+    st.shown = Math.min(st.total, st.shown + Math.max(1, b.page));
+    if (kind === 'manual' && state.view === 'manual') renderManual();
+    else if (kind === 'activity' && state.view === 'activity') renderActivity();
+    else if (kind === 'shares' && state.view === 'shares') renderShares();
+  }
+  function renderOptUI() {
+    const lv = optEffectiveLevel();
+    const forced = optForceActive();
+    const lvKey = lv === 'custom' ? 'custom' : lv;
+    $$('#pmOptToggle .pm-opt').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-opt-level') === lvKey);
+      b.classList.toggle('locked', forced);
+      b.disabled = forced;
+      b.setAttribute('aria-disabled', forced ? 'true' : 'false');
+    });
+    const lock = $('#pmOptLock'); if (lock) lock.hidden = !forced;
+    const notice = $('#optNotice');
+    if (notice) {
+      if (state.access !== 'ok') { notice.hidden = true; }
+      else {
+        notice.hidden = false;
+        const f = state.optimization.force || {};
+        if (forced) {
+          let txt = lv === 'custom' ? t('opt.forcedByCustom') : t('opt.forcedBy', { level: optLevelLabel(lv) });
+          if (f.message) txt += ' · ' + t('opt.forcedMsg', { msg: f.message });
+          notice.className = 'opt-notice forced';
+          notice.textContent = txt;
+        } else {
+          notice.className = 'opt-notice';
+          notice.textContent = t('opt.status', { level: optLevelLabel(lv) });
+        }
+      }
+    }
+    if (document.body) document.body.classList.toggle('wm-opt-chunked', lv !== 'off');
+  }
+  function attachOptimizationListener() {
+    fdb.collection('optimization').doc('main').onSnapshot((snap) => {
+      state.optimization = snap.exists ? normalizeOptimization(snap.data()) : defaultOptimization();
+      state.optDocLoaded = true;
+      renderOptUI();
+      if (state.access === 'ok') rerenderCurrentView();
+    }, () => {
+      // fail-safe: missing/denied config → built-in defaults
+      state.optimization = defaultOptimization();
+      state.optDocLoaded = true;
+      renderOptUI();
+      if (state.access === 'ok') rerenderCurrentView();
+    });
   }
 
   /* ── views ── */
@@ -808,10 +1017,12 @@
     setActiveTab('manual');
     const catWrap = $('#filterCategory'), shellWrap = $('#filterShell'), grid = $('#postGrid'), empty = $('#manualEmpty'), countEl = $('#searchCount');
     if (!grid) return;
+    const optFoot = $('#manualOptFoot');
     const errorBox = $('#manualError'), errorTitle = $('#manualErrorTitle'), errorText = $('#manualErrorText');
     const errorLinkWrap = $('#manualErrorLinkWrap'), errorLink = $('#manualErrorLink'), errorDetail = $('#manualErrorDetail');
     if (state.postsError) {
       grid.innerHTML = '';
+      if (optFoot) optFoot.innerHTML = '';
       if (empty) empty.hidden = true;
       if (catWrap) catWrap.innerHTML = '';
       if (shellWrap) shellWrap.innerHTML = '';
@@ -865,6 +1076,7 @@
     const sc = $('#searchClear'); if (sc) sc.hidden = !state.filters.q;
     if (!filtered.length) {
       grid.innerHTML = '';
+      if (optFoot) optFoot.innerHTML = '';
       if (empty) empty.hidden = false;
       const hint = $('#manualEmptyHint');
       if (hint) {
@@ -875,7 +1087,8 @@
       return;
     }
     if (empty) empty.hidden = true;
-    grid.innerHTML = filtered.map((p) => {
+    const chunk = optSlice('manual', filtered, [q, state.filters.category, state.filters.shell, state.role, myGrade()].join('~'));
+    grid.innerHTML = chunk.list.map((p) => {
       const tags = (p.tags || []).slice(0, 4).map((tg) => '<span class="tag-chip">#' + esc(tg) + '</span>').join('');
       return '<article class="post-card" data-id="' + escAttr(p.id) + '" tabindex="0">' +
         '<div class="post-card-top"><span class="badge cat">' + esc(catLabel(p.category || 'general')) + '</span>' +
@@ -885,6 +1098,11 @@
         '<div class="post-card-foot"><span>' + esc(t('post.views', { n: p.viewCount || 0 })) + ' · ' + esc(t('post.copies', { n: p.copyCount || 0 })) + '</span><span>' + tags + '</span></div>' +
         '</article>';
     }).join('');
+    if (optFoot) {
+      optFoot.innerHTML = optFooterHtml('manual', chunk);
+      optArmSentinel('manual');
+    }
+    renderOptUI();
   }
 
   /* ── post detail rendering ── */
@@ -1155,6 +1373,7 @@
       logAction('post.delete', 'post', post.id, { soft: true });
       toast(t('post.deletedToast'), 'green');
       state.posts = state.posts.filter((p) => p.id !== post.id);
+      optResetChunk('manual');
       state.selectedPost = null;
       state.view = 'manual';
       renderManual();
@@ -1536,7 +1755,8 @@
     if (state.activityTab === 'codes') {
       const list = (state.activity.codes || []).filter(actVisible);
       if (!list.length) { root.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>' + esc(t('activity.emptyCodes')) + '</p></div>'; return; }
-      root.innerHTML = list.map((c) => {
+      const chunk = optSlice('activity', list, 'codes');
+      root.innerHTML = chunk.list.map((c) => {
         let recHtml = '';
         if (c.recoveryOption === 'recoverable') {
           recHtml = '<div class="act-box rec"><div class="act-box-label">' + esc(t('activity.recoveryLabel')) + '</div><div class="act-rec-code">💡 ' + esc(c.recoveryCode || '') + '</div></div>';
@@ -1550,11 +1770,13 @@
           '<div class="activity-cols">' +
           '<div class="act-box"><div class="act-box-label">' + esc(t('activity.copiedCode')) + ' · ' + esc(c.shell || 'cmd') + '</div><pre class="act-code">' + esc(c.code || '') + '</pre></div>' +
           recHtml + '</div></div>';
-      }).join('');
+      }).join('') + optFooterHtml('activity', chunk);
+      optArmSentinel('activity');
     } else if (state.activityTab === 'redirects') {
       const list = (state.activity.redirects || []).slice();
       if (!list.length) { root.innerHTML = '<div class="empty-state"><div class="empty-icon">↗</div><p>' + esc(t('activity.emptyRedirects')) + '</p></div>'; return; }
-      root.innerHTML = list.map((r) => {
+      const chunk = optSlice('activity', list, 'redirects');
+      root.innerHTML = chunk.list.map((r) => {
         const badge = redirectBadgeHtml(r);
         const kindLabel = r.linkKind === 'tool' ? 'tool' : r.linkKind === 'confer' ? 'confer' : 'external';
         return '<div class="activity-card" data-redirect-id="' + escAttr(r.id) + '" data-redirect-mode="' + escAttr(r.redirectMode || '') + '">' +
@@ -1564,17 +1786,20 @@
           (r.linkLabel ? '<span class="tag-chip">' + esc(r.linkLabel) + '</span>' : '') +
           '<span class="mono" style="font-size:12px">' + esc(r.host || '') + '</span></div>' +
           '<div class="mono" style="font-size:12px;color:var(--muted);word-break:break-all;margin-top:4px">' + esc(r.url || '') + '</div></div>';
-      }).join('');
+      }).join('') + optFooterHtml('activity', chunk);
+      optArmSentinel('activity');
     } else {
       const list = (state.activity.views || []).filter(actVisible);
       if (!list.length) { root.innerHTML = '<div class="empty-state"><div class="empty-icon">👁</div><p>' + esc(t('activity.emptyViews')) + '</p></div>'; return; }
-      root.innerHTML = list.map((v) => {
+      const chunk = optSlice('activity', list, 'views');
+      root.innerHTML = chunk.list.map((v) => {
         const via = v.shareId ? '<span class="badge both">' + esc(t('activity.viaShare')) + '</span>' : '<span class="badge">' + esc(t('activity.direct')) + '</span>';
         return '<div class="activity-card" data-view-id="' + escAttr(v.id) + '">' +
           '<div class="activity-head"><button class="activity-post-link" type="button" data-open-post="' + escAttr(v.postId) + '">' + esc(v.postTitle || v.postId) + '</button><span>' + esc(fmtDate(v.viewedAt)) + '</span></div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' + via + (v.shareId ? '<span class="tag-chip">' + esc(String(v.shareId).slice(0, 20)) + '</span>' : '') + '</div>' +
           '</div>';
-      }).join('');
+      }).join('') + optFooterHtml('activity', chunk);
+      optArmSentinel('activity');
     }
   }
 
@@ -1618,7 +1843,8 @@
     const mine = Object.keys(state.shareLinks).map((id) => Object.assign({ id: id }, state.shareLinks[id] || {}))
       .filter((l) => l.creatorUid === uid).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     if (!mine.length) { root.innerHTML = '<div class="empty-state"><div class="empty-icon">🔗</div><p>' + esc(t('shares.empty')) + '</p></div>'; return; }
-    root.innerHTML = mine.map((l) => {
+    const chunk = optSlice('shares', mine, '');
+    root.innerHTML = chunk.list.map((l) => {
       const post = state.posts.find((p) => p.id === l.postId);
       const title = post ? postTitle(post) : t('shares.unknownPost');
       const url = shareUrl(l.id);
@@ -1634,7 +1860,8 @@
           ? '<button class="btn small green" type="button" data-share-restore="' + escAttr(l.id) + '">♻ ' + esc(t('shares.restore')) + '</button>'
           : '<button class="btn small danger" type="button" data-share-delete="' + escAttr(l.id) + '">🗑 ' + esc(t('shares.delete')) + '</button>') +
         '</div></div>';
-    }).join('');
+    }).join('') + optFooterHtml('shares', chunk);
+    optArmSentinel('shares');
   }
   async function shareLinkAction(action, id) {
     if (!state.user) return;
@@ -2009,6 +2236,7 @@
       const saved = Object.assign({ id: id }, postData);
       const idx = state.posts.findIndex((p) => p.id === id);
       if (idx >= 0) state.posts[idx] = saved; else state.posts.unshift(saved);
+      optResetChunk('manual');
       state.draft = null; state.editingPost = null; state.draftErrors = [];
       state.selectedPost = saved; state.shareBanner = null; state.view = 'post';
       renderPostDetail(saved, {});
@@ -2194,6 +2422,18 @@
     if (pmLang) pmLang.addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b) setLang(b.getAttribute('data-lang'), true); });
     const pmView = $('#pmViewToggle');
     if (pmView) pmView.addEventListener('click', (e) => { const b = e.target.closest('[data-viewmode]'); if (b) setViewMode(b.getAttribute('data-viewmode')); });
+    const pmOpt = $('#pmOptToggle');
+    if (pmOpt) pmOpt.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-opt-level]'); if (!b) return;
+      if (optForceActive()) { toast(t('opt.lockedToast')); return; }
+      const lv = b.getAttribute('data-opt-level');
+      if (OPT_LEVELS.indexOf(lv) < 0) return;
+      setUserOptLevel(lv);
+      optResetAllChunks();
+      renderOptUI();
+      if (state.access === 'ok') rerenderCurrentView();
+      toast(t('opt.saved', { level: optLevelLabel(lv) }), 'green');
+    });
     const pmPw = $('#pmChangePw'); if (pmPw) pmPw.addEventListener('click', () => { if (profileMenu) profileMenu.hidden = true; openChangePasswordModal(); });
     const pmOut = $('#pmSignOut'); if (pmOut) pmOut.addEventListener('click', () => { if (profileMenu) profileMenu.hidden = true; doSignOut(); });
     const gOut = $('#gateSignOut'); if (gOut) gOut.addEventListener('click', doSignOut);
@@ -2244,6 +2484,8 @@
 
     // delegated clicks: activity post links, shares
     document.addEventListener('click', (e) => {
+      const optMore = e.target.closest('[data-opt-more]');
+      if (optMore) { optLoadMore(optMore.getAttribute('data-opt-more')); return; }
       const openPostBtn = e.target.closest('[data-open-post]');
       if (openPostBtn) { openPost(openPostBtn.getAttribute('data-open-post')); return; }
       const copyShare = e.target.closest('[data-share-copy]');
@@ -2420,6 +2662,7 @@
 
     attachSiteControlListener();
     attachTaxonomyListener();
+    attachOptimizationListener();
     attachAuthListener();
 
     // if a share route exists, try to show it as soon as we know the auth state
@@ -2430,5 +2673,5 @@
   }
 
   // expose internals used by tests / debug
-  window.WM._internals = { t: t, openTrustModal: openTrustModal, openExternalLink: openExternalLink, resolveDomainRule: resolveDomainRule, domainRulePattern: domainRulePattern, parseExternalUrl: parseExternalUrl, renderBody: renderBody, highlightCode: highlightCode, state: state, catLabel: catLabel, shellLabel: shellLabel, taxActiveIds: taxActiveIds, gradeOf: gradeOf, gradeNameOf: gradeNameOf, myGrade: myGrade, postMinGrade: postMinGrade };
+  window.WM._internals = { t: t, openTrustModal: openTrustModal, openExternalLink: openExternalLink, resolveDomainRule: resolveDomainRule, domainRulePattern: domainRulePattern, parseExternalUrl: parseExternalUrl, renderBody: renderBody, highlightCode: highlightCode, state: state, catLabel: catLabel, shellLabel: shellLabel, taxActiveIds: taxActiveIds, gradeOf: gradeOf, gradeNameOf: gradeNameOf, myGrade: myGrade, postMinGrade: postMinGrade, optEffectiveLevel: optEffectiveLevel, optBatchFor: optBatchFor, defaultOptimization: defaultOptimization };
 })();

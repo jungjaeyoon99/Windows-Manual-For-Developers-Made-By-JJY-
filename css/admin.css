@@ -265,3 +265,19 @@ table.xl-tbl th, table.xl-tbl td { padding: 5px 4px; vertical-align: middle; }
 #gradesTable input[type="text"] { padding: 5px 8px; font-size: 12.5px; }
 #gradesTable td { vertical-align: middle; }
 xl-tbl select.xl-in[data-xcol="grade"] { min-width: 112px; width: 112px; }
+
+/* ── Optimization tab (#18021): preset cards + force event ───────────────── */
+.opt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 10px; }
+.opt-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.opt-card h3 { margin: 0; font-size: 14px; color: var(--text-strong); display: flex; align-items: center; gap: 8px; }
+.opt-card .opt-note { font-size: 11.5px; color: var(--muted); }
+.opt-num-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.opt-num-row input { width: 76px; flex: 0 0 auto; }
+.opt-tabhead { display: grid; grid-template-columns: 1fr 76px 76px; gap: 6px; font-size: 11px; color: var(--muted); font-weight: 600; }
+.opt-tabrow { display: grid; grid-template-columns: 1fr 76px 76px; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.opt-tabrow input { width: 76px; }
+.opt-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.opt-status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.opt-kv { background: var(--bg2); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; font-size: 12px; color: var(--muted); word-break: break-word; }
+.opt-kv b { display: block; color: var(--text-strong); font-size: 12.5px; margin-bottom: 2px; }
+@media (max-width: 560px) { .opt-tabhead, .opt-tabrow { grid-template-columns: 1fr 64px 64px; } .opt-tabrow input, .opt-num-row input { width: 64px; } }

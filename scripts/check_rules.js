@@ -339,6 +339,27 @@ function checkFirestoreGrammar(fsRaw) {
   check('logs action grammar allows link.redirect and link.redirect_blocked',
     /d\.action\.matches\('\^\(auth\|post\|code\|share\|link\|admin\|security\)\[\.\]\[a-z_\.\]\+\$'\)/.test(fsRaw));
 
+  // ── 2027-01 #18021: optimization/main (performance presets per level + per-tab batches + admin force event) ──
+  check('optimization/main: public read (docId == main), admin-only validated create/update, admin delete',
+    (function () {
+      const i = fsRaw.indexOf('match /optimization/{docId}');
+      if (i < 0) return false;
+      const blk = fsRaw.slice(i, fsRaw.indexOf('\n    }', i));
+      return /allow get, list: if docId == 'main';/.test(blk)
+        && /allow create, update: if docId == 'main'\s*&& isAdmin\(\)\s*&& validOptimization\(request\.resource\.data\);/.test(blk)
+        && /allow delete: if docId == 'main' && isAdmin\(\);/.test(blk);
+    })());
+  check('validOptimization: exact keys, version 1, defaultLevel enum, 4 preset levels each with per-tab batches',
+    /function validOptimization\(d\)[\s\S]{0,260}d\.keys\(\)\.hasOnly\(optimizationKeys\(\)\)[\s\S]{0,120}d\.version is int && d\.version == 1[\s\S]{0,140}d\.defaultLevel is string && d\.defaultLevel in \['off', 'weak', 'medium', 'strong'\][\s\S]{0,400}validOptLevel\(d\.presets\.get\('off', null\)\)[\s\S]{0,400}validOptLevel\(d\.presets\.get\('strong', null\)\)[\s\S]{0,160}validOptForce\(d\.force\)[\s\S]{0,160}d\.updatedBy == request\.auth\.uid/.test(fsRaw));
+  check('validOptBatch: initial/page ints bounded 1..2000; validOptTabs covers manual/activity/shares; validOptLevel ties it together',
+    /function validOptBatch\(b\)[\s\S]{0,360}b\.initial is int && b\.initial >= 1 && b\.initial <= 2000[\s\S]{0,120}b\.page is int && b\.page >= 1 && b\.page <= 2000/.test(fsRaw) &&
+    /function validOptTabs\(t\)[\s\S]{0,340}validOptBatch\(t\.get\('manual', null\)\)[\s\S]{0,120}validOptBatch\(t\.get\('activity', null\)\)[\s\S]{0,120}validOptBatch\(t\.get\('shares', null\)\)/.test(fsRaw) &&
+    /function validOptLevel\(l\)[\s\S]{0,340}validOptTabs\(l\.tabs\)/.test(fsRaw));
+  check('validOptForce: active bool, mode level|custom, level enum, custom empty for level mode / full level for custom, message <= 200',
+    /function validOptForce\(f\)[\s\S]{0,300}f\.active is bool[\s\S]{0,120}f\.mode is string && f\.mode in \['level', 'custom'\][\s\S]{0,120}f\.level is string && f\.level in \['off', 'weak', 'medium', 'strong'\][\s\S]{0,260}f\.mode == 'custom' && validOptLevel\(f\.custom\)[\s\S]{0,140}f\.mode == 'level' && f\.custom\.keys\(\)\.size\(\) == 0[\s\S]{0,260}f\.message is string && f\.message\.size\(\) <= 200/.test(fsRaw));
+  check('optimization is not part of the Console-only/locked set (no delete-lock, admin delete allowed)',
+    /match\s+\/optimization\/\{docId\}\s*\{[\s\S]*?allow\s+delete:\s*if\s+docId == 'main' && isAdmin\(\);/.test(fsRaw));
+
   check('query analyzer: zero resource.data.get(...) / != / negated resource conditions in ALL allow list (and read) rules',
     analyzeListRuleAst(engine.getRuleAst()).length === 0, JSON.stringify(analyzeListRuleAst(engine.getRuleAst()).slice(0, 5)));
   check('shareLinks list: direct resource.data.creatorUid == request.auth.uid (no Map.get)',
@@ -1625,6 +1646,23 @@ function runQueryProofSimulation(fsEngine) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
+   optimization/main fixture (shared by the admin sweep + optimization simulation)
+   ═══════════════════════════════════════════════════════════════════════ */
+function mkOptDoc(uid, now, extra) {
+  const b = (i, p) => ({ initial: i, page: p });
+  const lv = (i, p, ti, tp) => ({ initial: i, page: p, tabs: { manual: b(i, p), activity: b(ti || i, tp || p), shares: b(ti || i, tp || p) } });
+  const base = {
+    version: 1,
+    defaultLevel: 'medium',
+    presets: { off: lv(1000, 1000), weak: lv(120, 60, 80, 40), medium: lv(30, 20, 20, 15), strong: lv(12, 8, 8, 6) },
+    force: { active: false, mode: 'level', level: 'medium', custom: {}, startedAt: 0, endedAt: 0, by: '', message: '' },
+    updatedAt: now || Date.now(),
+    updatedBy: uid || 'uid-admin',
+  };
+  return Object.assign(base, extra || {});
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
    Admin full-access sweep (#17778): every collection x get/list/create/update/delete
    under the harshest global state (readOnly + lockdown + zero dailyShareLimit + crippled
    admin profile). Non-admin rules stay harsh in the same fixture.
@@ -1664,6 +1702,7 @@ function runAdminAccessSweep(fsEngine) {
   const mkDomainRule = (host, scope, policy, extra) => Object.assign({ host: host, policy: policy, scope: scope, note: '', deleted: false, addedAt: NOWA, addedBy: 'uid-admin', deletedAt: 0, deletedBy: '' }, extra || {});
   const mkRedirectRow = (extra) => Object.assign({ postId: 'p1', postTitle: 'Title', url: 'https://example.com/page', host: 'example.com', linkKind: 'tool', linkLabel: 'Tool', trusted: true, blocked: false, policy: 'trusted', redirectMode: 'direct', matchedRule: 'example.com__exact', redirectedAt: NOWA, userAgent: 'UA', cookieId: 'cookie-abc-12345' }, extra || {});
   D['trustedDomains/main/hosts/example.com__exact'] = mkDomainRule('example.com', 'exact', 'trusted');
+  D['optimization/main'] = mkOptDoc('uid-admin', NOWA);
   D['users/uid-user/activity_redirects/a-redir'] = mkRedirectRow();
   D['shareQuota/uid-user/days/' + TODAYA] = { count: 5 };
   D['shareLinks/sh_active_0001'] = mkLink('uid-user', { clickCount: 3 });
@@ -1698,6 +1737,7 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin get users/uid-user/activity_views/a-view allowed', aget('users/uid-user/activity_views/a-view'), true);
   expect('admin get trustedDomains/main/hosts/example.com__exact allowed', aget('trustedDomains/main/hosts/example.com__exact'), true);
   expect('admin get users/uid-user/activity_redirects/a-redir allowed', aget('users/uid-user/activity_redirects/a-redir'), true);
+  expect('admin get optimization/main allowed', aget('optimization/main'), true);
 
   // ── LIST (query-proof): admin unfiltered list is provable on every list collection ──
   expect('admin list posts (no filter) allowed', alist('posts'), true);
@@ -1731,6 +1771,7 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin create gradeNames/main allowed', acreate('gradeNames/main', gnames('uid-admin'), (() => { const dd = clone(D); delete dd['gradeNames/main']; return dd; })()), true);
   expect('admin create own admin log allowed', acreate('logs/a-new-log', mkLog('uid-admin', EMAILS['uid-admin'], 'admin', 'admin.lockdown')), true);
   expect('admin create siteControl/state allowed (fresh project)', acreate('siteControl/state', ctl(), (() => { const dd = clone(D); delete dd['siteControl/state']; return dd; })()), true);
+  expect('admin create optimization/main allowed (fresh project, harsh state)', acreate('optimization/main', mkOptDoc('uid-admin', NOWA), (() => { const dd = clone(D); delete dd['optimization/main']; return dd; })()), true);
 
   // ── UPDATE: every updateable collection accepts an admin update under the harshest state ──
   expect('admin update any post content allowed', aupdate('posts/p3-other', edit(D['posts/p3-other'], { title_en: 'Admin sweep', updatedAt: NOWA })), true);
@@ -1746,6 +1787,7 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin update activity_views soft-delete allowed', aupdate('users/uid-user/activity_views/a-view', edit(D['users/uid-user/activity_views/a-view'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
   expect('admin update domain rule policy allowed', aupdate('trustedDomains/main/hosts/example.com__exact', mkDomainRule('example.com', 'exact', 'blocked')), true);
   expect('admin update redirect row soft-delete allowed', aupdate('users/uid-user/activity_redirects/a-redir', edit(D['users/uid-user/activity_redirects/a-redir'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
+  expect('admin update optimization/main allowed (force event on, harsh state)', aupdate('optimization/main', mkOptDoc('uid-admin', NOWA + 1, { force: { active: true, mode: 'level', level: 'strong', custom: {}, startedAt: NOWA, endedAt: 0, by: 'uid-admin', message: 'Exam week' } })), true);
 
   // ── DELETE: admin hard delete on every deletable collection ──
   expect('admin delete post allowed', adel('posts/a-g10-del'), true);
@@ -1760,6 +1802,7 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin delete activity_views allowed', adel('users/uid-user/activity_views/a-view'), true);
   expect('admin delete domain rule allowed', adel('trustedDomains/main/hosts/example.com__exact'), true);
   expect('admin delete redirect row allowed', adel('users/uid-user/activity_redirects/a-redir'), true);
+  expect('admin delete optimization/main allowed', adel('optimization/main'), true);
 
   // ── documented immutable / Console-only exceptions (must stay closed even for admin) ──
   expect('EXCEPTION: roles remain Console-only (admin create denied)', acreate('roles/uid-user', { role: 'admin' }), false);
@@ -1784,6 +1827,101 @@ function runAdminAccessSweep(fsEngine) {
   check('harsh: grade-2 user create admin_override redirect row DENIED', fsEngine.checkCreate('users/uid-g2/activity_redirects/x-override', mkRedirectRow({ redirectMode: 'admin_override', trusted: false, blocked: true, policy: 'blocked', matchedRule: 'example.com__exact' }), ctx('g2')).allowed === false);
   check('harsh: subadmin reads user activity_redirects DENIED', fsEngine.checkListQuery('users/uid-g2/activity_redirects', [], ctx('subadmin')).allowed === false);
   check('harsh: anon lists trustedDomains DENIED', fsEngine.checkListQuery('trustedDomains/main/hosts', [], { auth: null, now: NOWA, docs: D }).allowed === false);
+  check('harsh: grade-2 user update optimization/main DENIED', fsEngine.checkUpdate('optimization/main', D['optimization/main'], mkOptDoc('uid-g2', NOWA + 1), ctx('g2')).allowed === false);
+  check('harsh: subadmin update optimization/main DENIED', fsEngine.checkUpdate('optimization/main', D['optimization/main'], mkOptDoc('uid-sub', NOWA + 1), ctx('subadmin')).allowed === false);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   optimization/main (#18021): public read; admin-only validated write; harsh invalid shapes
+   ═══════════════════════════════════════════════════════════════════════ */
+function runOptimizationSimulation(fsEngine) {
+  setGroup('fs:optimization');
+  const NOWO = Date.now();
+  const BASE = buildFsSeed().docs;
+  const D = clone(BASE);
+  D['optimization/main'] = mkOptDoc('uid-admin', NOWO);
+  D['optimization/other'] = mkOptDoc('uid-admin', NOWO);
+  const AUTH = {
+    anon: null,
+    admin: { uid: 'uid-admin', token: { email: EMAILS['uid-admin'] } },
+    subadmin: { uid: 'uid-sub', token: { email: EMAILS['uid-sub'] } },
+    user: { uid: 'uid-user', token: { email: EMAILS['uid-user'] } },
+    pending: { uid: 'uid-pending', token: { email: EMAILS['uid-pending'] } },
+  };
+  const ctx = (roleKey, docs) => ({ auth: AUTH[roleKey], now: NOWO, docs: docs || D });
+  const get = (roleKey, p, docs) => fsEngine.checkGet(p, ctx(roleKey, docs)).allowed;
+  const create = (roleKey, p, data, docs) => fsEngine.checkCreate(p, data, ctx(roleKey, docs)).allowed;
+  const update = (roleKey, p, after, docs) => { const dd = docs || D; return fsEngine.checkUpdate(p, dd[p], after, ctx(roleKey, dd)).allowed; };
+  const del = (roleKey, p, docs) => { const dd = docs || D; return fsEngine.checkDelete(p, dd[p], ctx(roleKey, dd)).allowed; };
+  const expect = (name, actual, expected) => check(name, actual === expected, 'expected ' + expected + ' got ' + actual);
+  const noMain = () => { const dd = clone(D); delete dd['optimization/main']; return dd; };
+  const withPresets = (patch) => { const d = mkOptDoc('uid-admin', NOWO); Object.assign(d.presets, patch); return d; };
+  const withForce = (force) => mkOptDoc('uid-admin', NOWO, { force: Object.assign(mkOptDoc('uid-admin', NOWO).force, force) });
+
+  // ── public read (works signed out; any signed-in role incl. pending) ──
+  expect('anon get optimization/main allowed (public read)', get('anon', 'optimization/main'), true);
+  expect('plain user get optimization/main allowed', get('user', 'optimization/main'), true);
+  expect('subadmin get optimization/main allowed', get('subadmin', 'optimization/main'), true);
+  expect('pending get optimization/main allowed', get('pending', 'optimization/main'), true);
+  expect('admin get optimization/main allowed', get('admin', 'optimization/main'), true);
+  expect('anon get optimization/other DENIED (only docId main is readable)', get('anon', 'optimization/other'), false);
+
+  // ── admin create / update / delete with the exact valid shape ──
+  expect('admin create optimization/main (valid shape, fresh project) allowed', create('admin', 'optimization/main', mkOptDoc('uid-admin', NOWO), noMain()), true);
+  expect('admin update optimization/main (valid shape) allowed', update('admin', 'optimization/main', mkOptDoc('uid-admin', NOWO + 1, { defaultLevel: 'strong' })), true);
+  expect('admin update force event ON preset level allowed', update('admin', 'optimization/main', withForce({ active: true, mode: 'level', level: 'strong', startedAt: NOWO, message: 'Exam week' })), true);
+  expect('admin update force event ON custom values allowed', update('admin', 'optimization/main', withForce({ active: true, mode: 'custom', custom: { initial: 5, page: 3, tabs: { manual: { initial: 5, page: 3 }, activity: { initial: 4, page: 2 }, shares: { initial: 4, page: 2 } } }, startedAt: NOWO })), true);
+  expect('admin update force event OFF (endedAt set) allowed', update('admin', 'optimization/main', withForce({ active: false, endedAt: NOWO })), true);
+  expect('admin update preset bounds 1 and 2000 allowed', update('admin', 'optimization/main', withPresets({ weak: { initial: 1, page: 1, tabs: { manual: { initial: 1, page: 1 }, activity: { initial: 1, page: 1 }, shares: { initial: 1, page: 1 } } }, strong: { initial: 2000, page: 2000, tabs: { manual: { initial: 2000, page: 2000 }, activity: { initial: 2000, page: 2000 }, shares: { initial: 2000, page: 2000 } } } })), true);
+  expect('admin delete optimization/main allowed', del('admin', 'optimization/main'), true);
+  expect('admin create optimization/other DENIED (docId must be main)', create('admin', 'optimization/other2', mkOptDoc('uid-admin', NOWO)), false);
+
+  // ── non-admin writes are all denied ──
+  const validNew = mkOptDoc('uid-user', NOWO);
+  expect('plain user create optimization/main DENIED', create('user', 'optimization/main', validNew, noMain()), false);
+  expect('plain user update optimization/main DENIED', update('user', 'optimization/main', mkOptDoc('uid-user', NOWO + 1)), false);
+  expect('plain user delete optimization/main DENIED', del('user', 'optimization/main'), false);
+  expect('subadmin create optimization/main DENIED', create('subadmin', 'optimization/main', mkOptDoc('uid-sub', NOWO), noMain()), false);
+  expect('subadmin update optimization/main DENIED', update('subadmin', 'optimization/main', mkOptDoc('uid-sub', NOWO + 1)), false);
+  expect('subadmin delete optimization/main DENIED', del('subadmin', 'optimization/main'), false);
+  expect('pending create optimization/main DENIED', create('pending', 'optimization/main', mkOptDoc('uid-pending', NOWO), noMain()), false);
+  expect('anon create optimization/main DENIED', create('anon', 'optimization/main', mkOptDoc('uid-admin', NOWO), noMain()), false);
+  expect('anon delete optimization/main DENIED', del('anon', 'optimization/main'), false);
+
+  // ── invalid shapes (admin) are denied ──
+  const bad = (name, doc) => expect('admin invalid write DENIED — ' + name, update('admin', 'optimization/main', doc), false);
+  bad('missing force key', (() => { const d = mkOptDoc('uid-admin', NOWO); delete d.force; return d; })());
+  bad('missing presets key', (() => { const d = mkOptDoc('uid-admin', NOWO); delete d.presets; return d; })());
+  bad('extra top-level key', mkOptDoc('uid-admin', NOWO, { extra: true }));
+  bad('version 2', mkOptDoc('uid-admin', NOWO, { version: 2 }));
+  bad('defaultLevel not in enum', mkOptDoc('uid-admin', NOWO, { defaultLevel: 'turbo' }));
+  bad('presets missing strong', (() => { const d = mkOptDoc('uid-admin', NOWO); delete d.presets.strong; return d; })());
+  bad('presets extra level', (() => { const d = mkOptDoc('uid-admin', NOWO); d.presets.ultra = clone(d.presets.strong); return d; })());
+  bad('preset initial 0', withPresets({ medium: { initial: 0, page: 20, tabs: mkOptDoc('uid-admin', NOWO).presets.medium.tabs } }));
+  bad('preset initial 2001', withPresets({ medium: { initial: 2001, page: 20, tabs: mkOptDoc('uid-admin', NOWO).presets.medium.tabs } }));
+  bad('preset page 0', withPresets({ medium: { initial: 30, page: 0, tabs: mkOptDoc('uid-admin', NOWO).presets.medium.tabs } }));
+  bad('preset initial string', withPresets({ medium: { initial: '30', page: 20, tabs: mkOptDoc('uid-admin', NOWO).presets.medium.tabs } }));
+  bad('preset initial float', withPresets({ medium: { initial: 30.5, page: 20, tabs: mkOptDoc('uid-admin', NOWO).presets.medium.tabs } }));
+  bad('preset level missing tabs', withPresets({ medium: { initial: 30, page: 20 } }));
+  bad('preset tabs missing shares', withPresets({ medium: { initial: 30, page: 20, tabs: { manual: { initial: 30, page: 20 }, activity: { initial: 20, page: 15 } } } }));
+  bad('preset tabs extra key', withPresets({ medium: { initial: 30, page: 20, tabs: { manual: { initial: 30, page: 20 }, activity: { initial: 20, page: 15 }, shares: { initial: 20, page: 15 }, admin: { initial: 20, page: 15 } } } }));
+  bad('preset tab page 2001', withPresets({ medium: { initial: 30, page: 20, tabs: { manual: { initial: 30, page: 2001 }, activity: { initial: 20, page: 15 }, shares: { initial: 20, page: 15 } } } }));
+  bad('preset tab extra key', withPresets({ medium: { initial: 30, page: 20, tabs: { manual: { initial: 30, page: 20, extra: 1 }, activity: { initial: 20, page: 15 }, shares: { initial: 20, page: 15 } } } }));
+  bad('force missing message', (() => { const d = mkOptDoc('uid-admin', NOWO); delete d.force.message; return d; })());
+  bad('force extra key', withForce({ extra: 1 }));
+  bad('force active not bool', withForce({ active: 'yes' }));
+  bad('force mode bad enum', withForce({ mode: 'preset' }));
+  bad('force level bad enum', withForce({ level: 'turbo' }));
+  bad('force message 201 chars', withForce({ message: 'x'.repeat(201) }));
+  bad('force by 129 chars', withForce({ by: 'u'.repeat(129) }));
+  bad('force custom mode with empty custom map', withForce({ mode: 'custom', custom: {} }));
+  bad('force level mode with non-empty custom map', withForce({ mode: 'level', custom: { initial: 5, page: 3, tabs: { manual: { initial: 5, page: 3 }, activity: { initial: 4, page: 2 }, shares: { initial: 4, page: 2 } } } }));
+  bad('force custom values out of range', withForce({ mode: 'custom', custom: { initial: 0, page: 3, tabs: { manual: { initial: 5, page: 3 }, activity: { initial: 4, page: 2 }, shares: { initial: 4, page: 2 } } } }));
+  bad('updatedBy not own uid', mkOptDoc('uid-admin2', NOWO));
+  bad('updatedAt 0', mkOptDoc('uid-admin', 0, { updatedAt: 0 }));
+  bad('updatedAt far future', mkOptDoc('uid-admin', NOWO, { updatedAt: NOWO + 600000 }));
+  expect('admin create invalid shape DENIED', create('admin', 'optimization/main', mkOptDoc('uid-admin', NOWO, { version: 9 }), noMain()), false);
+  expect('admin delete optimization/other DENIED (docId-scoped delete, only main)', del('admin', 'optimization/other'), false);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -1797,7 +1935,7 @@ function main() {
   try { fsRaw = fs.readFileSync(FS_PATH, 'utf8'); } catch (e) { console.log('!! cannot read Firestore rules: ' + e.message); }
 
   const fsInfo = checkFirestoreGrammar(fsRaw);
-  if (fsInfo.engine) { runFsSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); runQueryProofSimulation(fsInfo.engine); runAdminAccessSweep(fsInfo.engine); }
+  if (fsInfo.engine) { runFsSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); runQueryProofSimulation(fsInfo.engine); runAdminAccessSweep(fsInfo.engine); runOptimizationSimulation(fsInfo.engine); }
 
   console.log('\n── Results by group ──');
   Object.keys(groups).forEach((g) => {

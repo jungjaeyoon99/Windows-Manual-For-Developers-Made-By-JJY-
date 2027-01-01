@@ -48,6 +48,15 @@
           <button data-viewmode="mobile" class="pm-opt" data-i18n="profile.viewMobile">Mobile</button>
         </div>
       </div>
+      <div class="pm-group">
+        <div class="pm-label"><span data-i18n="profile.performance">Performance</span> <span class="pm-opt-lock" id="pmOptLock" hidden>🔒</span></div>
+        <div class="pm-toggle pm-toggle-4" id="pmOptToggle">
+          <button data-opt-level="off" class="pm-opt" data-i18n="opt.off">Off</button>
+          <button data-opt-level="weak" class="pm-opt" data-i18n="opt.weak">Weak</button>
+          <button data-opt-level="medium" class="pm-opt" data-i18n="opt.medium">Medium</button>
+          <button data-opt-level="strong" class="pm-opt" data-i18n="opt.strong">Strong</button>
+        </div>
+      </div>
       <button class="pm-item danger" id="pmSignOut" data-i18n="profile.signOut">Sign Out</button>
     </div>
   </div>
@@ -55,6 +64,7 @@
 
 <div id="bannerReadOnly" class="banner banner-warn" hidden></div>
 <div id="bannerLockdown" class="banner banner-danger" hidden></div>
+<div id="optNotice" class="opt-notice" hidden></div>
 
 <main id="app" class="app-shell mn-shell">
 
@@ -133,6 +143,7 @@
     <div class="filter-row scroll-x" id="filterCategory"></div>
     <div class="filter-row scroll-x" id="filterShell"></div>
     <div id="postGrid" class="post-grid"></div>
+    <div id="manualOptFoot"></div>
     <div id="manualError" class="empty-state error-state" hidden role="alert">
       <div class="empty-icon">⚠️</div>
       <h3 id="manualErrorTitle"></h3>

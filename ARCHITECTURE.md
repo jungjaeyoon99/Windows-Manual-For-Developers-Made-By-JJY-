@@ -18,6 +18,7 @@ document below is a single source of truth.
 | `users/{uid}` | Merged profile + approval state: `email`, `displayName`, `status` (`pending` \| `approved` \| `rejected`), `lang` (`en` \| `ko`), `restrictions` (`canCreate`, `canShare`, `canEditOwn`, `banned`, `timeoutUntil`), **`grade`** (optional: regular users only, int 1–8, missing = 1; staff are role-derived 10/9), `createdAt`, `lastSeenAt`, `lastUserAgent`, `approvedBy`, `approvedAt`. |
 | `gradeNames/main` | Admin-editable display names for the 10 grades: `{ names: { "1": { en, ko }, … "10": { en, ko } }, updatedAt, updatedBy }`. Signed-in read, admin-only validated write (`validGradeNames`: exactly 10 keys, each `{en, ko}` strings ≤ 40 chars, fresh `updatedAt`, `updatedBy == auth.uid`). Missing/empty names fall back to EN `Grade N` / `Admin` / `Sub-admin` and KO `N등급` / `관리자` / `부관리자`. |
 | `siteControl/state` | Publicly readable site flags: `readOnly`, `lockdown`, `autoApproveSignup`, `dailyShareLimit` (0–100), `maintenanceMessage`, `updatedAt`, `updatedBy`. Admin-only write. |
+| `optimization/main` | **Website Optimization (#18021)** — public-read performance config: `{ version: 1, defaultLevel: "off" \| "weak" \| "medium" \| "strong", presets: { off \| weak \| medium \| strong: { initial, page, tabs: { manual \| activity \| shares: { initial, page } } } }, force: { active, mode: "level" \| "custom", level, custom, startedAt, endedAt, by, message }, updatedAt, updatedBy }`. All `initial`/`page` values are ints 1–2000. `force.custom` is `{}` when `mode == "level"` and a full level object when `mode == "custom"`. Public `get` (`docId == "main"`), admin-only validated `create/update` (`validOptimization` → `validOptLevel` × 4 → `validOptTabs` → `validOptBatch`, plus `validOptForce`), admin-only `delete`. |
 | `taxonomy/main/categories/{id}` | Admin-managed categories (`{ en, ko, order, deleted, updatedAt, updatedBy }`). Public read, admin-only write, strict validation. Built-in defaults (bcd, recovery, system, tools, compare, general) are the fallback only while no doc exists for that id. Admin-created categories join the same collection — e.g. `educational-institution` (`{ en: "Educational institution", ko: "교육 기관", order: 6, deleted: false }`) is required in Firestore for the 61 school & academy seed posts to be valid for non-admin editors (admin bypasses validation). |
 | `taxonomy/main/shells/{id}` | Admin-managed shell types (same shape; built-in fallback: cmd, powershell, both, tool). Soft-remove = `deleted: true` (doc kept, restorable). |
 | `shareQuota/{uid}/days/{YYYY-MM-DD}` | `{ count }` — daily share-link counter per user. Owner atomic `+1` only, capped at `siteControl/state.dailyShareLimit` for plain users; `admin` and `subadmin` are unlimited (count still tracked). |
@@ -267,7 +268,14 @@ scripts/              local verification tooling (rules simulation + Playwright 
   form (Action Allow/Block, Scope Host only / Subdomains only / Host + subdomains), filter pills
   All/Allow/Block + scope + Live/Deleted/All + search, policy switch, scope change, soft Remove /
   Restore / re-auth Hard delete; logs `admin.domain_add`, `admin.domain_policy_update`,
-  `admin.domain_soft_delete`, `admin.domain_restore`, `admin.domain_hard_delete`). **Bulk operations everywhere need admin re-auth
+  `admin.domain_soft_delete`, `admin.domain_restore`, `admin.domain_hard_delete`), **Optimization**
+  (`#sec=optimization` — 14th tab, admin only: status card, 4 preset cards with per-tab batch inputs,
+  default level for new users, force event form (preset level or custom values + message), Apply force /
+  Stop force / Save presets / Reset to defaults / Discard; **every write requires admin re-auth** via
+  the password modal and logs `admin.optimization_save`, `admin.optimization_force_start`,
+  `admin.optimization_force_stop`, `admin.optimization_reset` — categorised under Settings in Audit
+  Logs; sub-admins never see the tab, get Access denied on `#sec=optimization`, and rules deny writes).
+  **Bulk operations everywhere need admin re-auth
   (#17618):** Users & Approvals (bulk grade/approve/reject/pending), Posts Moderation
   (checkbox column, per-row and bulk visibility grade 1–10, bulk soft delete, Backfill missing
   minGrade → 1), Trash & Hard Delete (bulk restore / visibility grade / hard delete) and
@@ -289,6 +297,48 @@ scripts/              local verification tooling (rules simulation + Playwright 
   writes `status: "approved"`, `approvedBy = own uid`, `approvedAt`, and logs
   `admin.self_approve`. The Users table and Permissions panel show `Approved by` (with
   `(self)` when `approvedBy == uid`).
+
+### Website optimization — progressive loading, presets, admin force (#18021)
+
+`optimization/main` is read on boot by `js/app.js` through an `onSnapshot` listener (public read, so
+signed-out visitors get the same values). A missing doc or a denied read falls back to the built-in
+defaults, so chunking never breaks the manual.
+
+- **Defaults** (`defaultOptimization()` in `js/app.js`, mirrored in `js/admin.js` Reset): `defaultLevel:
+  "medium"`; presets — off 1000/1000 (all tabs 1000/1000), weak 120/60 (manual 120/60 · activity
+  80/40 · shares 80/40), medium 30/20 (manual 30/20 · activity 20/15 · shares 20/15), strong 12/8
+  (manual 12/8 · activity 8/6 · shares 8/6). `off` means “render everything at once” regardless of its
+  numbers.
+- **Effective level** = `force.active ? (force.mode === 'custom' ? custom : force.level) :
+  (localStorage['wm_opt_level'] || defaultLevel)`. When a force event is active the profile-menu
+  selector is disabled/locked, the notice pill reads “🔒 Administrator has forced performance to …”
+  plus the admin message, and when it ends the user's own stored choice returns.
+- **Chunked rendering** (`optSlice` / `optFooterHtml` / `optArmSentinel` / `optLoadMore`): Manual
+  (`#postGrid` + `#manualOptFoot`), My Activity (`#activityRoot`, all 3 sub-tabs) and Shares
+  (`#sharesRoot`) render only the first `initial` items of the *filtered* list and append the next
+  `page` items when the sentinel below the list intersects the viewport (IntersectionObserver,
+  `rootMargin: 0px`) or when the fallback **Load more** button is clicked. A subtle counter shows
+  `Showing N of M` / `Showing all M`. Each view keeps its own chunk state
+  (`state.optChunk.{manual,activity,shares}` keyed by level + batch + filter signature), so a
+  search/category/shell change resets to the first chunk of the new results and create/edit/delete
+  reset the Manual chunk. Search and filters always evaluate every loaded post before chunking.
+- **Per-tab batches**: `presets[level].tabs.{manual,activity,shares}` (and `force.custom.tabs` when
+  forced custom) override the level-wide `initial`/`page`; `optEffectiveLevel`/`optBatchFor` are
+  exposed on `window.WM._internals` for debugging/tests.
+- **Admin writes**: `js/admin.js` `adminOptAction('save' | 'force-start' | 'force-stop' | 'reset')`
+  validates the draft client-side (ints 1–2000, enum checks, message ≤ 200) and then opens the shared
+  `openBulkReauth` password modal; nothing is written until `reauthenticateWithCredential` succeeds.
+  The payload is always a complete validated `optimization/main` doc (`updatedBy == own uid`,
+  fresh `updatedAt`, `version: 1`). Saving presets keeps the live `force` map untouched; stopping a
+  force keeps its level/custom/message and only sets `active: false` + `endedAt`.
+- **Audit logs**: `admin.optimization_save`, `admin.optimization_force_start`,
+  `admin.optimization_force_stop`, `admin.optimization_reset` (`targetType: "optimization"`,
+  `targetId: "main"`); `auditCategoryOf` maps `admin.optimization_*` to **Settings**.
+- **Tests**: `scripts/check_rules.js` group `fs:optimization` (public read, admin create/update/delete,
+  non-admin denials, 30+ invalid-shape denials) + `fs:admin_sweep` optimization entries; Playwright
+  groups `user:optimization_scroll`, `user:optimization_selector`, `admin:optimization_force`,
+  `admin:optimization_edit`. The E2E seed sets `optimization/main.defaultLevel: "off"` so the older
+  suites still expect every post rendered at once; the optimization groups switch the doc explicitly.
 
 ### External link policy (Domains) + redirect activity (#17825/#17837/#17848)
 

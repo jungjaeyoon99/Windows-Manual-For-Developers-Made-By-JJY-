@@ -161,6 +161,37 @@ def mk_restrictions(**kw):
     return d
 
 
+def opt_batch(i, p):
+    return {"initial": i, "page": p}
+
+
+def default_opt_presets():
+    def lv(i, p, mi, mp, ai, ap, si, sp):
+        return {"initial": i, "page": p, "tabs": {"manual": opt_batch(mi, mp), "activity": opt_batch(ai, ap), "shares": opt_batch(si, sp)}}
+    return {
+        "off": lv(1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000),
+        "weak": lv(120, 60, 120, 60, 80, 40, 80, 40),
+        "medium": lv(30, 20, 30, 20, 20, 15, 20, 15),
+        "strong": lv(12, 8, 12, 8, 8, 6, 8, 6),
+    }
+
+
+def mk_force(active=False, mode="level", level="medium", custom=None, started=0, ended=0, by="", message=""):
+    return {"active": active, "mode": mode, "level": level, "custom": custom if custom is not None else {},
+            "startedAt": started, "endedAt": ended, "by": by, "message": message}
+
+
+def mk_optimization_doc(default_level="off", presets=None, force=None, updated_by="uid-admin", updated_at=None, version=1):
+    return {
+        "version": version,
+        "defaultLevel": default_level,
+        "presets": presets or default_opt_presets(),
+        "force": force or mk_force(),
+        "updatedAt": updated_at if updated_at is not None else T0,
+        "updatedBy": updated_by,
+    }
+
+
 def build_seed(include_admin_share=False):
     now = int(time.time() * 1000)
     t0 = now - 3 * 24 * 3600 * 1000
@@ -171,6 +202,9 @@ def build_seed(include_admin_share=False):
         "roles/uid-admin2": {"role": "admin"},
         "roles/uid-sub": {"role": "subadmin"},
         "siteControl/state": {"readOnly": False, "lockdown": False, "autoApproveSignup": False, "dailyShareLimit": 3, "maintenanceMessage": "", "updatedAt": t0, "updatedBy": "uid-admin"},
+        # Optimization config: existing suites set the default level Off so every post renders at once;
+        # the optimization E2E groups switch to medium / strong / forced docs explicitly.
+        "optimization/main": mk_optimization_doc(default_level="off", updated_at=t0),
     }
     for uid, email in EMAILS.items():
         status = "approved"
@@ -1598,7 +1632,7 @@ def run_admin(browser):
     page.wait_for_selector("#adminApp", state="visible")
     page.wait_for_selector(".stat-grid .stat-card")
     nav_vis = page.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => !e.hidden).map(e => e.getAttribute('data-sec'))")
-    C.check("admin sees all 13 sidebar tabs (Activity/Audit split + Grades + Domains)", nav_vis == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy", "grades", "domains"], str(nav_vis))
+    C.check("admin sees all 14 sidebar tabs (Activity/Audit split + Grades + Domains + Optimization)", nav_vis == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy", "grades", "domains", "optimization"], str(nav_vis))
     fit = page.evaluate("""() => {
       const nav = document.getElementById('sideNav');
       const items = Array.from(document.querySelectorAll('#sideNav .side-item')).map(e => e.getBoundingClientRect());
@@ -1608,8 +1642,8 @@ def run_admin(browser):
         lastBottom: Math.max(...items.map(r => r.bottom)), footTop: foot.top, footBottom: foot.bottom,
         sideBottom: side.bottom, vh: window.innerHeight, navOverflow: getComputedStyle(nav).overflowY };
     }""")
-    C.check("sidebar 13 tabs fit 1280x800 without clipping (no scroll, last tab above the side-foot)",
-            fit["count"] == 13 and fit["navScroll"] <= fit["navClient"] + 1 and fit["lastBottom"] <= fit["footTop"] + 1 and fit["footBottom"] <= fit["vh"] + 1, json.dumps(fit))
+    C.check("sidebar 14 tabs fit 1280x800 without clipping (no scroll, last tab above the side-foot)",
+            fit["count"] == 14 and fit["navScroll"] <= fit["navClient"] + 1 and fit["lastBottom"] <= fit["footTop"] + 1 and fit["footBottom"] <= fit["vh"] + 1, json.dumps(fit))
     C.check("overview shows 8 stat cards", page.eval_on_selector_all(".stat-grid .stat-card", "els => els.length") == 8)
     page.wait_for_timeout(3000)
     page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin.png"))
@@ -2856,9 +2890,9 @@ def run_admin_unrestricted_e2e(browser):
         count: items.length, secs: items.map(e => e.getAttribute('data-sec')), navH: nav.getBoundingClientRect().height,
         itemH: items[0].getBoundingClientRect().height, pageOverflow: document.documentElement.scrollWidth > window.innerWidth + 1 };
     }""")
-    C.check("mobile 390x844: admin sidebar becomes a full-width horizontal tab strip with all 13 tabs",
-            mob["sidebarW"] <= 390 and mob["dir"] == "row" and mob["ox"] == "auto" and mob["count"] == 13 and
-            mob["secs"] == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy", "grades", "domains"] and not mob["pageOverflow"], json.dumps(mob))
+    C.check("mobile 390x844: admin sidebar becomes a full-width horizontal tab strip with all 14 tabs",
+            mob["sidebarW"] <= 390 and mob["dir"] == "row" and mob["ox"] == "auto" and mob["count"] == 14 and
+            mob["secs"] == ["overview", "users", "permissions", "posts", "shares", "sitecontrol", "activity", "audit", "trash", "seed", "taxonomy", "grades", "domains", "optimization"] and not mob["pageOverflow"], json.dumps(mob))
     C.check("mobile 390x844: tab strip is one row of 44px+ tap targets, no vertical clipping",
             mob["itemH"] >= 44 and mob["navH"] <= 90, json.dumps(mob))
     p9.evaluate("() => { const b = document.querySelector('#sideNav [data-sec=\"audit\"]'); b.click(); }")
@@ -4967,6 +5001,485 @@ def run_api_portal_e2e(browser):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# Website optimization (#18021): progressive chunked loading, per-user presets,
+# admin force event + presets editor, all admin writes gated by re-auth
+# ═══════════════════════════════════════════════════════════════════════════
+def grid_ids(page):
+    return page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+
+
+def logs_with_action(page, action):
+    return [d for p, d in fs_dump(page).items() if p.startswith("logs/") and d.get("action") == action]
+
+
+def opt_seed_medium(with_activity=False):
+    seed = build_seed()
+    seed["fs"]["optimization/main"] = mk_optimization_doc(default_level="medium")
+    if with_activity:
+        fs = seed["fs"]
+        for i in range(25):
+            k = i + 1
+            fs["users/uid-user/activity_codes/opt-code-%02d" % k] = {
+                "postId": "user-owned-post", "postTitle": "My test note", "code": "echo hello %d" % k, "shell": "cmd",
+                "recoveryOption": "none", "recoveryCode": "", "copiedAt": T0 + k * 1000,
+                "userAgent": "Mozilla/5.0 seed", "cookieId": "vid_seed_opt_0001",
+            }
+            fs["users/uid-user/activity_views/opt-view-%02d" % k] = {
+                "postId": "user-owned-post", "postTitle": "My test note", "shareId": "", "viewedAt": T0 + k * 1000,
+                "userAgent": "Mozilla/5.0 seed", "cookieId": "vid_seed_opt_0001",
+            }
+        for i in range(18):
+            k = i + 1
+            fs["users/uid-user/activity_redirects/opt-redir-%02d" % k] = {
+                "postId": "user-owned-post", "postTitle": "My test note", "url": "https://example.com/p%d" % k,
+                "host": "example.com", "linkKind": "tool", "linkLabel": "Tool %d" % k, "trusted": False, "blocked": False,
+                "policy": "", "redirectMode": "confirmed", "matchedRule": "", "redirectedAt": T0 + k * 1000,
+                "userAgent": "Mozilla/5.0 seed", "cookieId": "vid_seed_opt_0001",
+            }
+        for i in range(22):
+            k = i + 1
+            fs["shareLinks/sh_opt_%04d" % k] = {
+                "creatorUid": "uid-user", "postId": "user-owned-post", "createdAt": T0 + k * 1000,
+                "deleted": False, "deletedAt": 0, "deletedBy": "", "clickCount": k, "quotaDate": today_str(),
+            }
+    return seed
+
+
+def run_optimization_scroll_e2e(browser):
+    C.set_group("user:optimization_scroll")
+    seed = opt_seed_medium(with_activity=True)
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-user")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#postGrid .post-card")
+    page.wait_for_timeout(150)
+    ids = grid_ids(page)
+    C.check("medium preset: only the first 30 post cards render on load", len(ids) == 30, str(len(ids)))
+    C.check("medium preset: counter shows 'Showing 30 of %d'" % TOTAL_POSTS, page.inner_text("#optCount-manual").strip() == "Showing 30 of %d" % TOTAL_POSTS, page.inner_text("#optCount-manual"))
+    C.check("progressive footer has a Load more button with the page size (20)",
+            page.is_visible('#manualOptFoot [data-opt-more="manual"]') and "Load more (20)" in page.inner_text('#manualOptFoot [data-opt-more="manual"]'), page.inner_text("#manualOptFoot"))
+    C.check("IntersectionObserver sentinel sits below the list", page.eval_on_selector_all("#optSentinel-manual", "els => els.length") == 1)
+    C.check("performance notice shows Medium and body carries the chunked class",
+            "Performance: Medium" in page.inner_text("#optNotice") and "wm-opt-chunked" in page.evaluate("() => document.body.className"), page.inner_text("#optNotice"))
+    # infinite scroll: reaching the bottom loads the next page (+20)
+    page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length >= 50", timeout=6000)
+    page.wait_for_timeout(250)
+    C.check("scrolling to the bottom appends the next 20 (30 → 50 cards)", len(grid_ids(page)) == 50, str(len(grid_ids(page))))
+    C.check("counter updates after scroll (Showing 50 of %d)" % TOTAL_POSTS, page.inner_text("#optCount-manual").strip() == "Showing 50 of %d" % TOTAL_POSTS, page.inner_text("#optCount-manual"))
+    page.evaluate("() => window.scrollTo(0, 0)")
+    page.wait_for_timeout(200)
+    page.evaluate("() => { const b = document.querySelector('#manualOptFoot [data-opt-more=\"manual\"]'); if (b) b.click(); }")
+    page.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === 70", timeout=6000)
+    C.check("Load more button appends the next 20 (50 → 70 cards)", len(grid_ids(page)) == 70, str(len(grid_ids(page))))
+    # search across ALL loaded posts, even beyond the first chunk
+    oldest = SEED_POSTS[0]["id"]
+    C.check("the oldest post is beyond the currently rendered 70 cards", oldest not in grid_ids(page))
+    page.fill("#searchInput", oldest)
+    page.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === 1", timeout=5000)
+    C.check("search finds a post beyond the first chunk", grid_ids(page) == [oldest], str(grid_ids(page)[:3]))
+    C.check("search count shows the filtered total (1 posts)", "1 posts" in page.inner_text("#searchCount"), page.inner_text("#searchCount"))
+    page.fill("#searchInput", "")
+    page.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === 30", timeout=5000)
+    C.check("clearing the search resets rendering to the first chunk (30)", len(grid_ids(page)) == 30, str(len(grid_ids(page))))
+    # a broad search also chunks its filtered results
+    page.fill("#searchInput", "windows")
+    page.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === 30", timeout=5000)
+    total_w = int(re.search(r"(\d+)", page.inner_text("#searchCount")).group(1))
+    C.check("filtered search results chunk too: 30 rendered of %d matches" % total_w,
+            total_w > 30 and page.inner_text("#optCount-manual").strip() == "Showing 30 of %d" % total_w, page.inner_text("#optCount-manual"))
+    page.click("#searchClear")
+    page.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === 30 && document.querySelector('#searchCount').textContent.indexOf('%d posts') >= 0" % TOTAL_POSTS, timeout=5000)
+    C.check("search clear restores the full list from the first chunk", len(grid_ids(page)) == 30 and page.inner_text("#optCount-manual").strip() == "Showing 30 of %d" % TOTAL_POSTS, page.inner_text("#optCount-manual"))
+
+    # My Activity (3 sub-tabs) — medium activity batch 20 / 15
+    page.click('#mainTabs [data-tab="activity"]')
+    page.wait_for_function("() => document.querySelectorAll('#activityRoot .activity-card').length === 20", timeout=8000)
+    C.check("My Activity copied codes: medium tab batch renders 20 of 25", page.inner_text("#optCount-activity").strip() == "Showing 20 of 25", page.inner_text("#optCount-activity"))
+    C.check("My Activity footer has a Load more button (5 remaining of the 15-per-scroll batch)", "Load more (5)" in page.inner_text('#activityRoot [data-opt-more="activity"]'), page.inner_text('#activityRoot [data-opt-more="activity"]'))
+    page.evaluate("() => { const b = document.querySelector('#activityRoot [data-opt-more=\"activity\"]'); if (b) b.click(); }")
+    page.wait_for_function("() => document.querySelectorAll('#activityRoot .activity-card').length === 25", timeout=5000)
+    C.check("My Activity copied codes Load more → all 25 shown", page.inner_text("#optCount-activity").strip() == "Showing all 25", page.inner_text("#optCount-activity"))
+    page.click('#activitySubtabs [data-acttab="views"]')
+    page.wait_for_function("() => document.querySelectorAll('#activityRoot .activity-card').length === 20", timeout=5000)
+    C.check("My Activity viewed posts chunk with the same activity batch (20 of 25)", page.inner_text("#optCount-activity").strip() == "Showing 20 of 25", page.inner_text("#optCount-activity"))
+    page.evaluate("() => { const b = document.querySelector('#activityRoot [data-opt-more=\"activity\"]'); if (b) b.click(); }")
+    page.wait_for_function("() => document.querySelectorAll('#activityRoot .activity-card').length === 25", timeout=5000)
+    page.click('#activitySubtabs [data-acttab="redirects"]')
+    page.wait_for_function("() => document.querySelectorAll('#activityRoot .activity-card').length === 18", timeout=5000)
+    C.check("My Activity redirects below the batch size render fully with no Load more button",
+            page.inner_text("#optCount-activity").strip() == "Showing all 18" and page.eval_on_selector_all('#activityRoot [data-opt-more]', "els => els.length") == 0, page.inner_text("#optCount-activity"))
+
+    # Shares — medium shares batch 20 / 15
+    page.click('#mainTabs [data-tab="shares"]')
+    page.wait_for_function("() => document.querySelectorAll('#sharesRoot .share-card').length === 20", timeout=8000)
+    C.check("Shares list: medium tab batch renders 20 of 22", page.inner_text("#optCount-shares").strip() == "Showing 20 of 22", page.inner_text("#optCount-shares"))
+    page.evaluate("() => { const b = document.querySelector('#sharesRoot [data-opt-more=\"shares\"]'); if (b) b.click(); }")
+    page.wait_for_function("() => document.querySelectorAll('#sharesRoot .share-card').length === 22", timeout=5000)
+    C.check("Shares Load more → all 22 shown", page.inner_text("#optCount-shares").strip() == "Showing all 22", page.inner_text("#optCount-shares"))
+    C.check("zero console/page errors (optimization scroll)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+    # mobile 390x844: medium chunking + notice + Load more, no horizontal overflow
+    ctxm = make_context(browser, opt_seed_medium(), {"width": 390, "height": 844}, auth_uid="uid-user")
+    errorsm = []
+    pm = new_page(ctxm, errorsm)
+    pm.goto(BASE + "/mobile.html")
+    pm.wait_for_selector("#postGrid .post-card")
+    pm.wait_for_timeout(200)
+    C.check("mobile 390x844: medium preset renders 30 cards and shows the performance notice",
+            pm.eval_on_selector_all("#postGrid .post-card", "els => els.length") == 30 and "Performance: Medium" in pm.inner_text("#optNotice") and no_overflow(pm), pm.inner_text("#optNotice"))
+    pm.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, document.documentElement.scrollHeight); }")
+    pm.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length >= 50", timeout=6000)
+    C.check("mobile 390x844: infinite scroll loads the next chunk and the counter updates",
+            "Showing 50 of %d" % TOTAL_POSTS in pm.inner_text("#optCount-manual") and no_overflow(pm), pm.inner_text("#optCount-manual"))
+    pm.wait_for_timeout(300)
+    pm.evaluate("() => window.scrollTo(0, 0)")
+    pm.wait_for_timeout(300)
+    pm.screenshot(path=os.path.join(DOWNLOADS, "winmanual-optimization-mobile.png"))
+    C.check("zero console/page errors (optimization mobile)", len(errorsm) == 0, str(errorsm[:4]))
+    ctxm.close()
+
+
+def run_optimization_selector_e2e(browser):
+    C.set_group("user:optimization_selector")
+    seed = opt_seed_medium()
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-user")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#postGrid .post-card")
+    page.wait_for_timeout(150)
+    C.check("default level Medium applies when the user has not chosen (30 cards)", len(grid_ids(page)) == 30, str(len(grid_ids(page))))
+    ensure_profile_menu(page)
+    opts = page.eval_on_selector_all("#pmOptToggle .pm-opt", "els => els.map(e => ({lv: e.getAttribute('data-opt-level'), active: e.classList.contains('active'), disabled: e.disabled, txt: e.textContent.trim()}))")
+    C.check("profile menu has 4 performance options (Off/Weak/Medium/Strong) with Medium active and unlocked",
+            [o["lv"] for o in opts] == ["off", "weak", "medium", "strong"] and [o["txt"] for o in opts] == ["Off", "Weak", "Medium", "Strong"] and opts[2]["active"] and not any(o["disabled"] for o in opts), json.dumps(opts))
+    page.click('#pmOptToggle [data-opt-level="strong"]')
+    page.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === 12", timeout=5000)
+    C.check("picking Strong renders the first 12 cards", len(grid_ids(page)) == 12, str(len(grid_ids(page))))
+    C.check("Strong is persisted in localStorage wm_opt_level", page.evaluate("() => localStorage.getItem('wm_opt_level')") == "strong")
+    C.check("Strong counter shows 'Showing 12 of %d'" % TOTAL_POSTS, page.inner_text("#optCount-manual").strip() == "Showing 12 of %d" % TOTAL_POSTS, page.inner_text("#optCount-manual"))
+    C.check("notice updates to Strong", "Performance: Strong" in page.inner_text("#optNotice"), page.inner_text("#optNotice"))
+    page.reload()
+    page.wait_for_selector("#postGrid .post-card")
+    page.wait_for_timeout(250)
+    C.check("choice persists across reload (Strong → 12 cards)", len(grid_ids(page)) == 12, str(len(grid_ids(page))))
+    ensure_profile_menu(page)
+    C.check("reloaded menu highlights Strong", page.eval_on_selector('#pmOptToggle [data-opt-level="strong"]', "el => el.classList.contains('active')"))
+    page.click('#pmOptToggle [data-opt-level="off"]')
+    page.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === %d" % TOTAL_POSTS, timeout=8000)
+    C.check("Off renders every post immediately (%d cards)" % TOTAL_POSTS, len(grid_ids(page)) == TOTAL_POSTS, str(len(grid_ids(page))))
+    C.check("Off hides the progressive footer and the chunked body class",
+            page.eval_on_selector_all("#manualOptFoot .opt-foot", "els => els.length") == 0 and "wm-opt-chunked" not in page.evaluate("() => document.body.className"))
+    page.click('#pmOptToggle [data-opt-level="weak"]')
+    page.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === 120", timeout=8000)
+    C.check("Weak renders 120 cards", len(grid_ids(page)) == 120, str(len(grid_ids(page))))
+    page.click('#pmLangToggle [data-lang="ko"]')
+    page.wait_for_timeout(450)
+    C.check("Korean UI: notice '성능 모드: 약' and option labels 끄기/약/중/강",
+            "성능 모드: 약" in page.inner_text("#optNotice") and [x.strip() for x in page.eval_on_selector_all("#pmOptToggle .pm-opt", "els => els.map(e => e.textContent)")] == ["끄기", "약", "중", "강"], page.inner_text("#optNotice"))
+    C.check("zero console/page errors (optimization selector)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+    # fail-safe: optimization/main missing → built-in defaults (defaultLevel medium 30/20)
+    seed2 = build_seed()
+    del seed2["fs"]["optimization/main"]
+    ctx2 = make_context(browser, seed2, {"width": 1280, "height": 800}, auth_uid="uid-user")
+    errors2 = []
+    p2 = new_page(ctx2, errors2)
+    p2.goto(BASE + "/desktop.html")
+    p2.wait_for_selector("#postGrid .post-card")
+    p2.wait_for_timeout(250)
+    C.check("missing optimization/main falls back to built-in defaults (Medium → 30 cards)", len(grid_ids(p2)) == 30, str(len(grid_ids(p2))))
+    C.check("fallback notice shows Performance: Medium", "Performance: Medium" in p2.inner_text("#optNotice"), p2.inner_text("#optNotice"))
+    p2.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, document.documentElement.scrollHeight); }")
+    p2.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length >= 50", timeout=6000)
+    p2.wait_for_timeout(400)
+    p2.evaluate("() => window.scrollTo(0, 0)")
+    p2.wait_for_timeout(300)
+    p2.screenshot(path=os.path.join(DOWNLOADS, "winmanual-optimization-user.png"))
+    C.check("zero console/page errors (optimization fallback)", len(errors2) == 0, str(errors2[:4]))
+    ctx2.close()
+
+
+def run_optimization_force_e2e(browser):
+    C.set_group("admin:optimization_force")
+    seed = opt_seed_medium()
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.click('#sideNav [data-sec="optimization"]')
+    page.wait_for_selector("#optForcePanel")
+    C.check("admin: Optimization tab opens with title Optimization", page.inner_text("#admSectionTitle").strip() == "Optimization", page.inner_text("#admSectionTitle"))
+    C.check("admin: saved optimization/main doc is reported in the status card", "Saved config found" in page.inner_text("#optStatusDoc"), page.inner_text("#optStatusDoc"))
+    C.check("admin: no force active initially, Stop button disabled", page.inner_text("#optForceBadge").strip().lower() == "no force" and page.is_disabled("#optForceStopBtn"), page.inner_text("#optForceBadge"))
+    # apply a custom forced value set
+    page.select_option("#optForceMode", "custom")
+    page.wait_for_selector("#optForceCustomInitial:not([disabled])")
+    page.fill("#optForceCustomInitial", "5")
+    page.fill("#optForceCustomPage", "3")
+    page.wait_for_timeout(100)
+    C.check("custom mode: editing the default moves the per-tab values too (manual tab now 5/3)",
+            page.input_value("#optForceCustomTab-manual-initial") == "5" and page.input_value("#optForceCustomTab-manual-page") == "3" and page.input_value("#optForceCustomTab-shares-initial") == "5", page.input_value("#optForceCustomTab-manual-initial"))
+    page.fill("#optForceMessage", "Exam week: light mode")
+    page.click("#optForceApplyBtn")
+    page.wait_for_selector("#reauthPassword")
+    C.check("force apply opens the re-auth modal (title mentions force performance mode)", "force performance mode" in page.inner_text(".modal").lower(), page.inner_text(".modal")[:160])
+    C.check("before re-auth nothing is written (force still inactive)", fs_field(page, "optimization/main", "force").get("active") is False)
+    page.fill("#reauthPassword", "wrongpass")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks the force event", "Wrong password" in page.inner_text("#reauthError") and fs_field(page, "optimization/main", "force").get("active") is False, page.inner_text("#reauthError"))
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => { const o = window.__mockFsGet('optimization/main'); return o && o.force && o.force.active === true && o.force.mode === 'custom'; }")
+    f = fs_field(page, "optimization/main", "force")
+    C.check("custom force saved: active, mode custom, 5/3 with per-tab 5/3, by admin, message, startedAt set",
+            f.get("active") is True and f.get("mode") == "custom" and f.get("custom", {}).get("initial") == 5 and f.get("custom", {}).get("page") == 3 and
+            f.get("custom", {}).get("tabs", {}).get("manual") == {"initial": 5, "page": 3} and f.get("custom", {}).get("tabs", {}).get("activity") == {"initial": 5, "page": 3} and
+            f.get("by") == "uid-admin" and f.get("message") == "Exam week: light mode" and f.get("startedAt", 0) > 0 and f.get("endedAt") == 0, json.dumps(f))
+    C.check("admin.optimization_force_start audit log written", len(logs_with_action(page, "admin.optimization_force_start")) == 1 and logs_with_action(page, "admin.optimization_force_start")[0].get("targetType") == "optimization")
+    C.check("force badge flips to FORCE ACTIVE and status card shows custom values", page.inner_text("#optForceBadge").strip().lower() == "force active" and "custom values" in page.inner_text("#optStatusForce"), page.inner_text("#optStatusForce"))
+    # apply a forced preset level (strong) for the user-facing test
+    page.select_option("#optForceMode", "level")
+    page.wait_for_selector("#optForceLevel:not([disabled])")
+    page.select_option("#optForceLevel", "strong")
+    page.fill("#optForceMessage", "Exam week: light mode")
+    page.click("#optForceApplyBtn")
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => { const o = window.__mockFsGet('optimization/main'); return o && o.force && o.force.active === true && o.force.mode === 'level' && o.force.level === 'strong'; }")
+    f2 = fs_field(page, "optimization/main", "force")
+    C.check("preset force saved: level strong, custom map empty, message kept", f2.get("level") == "strong" and f2.get("custom") == {} and f2.get("message") == "Exam week: light mode", json.dumps(f2))
+    C.check("status card shows preset Strong force", "preset Strong" in page.inner_text("#optStatusForce"), page.inner_text("#optStatusForce"))
+    forced_doc = fs_get(page, "optimization/main")
+
+    # user page with the forced document: Strong batch (12), locked selector, notice + message
+    seed_f = build_seed()
+    seed_f["fs"]["optimization/main"] = forced_doc
+    ctxu = make_context(browser, seed_f, {"width": 1280, "height": 800}, auth_uid="uid-user")
+    errorsu = []
+    pu = new_page(ctxu, errorsu)
+    pu.goto(BASE + "/desktop.html")
+    pu.wait_for_selector("#postGrid .post-card")
+    pu.wait_for_timeout(250)
+    C.check("forced Strong: user page renders the forced batch (12 cards)", len(grid_ids(pu)) == 12, str(len(grid_ids(pu))))
+    notice = pu.inner_text("#optNotice")
+    C.check("forced notice names Strong and the admin message, with the forced style", "forced performance to Strong" in notice and "Exam week: light mode" in notice and "forced" in (pu.get_attribute("#optNotice", "class") or ""), notice)
+    ensure_profile_menu(pu)
+    st = pu.eval_on_selector_all("#pmOptToggle .pm-opt", "els => els.map(e => ({lv: e.getAttribute('data-opt-level'), active: e.classList.contains('active'), disabled: e.disabled}))")
+    C.check("forced: selector is locked (all 4 disabled) with Strong highlighted", all(o["disabled"] for o in st) and [o["lv"] for o in st if o["active"]] == ["strong"], json.dumps(st))
+    C.check("forced: profile menu shows the lock indicator", pu.is_visible("#pmOptLock"))
+    pu.evaluate("() => { const b = document.querySelector('#pmOptToggle [data-opt-level=\"weak\"]'); b.disabled = false; b.click(); }")
+    pu.wait_for_timeout(250)
+    C.check("forced: clicking Weak is refused (no localStorage change, still 12 cards)", pu.evaluate("() => localStorage.getItem('wm_opt_level')") is None and len(grid_ids(pu)) == 12, str(pu.evaluate("() => localStorage.getItem('wm_opt_level')")))
+    C.check("zero console/page errors (forced user)", len(errorsu) == 0, str(errorsu[:4]))
+    ctxu.close()
+
+    # realtime: force events apply / stop on an open user page without reload, returning the user's own choice
+    ctxr = make_context(browser, opt_seed_medium(), {"width": 1280, "height": 800}, auth_uid="uid-user")
+    errorsr = []
+    pr = new_page(ctxr, errorsr)
+    pr.goto(BASE + "/desktop.html")
+    pr.wait_for_selector("#postGrid .post-card")
+    C.check("realtime: user page starts at Medium (30 cards)", len(grid_ids(pr)) == 30, str(len(grid_ids(pr))))
+    ensure_profile_menu(pr)
+    pr.click('#pmOptToggle [data-opt-level="weak"]')
+    pr.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === 120", timeout=5000)
+    pr.evaluate("(doc) => window.__mockFsSet('optimization/main', doc)", forced_doc)
+    pr.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === 12", timeout=5000)
+    notice_r = pr.inner_text("#optNotice")
+    C.check("realtime: active force applies without reload (Weak 120 → forced Strong 12) and locks the selector",
+            len(grid_ids(pr)) == 12 and "forced performance to Strong" in notice_r and pr.eval_on_selector('#pmOptToggle [data-opt-level="weak"]', "el => el.disabled"), notice_r)
+    forced_custom = mk_optimization_doc(default_level="medium", force=mk_force(active=True, mode="custom", level="medium", custom={"initial": 6, "page": 4, "tabs": {"manual": {"initial": 6, "page": 4}, "activity": {"initial": 4, "page": 2}, "shares": {"initial": 4, "page": 2}}}, started=132, by="uid-admin", message="Custom test"))
+    pr.evaluate("(doc) => window.__mockFsSet('optimization/main', doc)", forced_custom)
+    # custom initial 6 / page 4: if the tiny list leaves the sentinel in view the observer keeps adding 4s (6, 10, 14…) — never 12 or 30
+    pr.wait_for_function("() => { const n = document.querySelectorAll('#postGrid .post-card').length; return n >= 6 && (n - 6) % 4 === 0 && n < 30; }", timeout=5000)
+    n_custom = len(grid_ids(pr))
+    C.check("realtime: forced custom values apply (%d cards, 6 + n×4) and the notice says custom" % n_custom, n_custom in (6, 10, 14, 18, 22, 26) and "custom performance values" in pr.inner_text("#optNotice"), pr.inner_text("#optNotice"))
+    pr.evaluate("(doc) => window.__mockFsSet('optimization/main', doc)", mk_optimization_doc(default_level="medium"))
+    pr.wait_for_function("() => document.querySelectorAll('#postGrid .post-card').length === 120", timeout=5000)
+    C.check("realtime: stopping the force returns the user's own Weak choice (120) and unlocks the selector",
+            len(grid_ids(pr)) == 120 and not pr.eval_on_selector('#pmOptToggle [data-opt-level="weak"]', "el => el.disabled") and "Performance: Weak" in pr.inner_text("#optNotice"), pr.inner_text("#optNotice"))
+    C.check("zero console/page errors (realtime force)", len(errorsr) == 0, str(errorsr[:4]))
+    ctxr.close()
+
+    # stop the force event in the admin console (re-auth)
+    page.click("#optForceStopBtn")
+    page.wait_for_selector("#reauthPassword")
+    C.check("stop force opens the re-auth modal (title mentions stop the force event)", "stop the force event" in page.inner_text(".modal").lower(), page.inner_text(".modal")[:160])
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => { const o = window.__mockFsGet('optimization/main'); return o && o.force && o.force.active === false; }")
+    fs_st = fs_field(page, "optimization/main", "force")
+    C.check("stop force: active false, endedAt set, level/message preserved", fs_st.get("active") is False and fs_st.get("endedAt", 0) > 0 and fs_st.get("level") == "strong" and fs_st.get("message") == "Exam week: light mode", json.dumps(fs_st))
+    C.check("admin.optimization_force_stop audit log written", len(logs_with_action(page, "admin.optimization_force_stop")) == 1)
+    wait_toast(page, "Force event stopped.")
+    page.wait_for_timeout(250)
+    C.check("after stop the badge reads No force and Stop is disabled again", page.inner_text("#optForceBadge").strip().lower() == "no force" and page.is_disabled("#optForceStopBtn"), page.inner_text("#optForceBadge"))
+    C.check("zero console/page errors (optimization force)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+
+def run_optimization_edit_e2e(browser):
+    C.set_group("admin:optimization_edit")
+    seed = opt_seed_medium()
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-admin")
+    errors = []
+    page = new_page(ctx, errors)
+
+    def try_fs(js):
+        return page.evaluate("async () => { try { " + js + " ; return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.click('#sideNav [data-sec="optimization"]')
+    page.wait_for_selector("#optPresetsPanel")
+    C.check("Optimization tab lists 4 preset cards (off, weak, medium, strong)",
+            page.eval_on_selector_all("#optPresetsPanel .opt-card", "els => els.map(e => e.getAttribute('data-opt-card'))") == ["off", "weak", "medium", "strong"])
+    C.check("preset cards show the saved values (medium 30/20, manual 30/20, activity 20/15, shares page 15, weak 120, strong 12, off 1000)",
+            page.input_value("#opt-medium-initial") == "30" and page.input_value("#opt-medium-page") == "20" and page.input_value("#opt-medium-tab-manual-initial") == "30" and page.input_value("#opt-medium-tab-manual-page") == "20" and
+            page.input_value("#opt-medium-tab-activity-initial") == "20" and page.input_value("#opt-medium-tab-shares-page") == "15" and page.input_value("#opt-weak-initial") == "120" and page.input_value("#opt-strong-initial") == "12" and page.input_value("#opt-off-initial") == "1000")
+    C.check("default level select shows Medium", page.input_value("#optDefaultLevel") == "medium")
+    before = fs_get(page, "optimization/main")
+    page.fill("#opt-medium-initial", "40")
+    page.fill("#opt-medium-page", "25")
+    page.fill("#opt-medium-tab-manual-initial", "35")
+    page.fill("#opt-medium-tab-manual-page", "20")
+    page.select_option("#optDefaultLevel", "strong")
+    C.check("unsaved-changes badge appears after editing", page.is_visible("#optUnsaved") and "unsaved changes" in page.inner_text("#optHint").lower(), page.inner_text("#optHint")[-40:])
+
+    # cancel the re-auth modal → nothing saved
+    page.click("#optSaveBtn")
+    page.wait_for_selector("#reauthPassword")
+    C.check("Save opens the re-auth modal with the optimization title", "save optimization settings" in page.inner_text(".modal").lower(), page.inner_text(".modal")[:160])
+    page.click(".modal-foot [data-close]")
+    page.wait_for_function("() => !document.querySelector('#reauthPassword')")
+    C.check("cancelling re-auth saves nothing (doc unchanged, no audit log)", fs_get(page, "optimization/main") == before and len(logs_with_action(page, "admin.optimization_save")) == 0)
+    C.check("unsaved draft survives the cancelled save", page.input_value("#opt-medium-initial") == "40" and page.input_value("#optDefaultLevel") == "strong")
+
+    # wrong password → blocked; correct password → saved
+    page.click("#optSaveBtn")
+    page.wait_for_selector("#reauthPassword")
+    page.fill("#reauthPassword", "wrongpass")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_selector("#reauthError", state="visible")
+    C.check("wrong password blocks the save with an error and leaves the doc unchanged", "Wrong password" in page.inner_text("#reauthError") and fs_get(page, "optimization/main") == before, page.inner_text("#reauthError"))
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => { const o = window.__mockFsGet('optimization/main'); return o && o.presets && o.presets.medium && o.presets.medium.initial === 40; }")
+    doc = fs_get(page, "optimization/main")
+    C.check("saved presets: medium 40/25 with manual tab 35/20, other tabs kept, defaultLevel strong, updatedBy admin, version 1",
+            doc["presets"]["medium"] == {"initial": 40, "page": 25, "tabs": {"manual": {"initial": 35, "page": 20}, "activity": {"initial": 20, "page": 15}, "shares": {"initial": 20, "page": 15}}} and
+            doc["defaultLevel"] == "strong" and doc["version"] == 1 and doc["updatedBy"] == "uid-admin" and doc["updatedAt"] > before["updatedAt"] and doc["force"]["active"] is False, json.dumps(doc)[:400])
+    C.check("admin.optimization_save audit log written (target optimization/main)",
+            len(logs_with_action(page, "admin.optimization_save")) == 1 and logs_with_action(page, "admin.optimization_save")[0].get("targetType") == "optimization" and logs_with_action(page, "admin.optimization_save")[0].get("targetId") == "main")
+    wait_toast(page, "Saved optimization settings.")
+    page.wait_for_timeout(300)
+    C.check("after save the draft resets: inputs show 40 and the unsaved badge is hidden", page.input_value("#opt-medium-initial") == "40" and page.is_hidden("#optUnsaved") and page.is_hidden("#optError"))
+
+    # audit category: Settings
+    page.click('#sideNav [data-sec="audit"]')
+    page.wait_for_selector("#auditTable")
+    page.click('#adminContent [data-act="audit-prefix"][data-prefix="settings"]')
+    page.wait_for_timeout(200)
+    C.check("audit tab categorises admin.optimization_save under Settings", "admin.optimization_save" in page.inner_text("#auditTable"), page.inner_text("#auditTable")[:180])
+    page.click('#sideNav [data-sec="optimization"]')
+    page.wait_for_selector("#optPresetsPanel")
+
+    # client-side validation blocks out-of-range values before re-auth
+    page.fill("#opt-medium-initial", "0")
+    page.click("#optSaveBtn")
+    page.wait_for_selector("#optError", state="visible")
+    C.check("validation: initial 0 is rejected before re-auth (error shown, no modal, doc unchanged)",
+            "whole number from 1 to 2000" in page.inner_text("#optError") and page.eval_on_selector_all("#reauthPassword", "els => els.length") == 0 and fs_get(page, "optimization/main")["presets"]["medium"]["initial"] == 40, page.inner_text("#optError"))
+    page.fill("#opt-medium-initial", "5000")
+    page.click("#optSaveBtn")
+    page.wait_for_timeout(200)
+    C.check("validation: initial 5000 is also rejected", page.is_visible("#optError") and fs_get(page, "optimization/main")["presets"]["medium"]["initial"] == 40)
+    page.click("#optDiscardBtn")
+    page.wait_for_selector("#optPresetsPanel")
+    C.check("discard restores saved values (40) and hides the unsaved badge", page.input_value("#opt-medium-initial") == "40" and page.is_hidden("#optUnsaved") and page.is_hidden("#optError"))
+
+    # rules: admin valid write allowed; invalid shapes denied
+    ok = try_fs("const o = window.__mockFsGet('optimization/main'); o.updatedAt = Date.now(); await firebase.firestore().collection('optimization').doc('main').set(o)")
+    C.check("rules: admin valid optimization/main write allowed", ok == "allowed", ok)
+    bad_doc = json.loads(json.dumps(fs_get(page, "optimization/main")))
+    bad_doc["presets"]["medium"]["initial"] = 0
+    bad_doc["updatedAt"] = int(time.time() * 1000)
+    bad = try_fs("await firebase.firestore().collection('optimization').doc('main').set(" + json.dumps(bad_doc) + ")")
+    C.check("rules: admin invalid optimization/main write (initial 0) denied", bad == "permission-denied", bad)
+    bad_doc2 = json.loads(json.dumps(fs_get(page, "optimization/main")))
+    bad_doc2["extra"] = 1
+    bad_doc2["updatedAt"] = int(time.time() * 1000)
+    bad2 = try_fs("await firebase.firestore().collection('optimization').doc('main').set(" + json.dumps(bad_doc2) + ")")
+    C.check("rules: admin optimization/main write with an extra key denied", bad2 == "permission-denied", bad2)
+    bad_doc3 = json.loads(json.dumps(fs_get(page, "optimization/main")))
+    bad_doc3["force"]["message"] = "x" * 201
+    bad_doc3["updatedAt"] = int(time.time() * 1000)
+    bad3 = try_fs("await firebase.firestore().collection('optimization').doc('main').set(" + json.dumps(bad_doc3) + ")")
+    C.check("rules: admin optimization/main write with a 201-char force message denied", bad3 == "permission-denied", bad3)
+
+    # reset to built-in defaults (re-auth)
+    page.click("#optResetBtn")
+    page.wait_for_selector("#reauthPassword")
+    C.check("Reset opens the re-auth modal (title mentions reset optimization settings)", "reset optimization settings" in page.inner_text(".modal").lower(), page.inner_text(".modal")[:160])
+    page.fill("#reauthPassword", "adminpw123")
+    page.click("#reauthConfirmBtn")
+    page.wait_for_function("() => { const o = window.__mockFsGet('optimization/main'); return o && o.defaultLevel === 'medium' && o.presets && o.presets.medium && o.presets.medium.initial === 30 && o.force && o.force.active === false; }")
+    rd = fs_get(page, "optimization/main")
+    C.check("reset restores built-in defaults (off 1000, weak 120/60, medium 30/20 with tabs 30/20·20/15·20/15, strong 12/8; defaultLevel medium; force off)",
+            rd["defaultLevel"] == "medium" and rd["presets"] == default_opt_presets() and rd["force"]["active"] is False and rd["version"] == 1 and rd["updatedBy"] == "uid-admin", json.dumps(rd)[:500])
+    C.check("admin.optimization_reset audit log written", len(logs_with_action(page, "admin.optimization_reset")) == 1)
+    wait_toast(page, "Reset optimization settings to defaults.")
+    page.wait_for_timeout(300)
+    C.check("after reset the editor shows 30 again", page.input_value("#opt-medium-initial") == "30" and page.input_value("#optDefaultLevel") == "medium", page.input_value("#opt-medium-initial"))
+    page.evaluate("() => window.scrollTo(0, 0)")
+    page.wait_for_timeout(150)
+    page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin-optimization.png"))
+    C.check("zero console/page errors (optimization edit)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+    # subadmin: tab hidden, direct #sec=optimization = Access denied, rules deny writes
+    ctxs = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-sub")
+    errorss = []
+    ps = new_page(ctxs, errorss)
+    ps.goto(BASE + "/admin/")
+    ps.wait_for_selector("#adminApp", state="visible")
+    ps.wait_for_function("() => document.querySelectorAll('#sideNav .side-item').length === 14")
+    ps.wait_for_timeout(200)
+    vis = ps.eval_on_selector_all("#sideNav .side-item", "els => els.filter(e => !e.hidden).map(e => e.getAttribute('data-sec'))")
+    C.check("subadmin: Optimization tab is hidden (only users + posts visible)", vis == ["users", "posts"], str(vis))
+    ps.evaluate("() => { location.hash = '#sec=optimization'; }")
+    ps.wait_for_selector("#sectionDenied")
+    C.check("subadmin: direct #sec=optimization shows Access denied (no optimization UI rendered)",
+            "Access denied" in ps.inner_text("#adminContent") and ps.eval_on_selector_all("#optPresetsPanel, #optForcePanel", "els => els.length") == 0, ps.inner_text("#adminContent")[:160])
+    sub_ok = ps.evaluate("async () => { try { const o = window.__mockFsGet('optimization/main'); o.updatedAt = Date.now(); o.updatedBy = 'uid-sub'; await firebase.firestore().collection('optimization').doc('main').set(o); return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    C.check("rules: subadmin write to optimization/main denied", sub_ok == "permission-denied", sub_ok)
+    sub_del = ps.evaluate("async () => { try { await firebase.firestore().collection('optimization').doc('main').delete(); return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    C.check("rules: subadmin delete of optimization/main denied", sub_del == "permission-denied", sub_del)
+    C.check("zero console/page errors (subadmin optimization)", len(errorss) == 0, str(errorss[:4]))
+    ctxs.close()
+
+    # plain user: rules deny writes to optimization/main from the manual app
+    ctxp = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-user")
+    errorsp = []
+    pp = new_page(ctxp, errorsp)
+    pp.goto(BASE + "/desktop.html")
+    pp.wait_for_selector("#postGrid .post-card")
+    user_w = pp.evaluate("async () => { try { const o = window.__mockFsGet('optimization/main'); o.updatedAt = Date.now(); o.updatedBy = 'uid-user'; await firebase.firestore().collection('optimization').doc('main').set(o); return 'allowed'; } catch (e) { return String(e && e.code || e); } }")
+    C.check("rules: plain user write to optimization/main denied (public read only)", user_w == "permission-denied", user_w)
+    C.check("user page reads optimization/main (public read) and applies Medium: 30 cards", len(grid_ids(pp)) == 30, str(len(grid_ids(pp))))
+    C.check("zero console/page errors (plain user optimization)", len(errorsp) == 0, str(errorsp[:4]))
+    ctxp.close()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 BASE = ""
 
 
@@ -4985,7 +5498,7 @@ def main():
     print("Serving repo at " + BASE)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block, run_grades_user_e2e, run_grades_editor_e2e, run_grades_names_e2e, run_grades_user_admin_e2e, run_bulk_users_e2e, run_bulk_posts_trash_e2e, run_bulk_activity_e2e, run_domains_admin_e2e, run_domains_user_redirects_e2e, run_domains_roles_e2e, run_activity_redirects_admin_e2e, run_query_rules_e2e, run_api_portal_e2e):
+        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block, run_grades_user_e2e, run_grades_editor_e2e, run_grades_names_e2e, run_grades_user_admin_e2e, run_bulk_users_e2e, run_bulk_posts_trash_e2e, run_bulk_activity_e2e, run_domains_admin_e2e, run_domains_user_redirects_e2e, run_domains_roles_e2e, run_activity_redirects_admin_e2e, run_query_rules_e2e, run_api_portal_e2e, run_optimization_scroll_e2e, run_optimization_selector_e2e, run_optimization_force_e2e, run_optimization_edit_e2e):
             print("== " + fn.__name__ + " ==", flush=True)
             try:
                 fn(browser)

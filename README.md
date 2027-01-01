@@ -62,7 +62,7 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
 - **Admin console** (`/admin/`, vertical left sidebar tabs): Overview, Users & Approvals,
   Permissions & Restrictions, Posts Moderation, Share Links & Quota, Site Control, **Activity**,
   **Audit Logs**, Trash & Hard Delete, Seed & Export, Categories & Shells, Grades, **Domains**
-  (JSON/CSV).
+  (JSON/CSV), **Optimization**.
   `subadmin` is limited to **exactly two tabs** — **Users & Approvals** and **Posts Moderation**:
   it may only change the `status` (`approved` / `rejected` / `pending`) of plain `user` accounts
   (never admin/sub-admin/self, never restrictions or permissions), and may soft-delete/restore
@@ -94,6 +94,33 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   `admin.domain_add` / `admin.domain_policy_update` / `admin.domain_soft_delete` /
   `admin.domain_restore` / `admin.domain_hard_delete`. Sub-admins never see the tab, get Access
   denied on `#sec=domains`, and rules deny every write.
+- **Website Optimization (#18021) — progressive chunked loading + performance presets**:
+  - Config doc `optimization/main` (**public read**, admin-only validated write): `version: 1`,
+    `defaultLevel` (`off` / `weak` / `medium` / `strong`), `presets.{off,weak,medium,strong}` each
+    `{ initial, page, tabs: { manual, activity, shares: { initial, page } } }` (ints 1–2000), and a
+    `force` event `{ active, mode: 'level' | 'custom', level, custom, startedAt, endedAt, by, message }`.
+  - **Built-in defaults** (fail-safe when the doc is missing/denied): default level `medium`; off
+    1000/1000, weak 120/60 (tabs 120/60 · 80/40 · 80/40), medium 30/20 (tabs manual 30/20 ·
+    activity 20/15 · shares 20/15), strong 12/8 (tabs 12/8 · 8/6 · 8/6). `off` always renders
+    every item at once.
+  - **Manual list, My Activity (all 3 sub-tabs) and Shares** render only the first batch (`initial`)
+    and append the next `page` items whenever the IntersectionObserver sentinel below the list
+    scrolls into view (or the fallback **Load more** button is pressed), with a live counter
+    (`Showing 30 of 544` / `Showing all 544`). Search and filters still run over every loaded post;
+    changing the search/filter resets to the first chunk of the filtered results. After
+    create/edit/delete the list re-renders from the first chunk.
+  - **User selector**: profile menu → **Performance** (끄기 / 약 / 중 / 강), saved per browser in
+    `localStorage['wm_opt_level']`; a compact status pill (`#optNotice`) shows the current level.
+  - **Admin force event**: while `force.active`, every user's selector is locked/disabled and pages
+    use the forced preset level (or custom values) with a notice and the admin's message; stopping
+    it returns users to their own choice. Changes arrive live via `onSnapshot` (no reload).
+  - **Admin → Optimization (`#sec=optimization`, 14th admin tab, admin only)**: status card, preset
+    editor (4 levels × base + per-tab values), default level, force event form (preset level or
+    custom values + message), **Reset to defaults**, Discard. **Every save / force apply / force stop
+    / reset requires admin re-authentication** (password modal — cancel or wrong password writes
+    nothing) and logs `admin.optimization_save`, `admin.optimization_force_start`,
+    `admin.optimization_force_stop`, `admin.optimization_reset` (Settings category in Audit Logs).
+    Sub-admins never see the tab, get Access denied on `#sec=optimization`, and rules deny writes.
 - **Audit Logs (admin-only)** — its own sidebar tab (`#sec=audit`) over the append-only `logs`
   collection only. Own search box (action, target, meta, actor, user-agent), action-category
   filter (All / Posts / Users / Shares / Activity / Settings / Auth / Security), actor dropdown
@@ -250,7 +277,8 @@ admin/subadmin, admin self-approve, Site Control save, Seed Official Posts).
   (public read — admin-managed categories & shells), `shareQuota/{uid}/days/{date}`,
   `shareLinks/{shareId}`, `posts/{postId}`, `users/{uid}/activity_*` (including
   `activity_redirects`), `shareVisits`, `logs`, `gradeNames/main`,
-  `trustedDomains/main/hosts/{host}__{scope}` (Domains allow/block rules)
+  `trustedDomains/main/hosts/{host}__{scope}` (Domains allow/block rules), `optimization/main`
+  (public-read performance presets + force event)
 
 ## Local checks
 
