@@ -3837,11 +3837,15 @@ def run_domains_admin_e2e(browser):
     page.fill("#domainNoteInput", "")
     page.click("#domainAddBtn")
     page.wait_for_function("() => window.__mockFsGet('trustedDomains/main/hosts/both.test__exact') !== null")
+    # wait for the snapshot-triggered re-render (which rebuilds the add form) before typing again,
+    # otherwise the queued re-render wipes the freshly filled host/policy/scope
+    page.wait_for_function("() => !!document.querySelector('#domainsTable tr[data-domain-row=\"both.test__exact\"]')")
     page.fill("#domainHostInput", "both.test")
     page.select_option("#domainPolicyInput", "blocked")
     page.select_option("#domainScopeInput", "subdomains_only")
     page.click("#domainAddBtn")
     page.wait_for_function("() => window.__mockFsGet('trustedDomains/main/hosts/both.test__subdomains_only') !== null")
+    page.wait_for_function("() => !!document.querySelector('#domainsTable tr[data-domain-row=\"both.test__subdomains_only\"]')")
     C.check("example.com/both.test exact + subdomains_only rules coexist as separate docs",
             fs_get(page, domain_path("both.test", "exact")).get("policy") == "trusted" and fs_get(page, domain_path("both.test", "subdomains_only")).get("policy") == "blocked")
 
@@ -3858,6 +3862,7 @@ def run_domains_admin_e2e(browser):
     page.select_option("#domainScopeInput", "include_subdomains")
     page.click("#domainAddBtn")
     page.wait_for_function("() => window.__mockFsGet('trustedDomains/main/hosts/bad.test__include_subdomains') !== null")
+    page.wait_for_function("() => !!document.querySelector('#domainsTable tr[data-domain-row=\"bad.test__include_subdomains\"]')")
     r, t, rule = tester("bad.test")
     C.check("combo 6/6 Block · Host + subdomains: bare bad.test is blocked", r == "blocked" and rule == "bad.test__include_subdomains", t)
     r, t, rule = tester("deep.bad.test")
@@ -3868,6 +3873,7 @@ def run_domains_admin_e2e(browser):
     # ── toggle policy (update in place) ──
     page.click('#domainsTable tr[data-domain-row="example.com__subdomains_only"] [data-act="domain-toggle-policy"]')
     page.wait_for_function("() => (window.__mockFsGet('trustedDomains/main/hosts/example.com__subdomains_only') || {}).policy === 'trusted'")
+    page.wait_for_function("() => { const tr = document.querySelector('#domainsTable tr[data-domain-row=\"example.com__subdomains_only\"]'); return !!tr && tr.getAttribute('data-domain-policy') === 'trusted'; }")
     C.check("toggle policy updates policy trusted; doc id/host/scope unchanged",
             fs_get(page, domain_path("example.com", "subdomains_only")).get("host") == "example.com"
             and fs_get(page, domain_path("example.com", "subdomains_only")).get("scope") == "subdomains_only")
@@ -3877,10 +3883,12 @@ def run_domains_admin_e2e(browser):
     C.check("tester reflects policy change live: sub.example.com now trusted direct (combo 5/6 Allow · Subdomains only)", r == "trusted" and "@@*.example.com" in t, t)
     page.click('#domainsTable tr[data-domain-row="example.com__subdomains_only"] [data-act="domain-toggle-policy"]')
     page.wait_for_function("() => (window.__mockFsGet('trustedDomains/main/hosts/example.com__subdomains_only') || {}).policy === 'blocked'")
+    page.wait_for_function("() => { const tr = document.querySelector('#domainsTable tr[data-domain-row=\"example.com__subdomains_only\"]'); return !!tr && tr.getAttribute('data-domain-policy') === 'blocked'; }")
 
     # ── change scope (moves to new doc id host__newScope; old doc removed) ──
     page.select_option('select[data-domain-scope-id="docs.example.com__exact"]', "include_subdomains")
     page.wait_for_function("() => window.__mockFsGet('trustedDomains/main/hosts/docs.example.com__exact') === null && window.__mockFsGet('trustedDomains/main/hosts/docs.example.com__include_subdomains') !== null")
+    page.wait_for_function("() => !!document.querySelector('#domainsTable tr[data-domain-row=\"docs.example.com__include_subdomains\"]')")
     moved = fs_get(page, domain_path("docs.example.com", "include_subdomains"))
     C.check("scope change moves rule to docs.example.com__include_subdomains keeping policy/note",
             moved.get("policy") == "trusted" and moved.get("scope") == "include_subdomains" and moved.get("note") == "docs exact" and moved.get("deleted") is False, str(moved)[:220])

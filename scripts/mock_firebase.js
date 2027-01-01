@@ -22,10 +22,34 @@
 
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
+  /* Persist only the docs changed since the seeded snapshot (an overlay) instead of the whole
+     store: with 944 seed posts the full snapshot (~6 MB) exceeds Chromium's 5 MiB sessionStorage
+     quota (5,242,240 chars), so saveFs() silently failed and every navigation reset the mock. */
+  const SEED_FS = SEED.fs || {};
   let FS;
-  try { const s = sessionStorage.getItem(FS_KEY); FS = s ? JSON.parse(s) : clone(SEED.fs || {}); }
-  catch (e) { FS = clone(SEED.fs || {}); }
-  function saveFs() { try { sessionStorage.setItem(FS_KEY, JSON.stringify(FS)); } catch (e) {} }
+  let OV = {};   // path -> doc, or null for "deleted relative to the seed"
+  try {
+    const s = sessionStorage.getItem(FS_KEY);
+    const saved = s ? JSON.parse(s) : null;
+    FS = clone(SEED_FS);
+    if (saved && saved.__overlay) {
+      const ov = saved.ov || {};
+      Object.keys(ov).forEach((k) => { if (ov[k] === null) delete FS[k]; else FS[k] = ov[k]; });
+      OV = ov;
+    } else if (saved) {
+      // Legacy full snapshot from an older session: keep it and derive the overlay from it.
+      FS = saved;
+      Object.keys(SEED_FS).forEach((k) => { if (!Object.prototype.hasOwnProperty.call(FS, k)) OV[k] = null; });
+      Object.keys(FS).forEach((k) => { if (!Object.prototype.hasOwnProperty.call(SEED_FS, k) || JSON.stringify(FS[k]) !== JSON.stringify(SEED_FS[k])) OV[k] = FS[k]; });
+    }
+  } catch (e) { FS = clone(SEED_FS); OV = {}; }
+  function saveFs() { try { sessionStorage.setItem(FS_KEY, JSON.stringify({ __overlay: 1, ov: OV })); } catch (e) {} }
+  function markOv(docPath) {
+    if (!Object.prototype.hasOwnProperty.call(FS, docPath)) OV[docPath] = null;
+    else if (Object.prototype.hasOwnProperty.call(SEED_FS, docPath) && JSON.stringify(FS[docPath]) === JSON.stringify(SEED_FS[docPath])) delete OV[docPath];
+    else OV[docPath] = FS[docPath];
+  }
+  function persistDoc(docPath) { markOv(docPath); saveFs(); }
 
   const accounts = (function () {
     try { const s = sessionStorage.getItem(ACC_KEY); if (s) return JSON.parse(s); } catch (e) {}
@@ -215,7 +239,7 @@
         window.__mockRuleChecks++;
         const res = exists ? FS_ENGINE.checkUpdate(docPath, FS[docPath], clean, fsCtx()) : FS_ENGINE.checkCreate(docPath, clean, fsCtx());
         if (!res.allowed) return Promise.reject(fsDenied(exists ? 'update' : 'create', docPath));
-        FS[docPath] = clean; saveFs();
+        FS[docPath] = clean; persistDoc(docPath);
         window.__mockFsOps.push({ op: exists ? 'update' : 'create', path: docPath });
         notifyFsListeners(docPath);
         return Promise.resolve(snapOf());
@@ -233,7 +257,7 @@
         window.__mockRuleChecks++;
         const res = FS_ENGINE.checkUpdate(docPath, before, after, fsCtx());
         if (!res.allowed) return Promise.reject(fsDenied('update', docPath));
-        FS[docPath] = after; saveFs();
+        FS[docPath] = after; persistDoc(docPath);
         window.__mockFsOps.push({ op: 'update', path: docPath, fields: Object.keys(patch || {}) });
         notifyFsListeners(docPath);
         return Promise.resolve();
@@ -243,7 +267,7 @@
         window.__mockRuleChecks++;
         const res = FS_ENGINE.checkDelete(docPath, FS[docPath], fsCtx());
         if (!res.allowed) return Promise.reject(fsDenied('delete', docPath));
-        delete FS[docPath]; saveFs();
+        delete FS[docPath]; persistDoc(docPath);
         window.__mockFsOps.push({ op: 'delete', path: docPath });
         notifyFsListeners(docPath);
         return Promise.resolve();
@@ -422,6 +446,7 @@
         log.forEach((entry) => {
           if (entry.op === 'delete') delete FS[entry.path];
           else FS[entry.path] = work[entry.path];
+          markOv(entry.path);
           window.__mockFsOps.push(entry);
           notifyFsListeners(entry.path);
         });
@@ -459,7 +484,7 @@
   /* ── test helpers (console-side changes bypass rules; listeners fire) ── */
   window.__mockFsGet = function (docPath) { return Object.prototype.hasOwnProperty.call(FS, docPath) ? clone(FS[docPath]) : null; };
   window.__mockFsDump = function () { return clone(FS); };
-  window.__mockFsSet = function (docPath, data) { FS[docPath] = clone(data); saveFs(); notifyFsListeners(docPath); };
-  window.__mockFsDelete = function (docPath) { delete FS[docPath]; saveFs(); notifyFsListeners(docPath); };
+  window.__mockFsSet = function (docPath, data) { FS[docPath] = clone(data); persistDoc(docPath); notifyFsListeners(docPath); };
+  window.__mockFsDelete = function (docPath) { delete FS[docPath]; persistDoc(docPath); notifyFsListeners(docPath); };
   window.__mockClearOps = function () { window.__mockReads.length = 0; window.__mockDenied.length = 0; window.__mockFsOps.length = 0; };
 })();
