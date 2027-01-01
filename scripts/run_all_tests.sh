@@ -15,7 +15,7 @@ echo "== 2/4 Firestore rules grammar + role simulation =="
 node scripts/check_rules.js --firestore "$RULES_DIR/winmanual-firestore.rules" | tail -16
 
 echo "== 3/4 repo hygiene: zero rules files + zero RTDB code =="
-if git ls-files | grep -E '(^|/)(database\.rules\.json|firestore\.rules)$|\.rules$|^rules/' ; then
+if git ls-files | grep -E '(^|/)(database\.rules\.json|firestore\.rules|firestore\.indexes\.json|firebase\.json)$|\.rules$|^rules/' ; then
   echo "ERROR: rules file tracked in repo!"; exit 1
 fi
 if git ls-files | grep -E 'rule_engine\.js$' | grep -v firestore_rule_engine ; then

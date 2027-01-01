@@ -44,6 +44,11 @@ JSON_OUT = argval("--json-out", os.path.join(WORKSPACE, "scratch", "winmanual_ui
 MOCK_JS = open(os.path.join(HERE, "mock_firebase.js"), encoding="utf-8").read()
 FS_ENGINE_JS = open(os.path.join(HERE, "firestore_rule_engine.js"), encoding="utf-8").read()
 FS_RULES_TEXT = open(FS_RULES_PATH, encoding="utf-8").read()
+INDEXES_PATH = os.path.join(RULES_DIR, "winmanual-firestore.indexes.json")
+try:
+    FIRESTORE_INDEXES = json.load(open(INDEXES_PATH, encoding="utf-8")).get("indexes", [])
+except Exception:
+    FIRESTORE_INDEXES = []
 SEED_POSTS = json.load(open(os.path.join(REPO, "seed", "initial-posts.json"), encoding="utf-8"))["posts"]
 SEED_N = len(SEED_POSTS)
 TOTAL_POSTS = SEED_N + 1  # official seed posts + 1 user-owned post in build_seed()
@@ -210,11 +215,13 @@ def build_seed(include_admin_share=False):
     return {"fs": fs, "accounts": ACCOUNTS}
 
 
-def make_context(browser, seed, viewport, auth_uid=None):
+def make_context(browser, seed, viewport, auth_uid=None, extra_init=""):
     ctx = browser.new_context(viewport=viewport, accept_downloads=True, permissions=["clipboard-read", "clipboard-write"])
     init = "window.__WM_MOCK_SEED = " + json.dumps(seed, ensure_ascii=False) + ";\n" + INIT_WRAPPERS
     if auth_uid:
         init += "\nwindow.__MOCK_AUTH_UID = '" + auth_uid + "';"
+    if extra_init:
+        init += "\n" + extra_init
     ctx.add_init_script(init)
 
     def handler(route):
@@ -3127,6 +3134,155 @@ def run_bulk_activity_e2e(browser):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# Query/list rule + race-condition + error-UI E2E (Firestore static analyzer simulation)
+# ═══════════════════════════════════════════════════════════════════════════
+def strict_index_init(indexes, extra=""):
+    s = "window.__WM_MOCK_INDEX_MODE = 'strict';\nwindow.__WM_MOCK_INDEXES = " + json.dumps(indexes, ensure_ascii=False) + ";"
+    if extra:
+        s += "\n" + extra
+    return s
+
+
+def run_query_rules_e2e(browser):
+    C.set_group("query:rules")
+    # ── shipped firestore.indexes.json covers the non-admin posts query ──
+    idx_fields = []
+    for ix in FIRESTORE_INDEXES:
+        if ix.get("collectionGroup") == "posts":
+            idx_fields.append([(f.get("fieldPath"), f.get("order")) for f in ix.get("fields", [])])
+    C.check("shipped firestore.indexes.json defines posts composite index (deleted ASC, minGrade ASC)",
+            [("deleted", "ASCENDING"), ("minGrade", "ASCENDING")] in idx_fields, str(idx_fields))
+
+    # ── A. grade-2 user query succeeds with the shipped composite index (proof-based mock) ──
+    seed = build_grade_seed()
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-g2", extra_init=strict_index_init(FIRESTORE_INDEXES))
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#view-manual", state="visible")
+    page.wait_for_selector("#postGrid .post-card")
+    cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("A: grade-2 user loads all %d minGrade<=2 posts under strict index + real query proof" % TOTAL_POSTS, len(cards) == TOTAL_POSTS, str(len(cards)))
+    C.check("A: legacy post without minGrade still excluded by range query", "legacy-post" not in cards)
+    C.check("A: grade-2 does not receive minGrade 3/5/10 posts", all(x not in cards for x in ["grade3-post", "grade5-post", "grade10-post"]))
+    st = page.evaluate("() => ({ err: window.WM.state.postsError, heading: document.querySelector('#manualError').hidden, key: window.WM.state.postsKey })")
+    C.check("A: no postsError and error box hidden after successful load", st["err"] == "" and st["heading"] is True and st["key"], str(st))
+    lst = page.evaluate("() => window.__mockEventLog.filter(e => e.type === 'list' && e.colPath === 'posts').map(e => e.filters)")
+    C.check("A: posts list query sent deleted==false + minGrade<=2 (both constraints present for rule proof)",
+            len(lst) >= 1 and sorted([f["field"] for f in lst[0]]) == ["deleted", "minGrade"] and
+            any(f["field"] == "deleted" and f["op"] == "==" and f["value"] is False for f in lst[0]) and
+            any(f["field"] == "minGrade" and f["op"] == "<=" and f["value"] == 2 for f in lst[0]), str(lst[:1]))
+    C.check("A: zero console/page errors in strict index mode", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+    # ── B. missing composite index → clear failed-precondition error UI + console URL + Retry ──
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-g2", extra_init=strict_index_init([]))
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#manualError", state="visible")
+    title = page.inner_text("#manualErrorTitle")
+    txt = page.inner_text("#manualErrorText")
+    link = page.get_attribute("#manualErrorLink", "href") or ""
+    detail = page.inner_text("#manualErrorDetail")
+    C.check("B: failed-precondition shows index-missing title", "index missing" in title.lower(), title)
+    C.check("B: error text explains the composite index (deleted, minGrade)", "composite" in txt.lower() and "minGrade" in txt, txt)
+    C.check("B: exact Firebase Console index URL is shown as a link", link.startswith("https://console.firebase.google.com/") and "create_composite" in link, link)
+    C.check("B: raw Firestore message kept in detail (requires an index)", "requires an index" in detail.lower(), detail[:160])
+    C.check("B: console logs the kind and the exact index-creation URL",
+            any("loadPosts failed (index)" in e for e in errors) and any("Missing Firestore composite index" in e and "console.firebase.google.com" in e for e in errors), str(errors[:5]))
+    C.check("B: grid stays empty while error is shown (no blank fake-empty state)", page.eval_on_selector_all("#postGrid .post-card", "els => els.length") == 0 and not page.is_visible("#manualEmpty"))
+    C.check("B: error toast shown", any("index missing" in s.lower() for s in toast_texts(page)), str(toast_texts(page)))
+    # index created → Retry button re-runs the query and recovers
+    page.evaluate("(idx) => { window.__WM_MOCK_INDEXES = idx; }", FIRESTORE_INDEXES)
+    page.click("#manualRetryBtn")
+    page.wait_for_selector("#postGrid .post-card")
+    cards2 = page.eval_on_selector_all("#postGrid .post-card", "els => els.length")
+    C.check("B: Retry after index creation recovers and loads %d posts" % TOTAL_POSTS, cards2 == TOTAL_POSTS)
+    C.check("B: error box hidden after recovery", page.eval_on_selector("#manualError", "el => el.hidden") is True)
+    ctx.close()
+
+    # ── C. permission-denied → clear denied error UI + Retry ──
+    fail_init = "window.__mockListFailure = { posts: { once: true, code: 'permission-denied', message: 'Firestore: PERMISSION_DENIED (list posts)' } };"
+    ctx = make_context(browser, seed, {"width": 1280, "height": 800}, auth_uid="uid-g2", extra_init=fail_init)
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#manualError", state="visible")
+    title = page.inner_text("#manualErrorTitle")
+    C.check("C: permission-denied shows the denied title (distinct from index error)", "permission denied" in title.lower() and "index" not in title.lower(), title)
+    C.check("C: permission-denied console log includes kind denied", any("loadPosts failed (denied)" in e for e in errors), str(errors[:4]))
+    C.check("C: index link hidden for permission-denied", page.eval_on_selector("#manualErrorLinkWrap", "el => el.hidden") is True)
+    page.click("#manualRetryBtn")
+    page.wait_for_selector("#postGrid .post-card")
+    C.check("C: Retry after a transient permission-denied loads %d posts" % TOTAL_POSTS, page.eval_on_selector_all("#postGrid .post-card", "els => els.length") == TOTAL_POSTS)
+    ctx.close()
+
+    # ── D. race: users/{uid} snapshot arrives BEFORE roles/{uid} for an admin ──
+    #    strict mode with ZERO composite indexes: any premature non-admin (deleted + minGrade) query
+    #    would fail with failed-precondition. The app must wait for BOTH listeners, then run only the
+    #    admin single-field query (deleted == false) and load every post.
+    base = build_seed()
+    race_init = strict_index_init([], "window.__mockSnapDelays = { 'roles/uid-admin': 350 }; window.__mockSnapDelays = window.__mockSnapDelays || {};")
+    ctx = make_context(browser, base, {"width": 1280, "height": 800}, auth_uid="uid-admin", extra_init=race_init)
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#postGrid .post-card")
+    page.wait_for_function("() => window.WM.state.role === 'admin' && window.WM.state.postsLoaded")
+    cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
+    C.check("D: delayed admin role still loads all %d posts with zero composite indexes" % TOTAL_POSTS, len(cards) == TOTAL_POSTS, str(len(cards)))
+    ev = page.evaluate("() => window.__mockEventLog")
+    iu = next((i for i, e in enumerate(ev) if e.get("type") == "snap" and e.get("path") == "users/uid-admin"), -1)
+    ir = next((i for i, e in enumerate(ev) if e.get("type") == "snap" and e.get("path") == "roles/uid-admin"), -1)
+    il = next((i for i, e in enumerate(ev) if e.get("type") == "list" and e.get("colPath") == "posts"), -1)
+    C.check("D: race actually happened — users/uid-admin snapshot emitted before roles/uid-admin", 0 <= iu < ir, str({"iu": iu, "ir": ir}))
+    C.check("D: first posts list query ran only AFTER roles/uid-admin resolved", il > ir >= 0, str({"ir": ir, "il": il}))
+    lst = [e for e in ev if e.get("type") == "list" and e.get("colPath") == "posts"]
+    C.check("D: admin query has only the single-field deleted == false filter (no composite index needed)",
+            len(lst) == 1 and [f["field"] for f in lst[0]["filters"]] == ["deleted"] and lst[0]["filters"][0]["op"] == "==" and lst[0]["filters"][0]["value"] is False,
+            str([e["filters"] for e in lst]))
+    dst = page.evaluate("() => ({ role: window.WM.state.role, err: window.WM.state.postsError, denied: window.__mockDenied.length, loadedRole: window.WM.state.loadedRole, loadedGrade: window.WM.state.loadedGrade })")
+    C.check("D: admin state role=admin, no postsError, zero rule denials, loadedRole=admin/grade 10",
+            dst["role"] == "admin" and dst["err"] == "" and dst["denied"] == 0 and dst["loadedRole"] == "admin" and dst["loadedGrade"] == 10, str(dst))
+    C.check("D: no loadPosts failure logged during the race", not any("loadPosts failed" in e for e in errors), str(errors[:4]))
+    ctx.close()
+
+    # ── E. subadmin admin console posts list works under strict zero-index mode (minGrade <= 9 single-field query) ──
+    ctx = make_context(browser, base, {"width": 1280, "height": 800}, auth_uid="uid-sub", extra_init=strict_index_init([]))
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/admin/")
+    page.wait_for_selector("#adminApp", state="visible")
+    page.wait_for_selector("#usersTable")
+    page.wait_for_function("() => window.WMAdmin.state.posts.length > 0")
+    page.click('#sideNav [data-sec="posts"]')
+    page.wait_for_selector('tr[data-post-id="user-owned-post"]')
+    cnt = page.evaluate("() => window.WMAdmin.state.posts.length")
+    C.check("E: subadmin posts moderation loads all %d posts with minGrade <= 9 query (no composite index)" % TOTAL_POSTS, cnt == TOTAL_POSTS, str(cnt))
+    C.check("E: subadmin console logs no posts list failure", not any("posts list failed" in e for e in errors), str(errors[:4]))
+    ctx.close()
+
+    # ── F. non-admin with 0 results because older docs lack minGrade → explicit hint (not just blank) ──
+    legacy_seed = build_seed()
+    for k in list(legacy_seed["fs"].keys()):
+        if k.startswith("posts/"):
+            legacy_seed["fs"][k].pop("minGrade", None)
+    ctx = make_context(browser, legacy_seed, {"width": 1280, "height": 800}, auth_uid="uid-user", extra_init=strict_index_init(FIRESTORE_INDEXES))
+    errors = []
+    page = new_page(ctx, errors)
+    page.goto(BASE + "/desktop.html")
+    page.wait_for_selector("#manualEmpty", state="visible")
+    hint_hidden = page.eval_on_selector("#manualEmptyHint", "el => el.hidden")
+    hint = page.inner_text("#manualEmptyHint")
+    C.check("F: 0-post non-admin list shows minGrade backfill hint (not just blank)", hint_hidden is False and "minGrade" in hint, hint)
+    C.check("F: error box stays hidden for a legitimate empty result", page.eval_on_selector("#manualError", "el => el.hidden") is True)
+    C.check("F: count reads 0 posts", "0 posts" in page.inner_text("#searchCount"), page.inner_text("#searchCount"))
+    C.check("F: zero console/page errors (empty result is not an error)", len(errors) == 0, str(errors[:4]))
+    ctx.close()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 BASE = ""
 
 
@@ -3145,7 +3301,7 @@ def main():
     print("Serving repo at " + BASE)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block, run_grades_user_e2e, run_grades_editor_e2e, run_grades_names_e2e, run_grades_user_admin_e2e, run_bulk_users_e2e, run_bulk_posts_trash_e2e, run_bulk_activity_e2e):
+        for fn in (run_desktop_main, run_mobile, run_admin, run_admin_unrestricted_e2e, run_taxonomy_e2e, run_user_admin_block, run_grades_user_e2e, run_grades_editor_e2e, run_grades_names_e2e, run_grades_user_admin_e2e, run_bulk_users_e2e, run_bulk_posts_trash_e2e, run_bulk_activity_e2e, run_query_rules_e2e):
             print("== " + fn.__name__ + " ==", flush=True)
             try:
                 fn(browser)

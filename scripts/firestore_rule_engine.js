@@ -1015,6 +1015,186 @@
       return { allowed: false };
     }
 
+    /* ── query proof helpers (Firestore static analyzer simulation) ── */
+    var fnResourceUse = Object.create(null);
+    function computeFnResourceUse(name) {
+      if (Object.prototype.hasOwnProperty.call(fnResourceUse, name)) return fnResourceUse[name];
+      var fn = functions[name];
+      if (!fn) return false;
+      var uses = false;
+      function scan(node) { walkAst(node, function (n) { if (n.t === 'ident' && n.name === 'resource') uses = true; }); }
+      var calls = {};
+      function collect(node) {
+        walkAst(node, function (n) {
+          if (n.t === 'call' && n.callee && n.callee.t === 'ident' && functions[n.callee.name]) calls[n.callee.name] = true;
+        });
+      }
+      fn.lets.forEach(function (l) { scan(l.expr); collect(l.expr); });
+      scan(fn.ret); collect(fn.ret);
+      Object.keys(calls).forEach(function (c) { if (c !== name && computeFnResourceUse(c)) uses = true; });
+      fnResourceUse[name] = uses;
+      return uses;
+    }
+    Object.keys(functions).forEach(function (n) { computeFnResourceUse(n); });
+
+    function exprUsesResource(node) {
+      var uses = false;
+      walkAst(node, function (n) {
+        if (n.t === 'ident' && n.name === 'resource') uses = true;
+        if (n.t === 'call' && n.callee && n.callee.t === 'ident' && fnResourceUse[n.callee.name]) uses = true;
+      });
+      return uses;
+    }
+
+    // Only a direct `resource.data.<field>` member chain is provable by the query analyzer.
+    function resourceFieldOf(node) {
+      var path = [];
+      var cur = node;
+      while (cur && cur.t === 'member') { path.unshift(cur.prop); cur = cur.obj; }
+      if (!cur || cur.t !== 'ident' || cur.name !== 'resource') return null;
+      if (path.length !== 2 || path[0] !== 'data') return null;
+      return path[1];
+    }
+
+    function flipComp(op) {
+      if (op === '<') return '>';
+      if (op === '<=') return '>=';
+      if (op === '>') return '<';
+      if (op === '>=') return '<=';
+      return op;
+    }
+
+    function cmpVals(a, b) {
+      if (typeof a === 'number' && typeof b === 'number') return a < b ? -1 : a > b ? 1 : 0;
+      if (typeof a === 'string' && typeof b === 'string') return a < b ? -1 : a > b ? 1 : 0;
+      return null;
+    }
+
+    // Does query constraint c imply the rule comparison (field <ruleOp> ruleVal)?
+    // 'T' = every doc matching the query satisfies it, 'F' = no doc matching can satisfy it,
+    // 'U' = not provable.
+    function constraintImplies(ruleOp, ruleVal, c) {
+      var cv = c.value;
+      var cop = c.op;
+      if (cop === 'array-contains' || cop === 'array-contains-any' || cop === 'not-in') return 'U';
+      if (ruleOp === '!=' || cop === '!=') return 'U'; // Firestore query analyzer cannot prove !=
+      if (ruleOp === 'in') {
+        if (cop === '==' && Array.isArray(ruleVal)) {
+          return ruleVal.some(function (x) { return deepEqual(x, cv); }) ? 'T' : 'F';
+        }
+        return 'U';
+      }
+      if (cop === 'in') {
+        if (!Array.isArray(cv) || cv.length === 0) return 'U';
+        var anyT = false, anyF = false;
+        for (var i = 0; i < cv.length; i++) {
+          var r = constraintImplies(ruleOp, ruleVal, { field: c.field, op: '==', value: cv[i] });
+          if (r === 'T') anyT = true;
+          else if (r === 'F') anyF = true;
+          else { anyT = true; anyF = true; }
+        }
+        if (anyT && !anyF) return 'T';
+        if (anyF && !anyT) return 'F';
+        return 'U';
+      }
+      if (cop === '==') {
+        if (ruleOp === '==') return deepEqual(cv, ruleVal) ? 'T' : 'F';
+        var cm = cmpVals(cv, ruleVal);
+        if (cm === null) return 'U';
+        if (ruleOp === '<=') return cm <= 0 ? 'T' : 'F';
+        if (ruleOp === '<') return cm < 0 ? 'T' : 'F';
+        if (ruleOp === '>=') return cm >= 0 ? 'T' : 'F';
+        if (ruleOp === '>') return cm > 0 ? 'T' : 'F';
+        return 'U';
+      }
+      if (ruleOp === '==') return 'U';
+      var cm2 = cmpVals(cv, ruleVal);
+      if (cm2 === null) return 'U';
+      if (ruleOp === '<=') {
+        if (cop === '<=' || cop === '<') return cm2 <= 0 ? 'T' : 'U';
+        return 'U';
+      }
+      if (ruleOp === '<') {
+        if (cop === '<') return cm2 <= 0 ? 'T' : 'U';
+        if (cop === '<=') return cm2 < 0 ? 'T' : 'U';
+        return 'U';
+      }
+      if (ruleOp === '>=') {
+        if (cop === '>=' || cop === '>') return cm2 >= 0 ? 'T' : 'U';
+        return 'U';
+      }
+      if (ruleOp === '>') {
+        if (cop === '>') return cm2 >= 0 ? 'T' : 'U';
+        if (cop === '>=') return cm2 > 0 ? 'T' : 'U';
+        return 'U';
+      }
+      return 'U';
+    }
+
+    function proveComparison(node, env, constraints, rctx) {
+      var leftRes = exprUsesResource(node.left);
+      var rightRes = exprUsesResource(node.right);
+      if (!leftRes && !rightRes) {
+        try { return evalExpr(node, env, rctx) === true ? 'T' : 'F'; } catch (e) { return 'U'; }
+      }
+      if (leftRes && rightRes) return 'U';
+      var fieldNode = leftRes ? node.left : node.right;
+      var otherNode = leftRes ? node.right : node.left;
+      var op = node.op;
+      if (rightRes) op = flipComp(op);
+      var field = resourceFieldOf(fieldNode);
+      if (!field) return 'U'; // e.g. resource.data.get(...) — not provable
+      var cval;
+      try { cval = evalExpr(otherNode, env, rctx); } catch (e) { return 'U'; }
+      var cons = constraints.filter(function (c) { return c.field === field; });
+      if (!cons.length) return 'U';
+      var anyUnknown = false;
+      for (var i = 0; i < cons.length; i++) {
+        var r = constraintImplies(op, cval, cons[i]);
+        if (r === 'F') return 'F';
+        if (r !== 'T') anyUnknown = true;
+      }
+      return anyUnknown ? 'U' : 'T';
+    }
+
+    function proveExpr(node, env, constraints, rctx) {
+      if (!node) return 'U';
+      if (!exprUsesResource(node)) {
+        try { return evalExpr(node, env, rctx) === true ? 'T' : 'F'; } catch (e) { return 'U'; }
+      }
+      if (node.t === 'binary') {
+        if (node.op === '&&') {
+          var l = proveExpr(node.left, env, constraints, rctx);
+          if (l === 'F') return 'F';
+          var r = proveExpr(node.right, env, constraints, rctx);
+          if (r === 'F') return 'F';
+          return (l === 'T' && r === 'T') ? 'T' : 'U';
+        }
+        if (node.op === '||') {
+          var l2 = proveExpr(node.left, env, constraints, rctx);
+          if (l2 === 'T') return 'T';
+          var r2 = proveExpr(node.right, env, constraints, rctx);
+          if (r2 === 'T') return 'T';
+          return (l2 === 'F' && r2 === 'F') ? 'F' : 'U';
+        }
+        if (['==', '!=', '<', '<=', '>', '>=', 'in'].indexOf(node.op) >= 0) return proveComparison(node, env, constraints, rctx);
+        return 'U';
+      }
+      if (node.t === 'unary' && node.op === '!') {
+        var a = proveExpr(node.arg, env, constraints, rctx);
+        return a === 'T' ? 'F' : a === 'F' ? 'T' : 'U';
+      }
+      if (node.t === 'ternary') {
+        var c = proveExpr(node.cond, env, constraints, rctx);
+        if (c === 'T') return proveExpr(node.then, env, constraints, rctx);
+        if (c === 'F') return proveExpr(node.else, env, constraints, rctx);
+        var t1 = proveExpr(node.then, env, constraints, rctx);
+        var t2 = proveExpr(node.else, env, constraints, rctx);
+        return t1 === t2 ? t1 : 'U';
+      }
+      return 'U';
+    }
+
     return {
       rulesVersion: file.rulesVersion,
       bytes: bytes,
@@ -1029,6 +1209,8 @@
       },
       checkList: function (collectionPath, docs, ctx) {
         // docs: array of document data objects in the collection (mock evaluates rule per document)
+        // NOTE: legacy per-document simulation used by check_rules.js role matrix. Real Cloud
+        // Firestore instead proves a list rule against the query constraints — see checkListQuery.
         var colSegs = String(collectionPath).split('/').filter(Boolean);
         if (!docs || docs.length === 0) {
           // no candidates — Firestore evaluates the query rule; our mock passes when there is nothing to check
@@ -1039,6 +1221,42 @@
           if (!res.allowed) return { allowed: false, docIndex: i };
         }
         return { allowed: true };
+      },
+      // ── Firestore static query analyzer simulation (list queries) ──
+      // "Rules are not filters": Cloud Firestore cannot look at the value of each candidate
+      // document. It must PROVE that every document matching the query's where() constraints
+      // satisfies one list rule. A rule condition on a resource field is provable only when it
+      // is a direct field comparison (resource.data.field == / <= / >= / < / > / in) that the
+      // query filter implies. resource.data.get(...) and `!=` on resource fields cannot be
+      // proven and make real Firestore reject the whole query with permission-denied.
+      // constraints: [{ field: 'deleted', op: '==', value: false }, ...]
+      checkListQuery: function (collectionPath, constraints, ctx) {
+        var colSegs = String(collectionPath).split('/').filter(Boolean);
+        var cons = (constraints || []).map(function (c) { return { field: c.field, op: c.op, value: c.value }; });
+        var docSegs = colSegs.concat(['__query_doc__']);
+        var dbName = ctx.dbName || 'default';
+        var fullSegs = ['databases', dbName, 'documents'].concat(docSegs);
+        for (var i = 0; i < allowList.length; i++) {
+          var a = allowList[i];
+          var matched = false;
+          a.methods.forEach(function (m) { if (m === 'list' || m === 'read') matched = true; });
+          if (!matched) continue;
+          var binds = templateMatches(a.template, fullSegs);
+          if (!binds) continue;
+          var req = buildRequest('list', docSegs, null, undefined, ctx);
+          var vars = { request: req, resource: null, database: dbName };
+          Object.keys(binds).forEach(function (k) { vars[k] = binds[k]; });
+          var env = makeEnv(null, vars);
+          var rctx = { docs: ctx.docs || {}, accessCount: 0, cache: {}, maxAccess: ctx.maxAccess || MAX_DOC_ACCESS, dbName: dbName, callStack: [] };
+          var verdict;
+          try { verdict = proveExpr(a.expr, env, cons, rctx); } catch (e) { verdict = 'U'; }
+          if (verdict === 'T') return { allowed: true, ruleIndex: i };
+        }
+        return { allowed: false };
+      },
+      // Static-analyzer helper: expose allow expressions + function ASTs to check_rules.js.
+      getRuleAst: function () {
+        return { allows: allowList, functions: functions };
       },
       checkCreate: function (docPath, data, ctx) {
         var segs = String(docPath).split('/').filter(Boolean);

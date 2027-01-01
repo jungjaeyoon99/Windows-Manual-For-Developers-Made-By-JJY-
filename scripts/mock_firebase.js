@@ -38,6 +38,9 @@
   window.__mockFsOps = [];
   window.__mockRuleChecks = 0;
   window.__mockBatchCommits = 0;
+  window.__mockEventLog = [];
+  window.__mockSnapDelays = window.__mockSnapDelays || {};   // { 'roles/uid-admin': 250 } — simulate listener race
+  window.__mockListFailure = window.__mockListFailure || {}; // { posts: { once:true, code:'permission-denied', message:'...' } }
 
   /* ── rule engine (Firestore only) ── */
   const RULES = window.__WM_MOCK_RULES || null;
@@ -165,7 +168,8 @@
   function addFsListener(desc) {
     desc._id = ++listenerSeq;
     fsListeners.push(desc);
-    setTimeout(() => { try { desc.emit(); } catch (e) { /* ignore */ } }, 0);
+    const delay = (desc.kind === 'doc' && window.__mockSnapDelays && typeof window.__mockSnapDelays[desc.path] === 'number') ? window.__mockSnapDelays[desc.path] : 0;
+    setTimeout(() => { try { desc.emit(); } catch (e) { /* ignore */ } }, delay);
     return function unsubscribe() { fsListeners = fsListeners.filter((l) => l._id !== desc._id); };
   }
   function notifyFsListeners(changedPath) {
@@ -197,6 +201,7 @@
           kind: 'doc', path: docPath,
           emit: () => {
             window.__mockReads.push('fs-snap:' + docPath);
+            window.__mockEventLog.push({ type: 'snap', path: docPath, ts: Date.now() });
             window.__mockRuleChecks++;
             const res = FS_ENGINE.checkGet(docPath, fsCtx());
             if (!res.allowed) { if (typeof errCb === 'function') errCb(fsDenied('get', docPath)); return; }
@@ -275,12 +280,53 @@
       forEach(cb) { snapDocs.forEach(cb); },
     };
   }
+  function queryFieldCount(filters) {
+    const fields = [];
+    filters.forEach((f) => { if (fields.indexOf(f.field) < 0) fields.push(f.field); });
+    return fields;
+  }
+  function compositeIndexCovers(colPath, fields) {
+    const group = colPath.split('/').pop();
+    return (window.__WM_MOCK_INDEXES || []).some((ix) => {
+      const cg = ix.collectionGroup || ix.collection || '';
+      if (cg && cg !== group) return false;
+      const names = (ix.fields || []).map((f) => f.fieldPath);
+      return fields.every((f) => names.indexOf(f) >= 0);
+    });
+  }
+  // Returns an Error when a query would be rejected BEFORE rules evaluation (missing index or forced failure).
+  function queryPreError(colPath, filters) {
+    if (window.__WM_MOCK_INDEX_MODE === 'strict') {
+      const fields = queryFieldCount(filters);
+      if (fields.length >= 2 && !compositeIndexCovers(colPath, fields)) {
+        const e = new Error('The query requires an index. You can create it here: https://console.firebase.google.com/v1/r/project/windows-manual-for-developers/firestore/indexes?create_composite=' + encodeURIComponent(colPath + ':' + fields.join(',')));
+        e.code = 'failed-precondition';
+        return e;
+      }
+    }
+    const forced = window.__mockListFailure && window.__mockListFailure[colPath];
+    if (forced) {
+      if (forced.once) delete window.__mockListFailure[colPath];
+      const e = new Error(forced.message || ('Firestore: PERMISSION_DENIED (list ' + colPath + ')'));
+      e.code = forced.code || 'permission-denied';
+      return e;
+    }
+    return null;
+  }
+  function queryListAllowed(colPath, filters, out) {
+    window.__mockRuleChecks++;
+    const res = FS_ENGINE.checkListQuery
+      ? FS_ENGINE.checkListQuery(colPath, filters, fsCtx())
+      : FS_ENGINE.checkList(colPath, out.map((d) => ({ __id: d.id, data: d.data })), fsCtx());
+    return !!res.allowed;
+  }
   function runQuery(colPath, filters, orderBy, limit) {
     window.__mockReads.push('fs-list:' + colPath);
+    window.__mockEventLog.push({ type: 'list', colPath: colPath, filters: filters.map((f) => ({ field: f.field, op: f.op, value: f.value })), ts: Date.now() });
+    const preErr = queryPreError(colPath, filters);
+    if (preErr) return Promise.reject(preErr);
     const out = queryDocs(colPath, filters, orderBy, limit);
-    window.__mockRuleChecks++;
-    const res = FS_ENGINE.checkList(colPath, out.map((d) => ({ __id: d.id, data: d.data })), fsCtx());
-    if (!res.allowed) return Promise.reject(fsDenied('list', colPath));
+    if (!queryListAllowed(colPath, filters, out)) return Promise.reject(fsDenied('list', colPath));
     return Promise.resolve(querySnap(colPath, out));
   }
   function makeQuery(colPath, filters, orderBy, limit) {
@@ -294,10 +340,11 @@
           kind: 'query', colPath: colPath,
           emit: () => {
             window.__mockReads.push('fs-list-snap:' + colPath);
+            window.__mockEventLog.push({ type: 'snap-query', colPath: colPath, ts: Date.now() });
+            const preErr = queryPreError(colPath, filters);
+            if (preErr) { if (typeof errCb === 'function') errCb(preErr); return; }
             const out = queryDocs(colPath, filters, orderBy, limit);
-            window.__mockRuleChecks++;
-            const res = FS_ENGINE.checkList(colPath, out.map((d) => ({ __id: d.id, data: d.data })), fsCtx());
-            if (!res.allowed) { if (typeof errCb === 'function') errCb(fsDenied('list', colPath)); return; }
+            if (!queryListAllowed(colPath, filters, out)) { if (typeof errCb === 'function') errCb(fsDenied('list', colPath)); return; }
             cb(querySnap(colPath, out));
           },
         });

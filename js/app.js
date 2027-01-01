@@ -107,6 +107,15 @@
       'manual.searchPlaceholder': 'Search titles, tags, commands, error codes (0xc0000098, winload.efi…)',
       'manual.catAll': 'All categories', 'manual.shellAll': 'All shells', 'manual.shell.cmd': 'CMD', 'manual.shell.powershell': 'PowerShell', 'manual.shell.both': 'CMD + PS', 'manual.shell.tool': 'Tool',
       'manual.empty': 'No posts match your search.', 'manual.count': '{n} posts',
+      'manual.emptyGradeHint': 'No posts are visible for your grade yet. If the manual was just updated, an administrator may need to backfill minGrade: 1 on older posts.',
+      'manual.loadErrorIndexTitle': 'Posts could not load — Firestore index missing',
+      'manual.loadErrorIndexText': 'The posts query needs a composite Firestore index on posts (deleted, minGrade). An administrator can create it from the link below (the exact URL is also in the browser console).',
+      'manual.loadErrorDeniedTitle': 'Posts could not load — permission denied',
+      'manual.loadErrorDeniedText': 'Firestore rejected the posts query. Publish the updated firestore.rules and check that your account is approved and allowed to read these posts.',
+      'manual.loadErrorGenericTitle': 'Posts could not load',
+      'manual.loadErrorGenericText': 'The posts could not be loaded right now. Check your connection and try again.',
+      'manual.indexLinkLabel': 'Create the index in Firebase Console:',
+      'manual.retry': 'Retry',
       'cat.bcd': 'BCD & Boot', 'cat.recovery': 'Recovery & Repair', 'cat.system': 'Windows Tools', 'cat.tools': 'External Tools', 'cat.compare': 'Comparisons', 'cat.general': 'General',
       'post.back': 'Back', 'post.edit': 'Edit', 'post.delete': 'Delete', 'post.deleteConfirm': 'Soft delete this post? An admin can restore it from Trash.',
       'post.share': 'Share', 'post.views': '{n} views', 'post.copies': '{n} copies', 'post.by': 'By {name}', 'post.updated': 'Updated {date}',
@@ -192,6 +201,15 @@
       'manual.searchPlaceholder': '제목, 태그, 명령어, 오류 코드 검색 (0xc0000098, winload.efi…)',
       'manual.catAll': '전체 카테고리', 'manual.shellAll': '전체 셸', 'manual.shell.cmd': 'CMD', 'manual.shell.powershell': 'PowerShell', 'manual.shell.both': 'CMD + PS', 'manual.shell.tool': '도구',
       'manual.empty': '검색과 일치하는 게시물이 없습니다.', 'manual.count': '게시물 {n}개',
+      'manual.emptyGradeHint': '현재 등급에서 볼 수 있는 게시물이 아직 없습니다. 방금 업데이트된 사이트라면 관리자가 기존 게시물에 minGrade: 1을 채워 넣어야 할 수 있습니다.',
+      'manual.loadErrorIndexTitle': '게시물을 불러오지 못했습니다 — Firestore 인덱스 누락',
+      'manual.loadErrorIndexText': '게시물 조회에는 posts의 복합 Firestore 인덱스(deleted, minGrade)가 필요합니다. 아래 링크(정확한 주소는 브라우저 콘솔에도 표시됩니다)에서 관리자가 만들 수 있습니다.',
+      'manual.loadErrorDeniedTitle': '게시물을 불러오지 못했습니다 — 권한 거부',
+      'manual.loadErrorDeniedText': 'Firestore가 게시물 조회를 거부했습니다. 업데이트된 firestore.rules를 게시하고 계정이 승인되어 있으며 이 게시물을 읽을 수 있는지 확인하세요.',
+      'manual.loadErrorGenericTitle': '게시물을 불러오지 못했습니다',
+      'manual.loadErrorGenericText': '지금 게시물을 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.',
+      'manual.indexLinkLabel': 'Firebase 콘솔에서 인덱스 만들기:',
+      'manual.retry': '다시 시도',
       'cat.bcd': 'BCD · 부팅', 'cat.recovery': '복구 · 수리', 'cat.system': 'Windows 도구', 'cat.tools': '외부 도구', 'cat.compare': '비교', 'cat.general': '일반',
       'post.back': '뒤로', 'post.edit': '편집', 'post.delete': '삭제', 'post.deleteConfirm': '이 게시물을 소프트 삭제할까요? 관리자가 휴지통에서 복구할 수 있습니다.',
       'post.share': '공유', 'post.views': '조회 {n}', 'post.copies': '복사 {n}', 'post.by': '작성자 {name}', 'post.updated': '수정 {date}',
@@ -374,6 +392,14 @@
     posts: [],
     postsLoaded: false,
     postsError: '',
+    postsErrorKind: '',
+    postsErrorUrl: '',
+    postsAttemptKey: '',
+    postsKey: null,
+    postsLoading: false,
+    roleLoaded: false,
+    profileLoaded: false,
+    loadedRole: null,
     selectedPost: null,
     shareBanner: null,
     filters: { q: '', category: 'all', shell: 'all' },
@@ -623,7 +649,7 @@
     else if (state.view === 'create') { showView('view-create'); }
     else if (state.view === 'activity') { showView('view-activity'); renderActivity(); }
     else if (state.view === 'shares') { showView('view-shares'); ensureShareData(); renderShares(); }
-    else { state.view = 'manual'; showView('view-manual'); setActiveTab('manual'); if (!state.postsLoaded) loadPosts(); else renderManual(); }
+    else { state.view = 'manual'; showView('view-manual'); setActiveTab('manual'); if (state.postsLoaded) renderManual(); else maybeLoadPosts(); }
   }
   function evaluateAccess() {
     const next = computeAccess();
@@ -633,13 +659,13 @@
       renderProfileUI();
       renderBanners();
       ensureShareData();
-      if (!state.postsLoaded) loadPosts();
-      else rerenderCurrentView();
+      if (state.postsLoaded) rerenderCurrentView();
+      maybeLoadPosts();
       // if user opened an explicit deep link while loading, honor it
       applyDeepLinkOnce();
       return;
     }
-    if (next === 'ok') { renderProfileUI(); renderBanners(); return; }
+    if (next === 'ok') { renderProfileUI(); renderBanners(); maybeLoadPosts(); return; }
     renderProfileUI();
     renderBanners();
     renderAccessScreen();
@@ -655,25 +681,74 @@
   }
 
   /* ── data: posts ── */
-  async function loadPosts() {
-    state.postsError = '';
+  function postsErrorKindOf(e) {
+    const code = String((e && e.code) || '');
+    const msg = String((e && e.message) || e || '');
+    if (code === 'failed-precondition' || /requires an index|failed-precondition/i.test(msg)) return 'index';
+    if (code === 'permission-denied' || /PERMISSION_DENIED|permission-denied/i.test(msg)) return 'denied';
+    return 'generic';
+  }
+  function postsErrorUrlOf(e) {
+    const m = String((e && e.message) || '').match(/https:\/\/console\.firebase\.google\.com[^\s"'<>]+/);
+    return m ? m[0] : '';
+  }
+  function postsErrorTitleKey(kind) {
+    return kind === 'index' ? 'manual.loadErrorIndexTitle' : kind === 'denied' ? 'manual.loadErrorDeniedTitle' : 'manual.loadErrorGenericTitle';
+  }
+  function postsErrorTextKey(kind) {
+    return kind === 'index' ? 'manual.loadErrorIndexText' : kind === 'denied' ? 'manual.loadErrorDeniedText' : 'manual.loadErrorGenericText';
+  }
+  // Query identity: uid + role + grade. The posts query changes when role or grade changes
+  // (admin uses a single-field query; non-admins add minGrade <= myGrade()), so a role/profile
+  // listener that arrives late must trigger a reload instead of leaving a stale/errored list.
+  function postsQueryKey() {
+    return (state.user ? state.user.uid : '') + '|' + state.role + '|' + myGrade();
+  }
+  async function loadPosts(opts) {
+    if (!state.user) return;
+    if (opts && opts.force) { state.postsAttemptKey = ''; state.postsKey = null; }
+    if (state.postsLoading) return;
     const g = myGrade();
+    const role = state.role;
+    const key = postsQueryKey();
+    state.postsAttemptKey = key;
+    state.postsLoading = true;
+    state.postsError = '';
+    state.postsErrorKind = '';
+    state.postsErrorUrl = '';
     try {
       let q = fdb.collection('posts').where('deleted', '==', false);
-      if (state.role !== 'admin') q = q.where('minGrade', '<=', g);
+      if (role !== 'admin') q = q.where('minGrade', '<=', g);
       const snap = await q.get();
       state.posts = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))
         .filter((p) => canViewPost(p))
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       state.loadedGrade = g;
+      state.loadedRole = role;
+      state.postsKey = key;
       state.postsLoaded = true;
     } catch (e) {
-      console.error('[WM] loadPosts failed', e);
-      state.postsError = String(e && e.message ? e.message : e);
-      state.postsLoaded = true;
-      toast(t('auth.errGeneric'), 'red');
+      const kind = postsErrorKindOf(e);
+      const url = postsErrorUrlOf(e);
+      console.error('[WM] loadPosts failed (' + kind + ')', e);
+      if (url) console.error('[WM] Missing Firestore composite index — create it here: ' + url);
+      state.postsError = String((e && e.message) || e || 'unknown error');
+      state.postsErrorKind = kind;
+      state.postsErrorUrl = url;
+      state.postsLoaded = true; // show the error state instead of looping
+      toast(t(postsErrorTitleKey(kind)), 'red');
     }
+    state.postsLoading = false;
     if (state.view === 'manual' && state.access === 'ok') renderManual();
+  }
+  function retryPosts() {
+    state.postsError = '';
+    state.postsErrorKind = '';
+    state.postsErrorUrl = '';
+    state.postsAttemptKey = '';
+    state.postsKey = null;
+    state.postsLoading = false;
+    loadPosts({ force: true });
   }
   async function getPost(id) {
     const cached = state.posts.find((p) => p.id === id);
@@ -689,8 +764,19 @@
     return null;
   }
   function maybeReloadPostsForGrade() {
-    if (state.access !== 'ok' || !state.postsLoaded) return;
-    if (state.loadedGrade === null || state.loadedGrade === myGrade()) return;
+    maybeLoadPosts();
+  }
+  // Waits until BOTH roles/{uid} and users/{uid} have resolved before the first posts query,
+  // so an admin is never queried with the non-admin (deleted == false AND minGrade <= 1) shape
+  // while roleUnsub is still in flight. After an error, a role/grade change (new query key) or
+  // the Retry button reloads; the same failed key is not retried in a loop.
+  function maybeLoadPosts() {
+    if (state.access !== 'ok' || !state.user) return;
+    if (!state.roleLoaded || !state.profileLoaded) return;
+    if (state.postsLoading) return;
+    const key = postsQueryKey();
+    if (state.postsKey === key && !state.postsError) return;
+    if (state.postsAttemptKey === key && state.postsError) return;
     loadPosts();
   }
   function postTitle(p) { return state.lang === 'ko' ? (p.title_ko || p.title_en || '') : (p.title_en || p.title_ko || ''); }
@@ -713,6 +799,28 @@
     setActiveTab('manual');
     const catWrap = $('#filterCategory'), shellWrap = $('#filterShell'), grid = $('#postGrid'), empty = $('#manualEmpty'), countEl = $('#searchCount');
     if (!grid) return;
+    const errorBox = $('#manualError'), errorTitle = $('#manualErrorTitle'), errorText = $('#manualErrorText');
+    const errorLinkWrap = $('#manualErrorLinkWrap'), errorLink = $('#manualErrorLink'), errorDetail = $('#manualErrorDetail');
+    if (state.postsError) {
+      grid.innerHTML = '';
+      if (empty) empty.hidden = true;
+      if (catWrap) catWrap.innerHTML = '';
+      if (shellWrap) shellWrap.innerHTML = '';
+      if (countEl) countEl.textContent = '';
+      if (errorBox) {
+        errorBox.hidden = false;
+        if (errorTitle) errorTitle.textContent = t(postsErrorTitleKey(state.postsErrorKind));
+        if (errorText) errorText.textContent = t(postsErrorTextKey(state.postsErrorKind));
+        if (errorLinkWrap) errorLinkWrap.hidden = !state.postsErrorUrl;
+        if (errorLink) {
+          if (state.postsErrorUrl) { errorLink.textContent = t('manual.indexLinkLabel'); errorLink.href = state.postsErrorUrl; }
+          else { errorLink.textContent = ''; errorLink.removeAttribute('href'); }
+        }
+        if (errorDetail) errorDetail.textContent = state.postsError || '';
+      }
+      return;
+    }
+    if (errorBox) errorBox.hidden = true;
     const catIds = ['all'].concat(taxActiveIds('categories'));
     state.posts.forEach((p) => {
       const c = p.category; if (!c || catIds.indexOf(c) >= 0) return;
@@ -749,6 +857,12 @@
     if (!filtered.length) {
       grid.innerHTML = '';
       if (empty) empty.hidden = false;
+      const hint = $('#manualEmptyHint');
+      if (hint) {
+        const showHint = state.posts.length === 0 && !q && state.filters.category === 'all' && state.filters.shell === 'all' && state.role !== 'admin';
+        hint.hidden = !showHint;
+        if (showHint) hint.textContent = t('manual.emptyGradeHint');
+      }
       return;
     }
     if (empty) empty.hidden = true;
@@ -1237,11 +1351,11 @@
     try {
       const cs = await fdb.collection('users').doc(uid).collection('activity_codes').get();
       state.activity.codes = cs.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => x.deleted !== true).sort((a, b) => (b.copiedAt || 0) - (a.copiedAt || 0));
-    } catch (e) { state.activity.codes = []; }
+    } catch (e) { console.warn('[WM] activity_codes list failed — check Firestore rules:', e); state.activity.codes = []; }
     try {
       const vs = await fdb.collection('users').doc(uid).collection('activity_views').get();
       state.activity.views = vs.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => x.deleted !== true).sort((a, b) => (b.viewedAt || 0) - (a.viewedAt || 0));
-    } catch (e) { state.activity.views = []; }
+    } catch (e) { console.warn('[WM] activity_views list failed — check Firestore rules:', e); state.activity.views = []; }
     // My Activity lists only posts the viewer can still read (grade visibility / not deleted).
     const ids = {};
     state.activity.codes.concat(state.activity.views).forEach((x) => { if (x.postId) ids[x.postId] = 1; });
@@ -1319,7 +1433,7 @@
       snap.docs.forEach((d) => { map[d.id] = d.data(); });
       state.shareLinks = map;
       if (state.view === 'shares' && state.access === 'ok') renderShares();
-    }, () => {});
+    }, (e) => { console.error('[WM] shareLinks list failed — check Firestore rules (list must be provable from .where(creatorUid == uid)):', e); });
     state.quotaUnsub = fdb.collection('shareQuota').doc(uid).collection('days').doc(today).onSnapshot((snap) => {
       state.myQuota = {};
       if (snap.exists) state.myQuota[today] = Number((snap.data() || {}).count || 0);
@@ -1957,6 +2071,8 @@
       grid.addEventListener('click', (e) => { const c = e.target.closest('.post-card'); if (c) openPost(c.getAttribute('data-id')); });
       grid.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const c = e.target.closest('.post-card'); if (c) openPost(c.getAttribute('data-id')); } });
     }
+    const retryBtn = $('#manualRetryBtn');
+    if (retryBtn) retryBtn.addEventListener('click', retryPosts);
 
     // activity subtabs
     const at = $('#activitySubtabs');
@@ -2014,6 +2130,16 @@
     detachProfileListeners();
     state.listenerProfileUser = uid;
     state.profileUnsubs = [];
+    state.roleLoaded = false;
+    state.profileLoaded = false;
+    state.loadedGrade = null;
+    state.loadedRole = null;
+    state.postsLoaded = false;
+    state.postsKey = null;
+    state.postsAttemptKey = '';
+    state.postsLoading = false;
+    state.postsError = ''; state.postsErrorKind = ''; state.postsErrorUrl = '';
+    state.posts = [];
     // gradeNames/main — admin-editable grade display names (signed-in read); defaults if missing/denied
     const namesUnsub = fdb.collection('gradeNames').doc('main').onSnapshot((snap) => {
       const v = snap.exists ? (snap.data() || {}) : {};
@@ -2026,19 +2152,24 @@
     const roleUnsub = fdb.collection('roles').doc(uid).onSnapshot((snap) => {
       const rv = snap.exists ? String((snap.data() || {}).role || '') : '';
       state.role = (rv === 'admin' || rv === 'subadmin') ? rv : 'user';
+      state.roleLoaded = true;
       renderProfileUI(); renderBanners();
       evaluateAccess();
       maybeReloadPostsForGrade();
-    }, () => { state.role = 'user'; evaluateAccess(); maybeReloadPostsForGrade(); });
+    }, () => { state.role = 'user'; state.roleLoaded = true; evaluateAccess(); maybeReloadPostsForGrade(); });
     state.profileUnsubs.push(roleUnsub);
     // merged user profile + approval state in users/{uid}
     const userUnsub = fdb.collection('users').doc(uid).onSnapshot((snap) => {
       const v = snap.exists ? snap.data() : null;
       if (!v) {
+        state.profileLoaded = true;
         if (state.user && state.user.uid === uid) ensureProfile(state.user).then(() => {}).catch(() => {});
+        evaluateAccess();
+        maybeReloadPostsForGrade();
         return;
       }
       state.profile = v;
+      state.profileLoaded = true;
       if (!state.profileLangApplied && v.lang && (v.lang === 'en' || v.lang === 'ko')) {
         state.profileLangApplied = true;
         if (state.lang !== v.lang) {
@@ -2051,7 +2182,7 @@
       renderProfileUI();
       evaluateAccess();
       maybeReloadPostsForGrade();
-    }, () => {});
+    }, () => { state.profileLoaded = true; evaluateAccess(); maybeReloadPostsForGrade(); });
     state.profileUnsubs.push(userUnsub);
   }
 

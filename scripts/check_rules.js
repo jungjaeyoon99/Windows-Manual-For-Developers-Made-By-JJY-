@@ -48,6 +48,85 @@ function check(name, cond, extra) {
 }
 function clone(v) { return JSON.parse(JSON.stringify(v)); }
 
+/* ── Firestore static query-analyzer simulation ──
+   Real Cloud Firestore proves a list rule against the query's where() constraints instead of
+   reading each document ("rules are not filters"). A rule condition on a resource field is
+   provable only when it is a direct field comparison (resource.data.field == / <= / ...).
+   resource.data.get(...) and `!=` on resource fields can never be matched to a query filter,
+   so real Firestore rejects the whole list query with permission-denied. This walks the rule
+   AST of every allow list / read rule and reports those unprovable constructs. */
+function analyzeListRuleAst(ast) {
+  const fnMap = (ast && ast.functions) || {};
+  const out = [];
+  function walk(node, visit) {
+    if (!node || typeof node !== 'object') return;
+    visit(node);
+    Object.keys(node).forEach((k) => {
+      if (k === 'pos') return;
+      const v = node[k];
+      if (Array.isArray(v)) v.forEach((c) => { if (c && typeof c === 'object' && c.t) walk(c, visit); });
+      else if (v && typeof v === 'object' && v.t) walk(v, visit);
+    });
+  }
+  const useCache = {};
+  function fnUsesResource(name) {
+    if (Object.prototype.hasOwnProperty.call(useCache, name)) return useCache[name];
+    const fn = fnMap[name];
+    if (!fn) return false;
+    let uses = false;
+    const calls = {};
+    function scan(node) {
+      walk(node, (n) => {
+        if (n.t === 'ident' && n.name === 'resource') uses = true;
+        if (n.t === 'call' && n.callee && n.callee.t === 'ident' && fnMap[n.callee.name]) calls[n.callee.name] = true;
+      });
+    }
+    fn.lets.forEach((l) => scan(l.expr));
+    scan(fn.ret);
+    Object.keys(calls).forEach((c) => { if (c !== name && fnUsesResource(c)) uses = true; });
+    useCache[name] = uses;
+    return uses;
+  }
+  function usesResource(node) {
+    let res = false;
+    walk(node, (n) => {
+      if (n.t === 'ident' && n.name === 'resource') res = true;
+      if (n.t === 'call' && n.callee && n.callee.t === 'ident' && fnUsesResource(n.callee.name)) res = true;
+    });
+    return res;
+  }
+  function rootedAtResource(node) {
+    let cur = node;
+    while (cur && (cur.t === 'member' || cur.t === 'index' || cur.t === 'call')) {
+      cur = cur.t === 'call' ? cur.callee : cur.obj;
+    }
+    return !!(cur && cur.t === 'ident' && cur.name === 'resource');
+  }
+  (ast && ast.allows ? ast.allows : []).forEach((a) => {
+    const methods = a.methods || [];
+    if (methods.indexOf('list') < 0 && methods.indexOf('read') < 0) return;
+    const label = 'allow ' + methods.join(', ') + ' @ /' + (a.template || []).map((s) => s.wild ? '{' + s.name + '}' : s.lit).join('/');
+    walk(a.expr, (n) => {
+      if (n.t === 'call' && n.callee && n.callee.t === 'member' && n.callee.prop === 'get' && rootedAtResource(n.callee.obj)) {
+        out.push(label + ': resource.data.get(...) is not provable from a query constraint');
+      }
+      if (n.t === 'call' && n.callee && n.callee.t === 'ident' && fnMap[n.callee.name] && fnUsesResource(n.callee.name)) {
+        out.push(label + ': helper ' + n.callee.name + '() reads resource and cannot be proven for list queries');
+      }
+      if (n.t === 'binary' && n.op === '!=' && (usesResource(n.left) || usesResource(n.right))) {
+        out.push(label + ': != comparison on a resource field is not provable by Firestore query analyzer');
+      }
+      if (n.t === 'unary' && n.op === '!' && usesResource(n.arg)) {
+        out.push(label + ': negated resource condition is not provable by Firestore query analyzer');
+      }
+      if (n.t === 'index' && rootedAtResource(n.obj)) {
+        out.push(label + ': bracket/index access on resource data is not provable from a query constraint');
+      }
+    });
+  });
+  return out;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════
    PART 1. Firestore rules grammar / structure
    ═══════════════════════════════════════════════════════════════════════ */
@@ -161,14 +240,14 @@ function checkFirestoreGrammar(fsRaw) {
     /status in \['pending', 'rejected'\][\s\S]{0,160}approvedBy == ''[\s\S]{0,80}approvedAt == 0/.test(fsRaw));
   check('subadmin cannot read logs (allow get, list: isAdmin only)',
     /match\s+\/logs\/\{logId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*isAdmin\(\)/.test(fsRaw));
-  check('subadmin cannot list all shareLinks (admin or creatorUid == self only)',
-    /allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.get\('creatorUid', ''\)\s*==\s*request\.auth\.uid\)/.test(fsRaw));
+  check('subadmin cannot list all shareLinks (admin or creatorUid == self only, direct field for list queries)',
+    /allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.creatorUid\s*==\s*request\.auth\.uid\)/.test(fsRaw));
   check('subadmin cannot read others\' quota or activity (admin-only staff branches removed)',
     /match\s+\/shareQuota\/\{uid\}\/days\/\{day\}[\s\S]{0,300}allow\s+get:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)[\s\S]{0,120}allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*isAdmin\(\)/.test(fsRaw) &&
     /match\s+\/users\/\{uid\}\/activity_codes\/\{logId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)/.test(fsRaw) &&
     /match\s+\/users\/\{uid\}\/activity_views\/\{logId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)/.test(fsRaw));
-  check('subadmin cannot read shareVisits of others (admin or creatorUid == self only)',
-    /match\s+\/shareVisits\/\{visitId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.get\('creatorUid', ''\)\s*==\s*request\.auth\.uid\)/.test(fsRaw));
+  check('subadmin cannot read shareVisits of others (get keeps Map.get default; list uses direct creatorUid == self)',
+    /match\s+\/shareVisits\/\{visitId\}\s*\{[\s\S]{0,260}allow\s+get:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.get\('creatorUid', ''\)\s*==\s*request\.auth\.uid\);\s*allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.creatorUid\s*==\s*request\.auth\.uid\);/.test(fsRaw));
   check('shareLinks update has no staff moderation branch (admin only; staff unlimited is create-only)',
     (function () {
       const m = fsRaw.match(/match\s+\/shareLinks\/\{shareId\}\s*\{[\s\S]*?\n    \}/);
@@ -208,8 +287,10 @@ function checkFirestoreGrammar(fsRaw) {
     /validUserGrade\(uid, request\.resource\.data\)\s*&&\s*request\.resource\.data\.get\('grade', null\) == 1/.test(fsRaw));
   check('subadmin update branch still limited to approval trio keys (cannot write grade)',
     /isStaff\(\)[\s\S]{0,340}validUserFor\(uid, request\.resource\.data\)[\s\S]{0,240}affectedKeys\(\)\.hasOnly\(\['status', 'approvedBy', 'approvedAt'\]\)/.test(fsRaw));
-  check('posts get/list: admin bypass first, then lockdown/deleted gates + viewerGrade() >= minGrade (default 1)',
-    /match\s+\/posts\/\{postId\}\s*\{[\s\S]*?allow\s+get:\s*if\s+isAdmin\(\)\s*\|\|\s*\(\(!lockdownOn\(\) \|\| isStaff\(\)\)\s*&&\s*\(resource\.data\.get\('deleted', false\) != true \|\| isStaff\(\)\)\s*&&\s*viewerGrade\(\) >= resource\.data\.get\('minGrade', 1\)\)[\s\S]{0,400}allow\s+list:\s*if\s+isAdmin\(\)\s*\|\|\s*\(\(!lockdownOn\(\) \|\| isStaff\(\)\)\s*&&\s*\(resource\.data\.get\('deleted', false\) != true \|\| isStaff\(\)\)\s*&&\s*viewerGrade\(\) >= resource\.data\.get\('minGrade', 1\)\)/.test(fsRaw));
+  check('posts get: keeps Map.get() defaults for legacy docs (admin bypass, lockdown/staff, deleted/staff, viewerGrade >= minGrade)',
+    /match\s+\/posts\/\{postId\}\s*\{[\s\S]*?allow\s+get:\s*if\s+isAdmin\(\)\s*\|\|\s*\(\(!lockdownOn\(\) \|\| isStaff\(\)\)\s*&&\s*\(resource\.data\.get\('deleted', false\) != true \|\| isStaff\(\)\)\s*&&\s*viewerGrade\(\) >= resource\.data\.get\('minGrade', 1\)\);/.test(fsRaw));
+  check('posts list: direct field comparisons only (admin || staff+minGrade || !lockdown+deleted==false+minGrade) — provable by query analyzer',
+    /allow\s+list:\s*if\s+isAdmin\(\)\s*\|\|\s*\(isStaff\(\)\s*&&\s*resource\.data\.minGrade <= viewerGrade\(\)\)\s*\|\|\s*\(!lockdownOn\(\)\s*&&\s*resource\.data\.deleted == false\s*&&\s*resource\.data\.minGrade <= viewerGrade\(\)\);/.test(fsRaw));
   check('posts validate minGrade int 1..10 and postKeys includes minGrade',
     /d\.minGrade is int && d\.minGrade >= 1 && d\.minGrade <= 10/.test(fsRaw) && /'isSeed', 'minGrade'\]/.test(fsRaw));
   check('non-admin post create/update limited to minGrade <= own gradeOf(uid)',
@@ -228,6 +309,38 @@ function checkFirestoreGrammar(fsRaw) {
       var m = fsRaw.match(re);
       return !!m && /isAdmin\(\)/.test(m[0]);
     }));
+
+  check('query analyzer: zero resource.data.get(...) / != / negated resource conditions in ALL allow list (and read) rules',
+    analyzeListRuleAst(engine.getRuleAst()).length === 0, JSON.stringify(analyzeListRuleAst(engine.getRuleAst()).slice(0, 5)));
+  check('shareLinks list: direct resource.data.creatorUid == request.auth.uid (no Map.get)',
+    /allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.creatorUid == request\.auth\.uid\);/.test(fsRaw));
+  const OLD_QUERY_SNIPPET = [
+    "rules_version = '2';",
+    'service cloud.firestore {',
+    '  match /databases/{database}/documents {',
+    '    match /posts/{id} {',
+    "      allow list: if resource.data.get('deleted', false) != true && resource.data.get('minGrade', 1) <= 5;",
+    '    }',
+    '  }',
+    '}'
+  ].join('\n');
+  const GOOD_QUERY_SNIPPET = [
+    "rules_version = '2';",
+    'service cloud.firestore {',
+    '  match /databases/{database}/documents {',
+    '    match /posts/{id} {',
+    '      allow list: if resource.data.deleted == false && resource.data.minGrade <= 5;',
+    '    }',
+    '  }',
+    '}'
+  ].join('\n');
+  let oldViolations = [];
+  try { oldViolations = analyzeListRuleAst(FS.createEngine(OLD_QUERY_SNIPPET).getRuleAst()); } catch (e) { oldViolations = ['engine error: ' + e.message]; }
+  check('query analyzer self-test: flags resource.data.get(...) in an allow list rule', oldViolations.some((x) => /resource\.data\.get/.test(x)), JSON.stringify(oldViolations));
+  check('query analyzer self-test: flags != on a resource field in an allow list rule', oldViolations.some((x) => /!=/.test(x)), JSON.stringify(oldViolations));
+  let goodViolations = ['not run'];
+  try { goodViolations = analyzeListRuleAst(FS.createEngine(GOOD_QUERY_SNIPPET).getRuleAst()); } catch (e) { goodViolations = ['engine error: ' + e.message]; }
+  check('query analyzer self-test: direct-field == / <= list rule passes with zero violations', goodViolations.length === 0, JSON.stringify(goodViolations));
 
   return { size, engine, stats: v };
 }
@@ -1156,7 +1269,7 @@ function runGradeMatrixSimulation(fsEngine) {
   expect('g3', 'grade 3 lists only minGrade <= 3 posts allowed', list('g3', 'posts', onlyG3), true);
   expect('g3', 'grade 3 list including a minGrade-5 post DENIED', list('g3', 'posts', D), false);
   expect('g2', 'grade 2 list including minGrade-3 post DENIED', list('g2', 'posts', onlyG3), false);
-  expect('subadmin', 'subadmin list including minGrade-9 post (no minGrade-10) allowed', list('subadmin', 'posts', (() => { const dd = clone(D); delete dd['posts/g10']; return dd; })()), true);
+  expect('subadmin', 'subadmin list including minGrade-9 post (no minGrade-10 / missing-minGrade legacy) allowed', list('subadmin', 'posts', (() => { const dd = clone(D); delete dd['posts/g10']; delete dd['posts/g-legacy']; return dd; })()), true);
   expect('subadmin', 'subadmin list including minGrade-10 post DENIED', list('subadmin', 'posts', D), false);
   expect('admin', 'admin lists all posts including minGrade-10 and deleted allowed (bypass)', list('admin', 'posts', D), true);
   expect('g3', 'viewCount +1 on minGrade-5 post by grade-3 user DENIED', update('g3', 'posts/g5', edit(D['posts/g5'], { viewCount: 1 })), false);
@@ -1274,6 +1387,94 @@ function runGradeMatrixSimulation(fsEngine) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
+   Firestore static query analyzer simulation (list queries / "rules are not filters")
+   ═══════════════════════════════════════════════════════════════════════ */
+function runQueryProofSimulation(fsEngine) {
+  setGroup('fs:query_proof');
+  const NOWQ = Date.now();
+  const BASE = buildFsSeed().docs;
+  const D = clone(BASE);
+  const edit = (obj, patch) => Object.assign({}, clone(obj), patch);
+  const mkQPost = (extra) => Object.assign(clone(BASE['posts/p1']), { authorUid: 'uid-admin', authorName: 'Admin', minGrade: 1 }, extra || {});
+  D['posts/q-g3'] = mkQPost({ minGrade: 3 });
+  D['posts/q-g5'] = mkQPost({ minGrade: 5 });
+  D['posts/q-g9'] = mkQPost({ minGrade: 9 });
+  D['posts/q-g10'] = mkQPost({ minGrade: 10 });
+  D['posts/q-legacy'] = mkQPost({});
+  delete D['posts/q-legacy'].minGrade;
+  const AUTH = {
+    anon: null,
+    user: { uid: 'uid-user', token: { email: EMAILS['uid-user'] } },
+    g2: { uid: 'uid-g2', token: { email: EMAILS['uid-g2'] } },
+    g3: { uid: 'uid-g3', token: { email: EMAILS['uid-g3'] } },
+    g5: { uid: 'uid-g5', token: { email: EMAILS['uid-g5'] } },
+    subadmin: { uid: 'uid-sub', token: { email: EMAILS['uid-sub'] } },
+    admin: { uid: 'uid-admin', token: { email: EMAILS['uid-admin'] } },
+  };
+  const ctx = (roleKey, docsOverride) => ({ auth: AUTH[roleKey], now: NOWQ, docs: docsOverride || D });
+  const prove = (roleKey, colPath, constraints, docs) => fsEngine.checkListQuery(colPath, constraints, ctx(roleKey, docs)).allowed;
+  const EQ = (field, value) => ({ field: field, op: '==', value: value });
+  const LE = (field, value) => ({ field: field, op: '<=', value: value });
+  const GE = (field, value) => ({ field: field, op: '>=', value: value });
+  const lockDocs = edit(D, { 'siteControl/state': Object.assign(clone(D['siteControl/state']), { lockdown: true, updatedAt: NOWQ, updatedBy: 'uid-admin' }) });
+  const P = (rows) => rows.map((r) => [r[0], r[1], r[2]]);
+  void P;
+
+  // ── posts: non-admin app query = where('deleted','==',false).where('minGrade','<=',g) ──
+  check('[posts list proof] user grade 1: deleted == false AND minGrade <= 1 is provable', prove('user', 'posts', [EQ('deleted', false), LE('minGrade', 1)]) === true);
+  check('[posts list proof] grade 2: deleted == false AND minGrade <= 2 is provable', prove('g2', 'posts', [EQ('deleted', false), LE('minGrade', 2)]) === true);
+  check('[posts list proof] grade 2 query minGrade <= 3 (above viewerGrade) DENIED', prove('g2', 'posts', [EQ('deleted', false), LE('minGrade', 3)]) === false);
+  check('[posts list proof] grade 2 without deleted filter DENIED (could return soft-deleted docs)', prove('g2', 'posts', [LE('minGrade', 2)]) === false);
+  check('[posts list proof] grade 2 without minGrade filter DENIED (could return higher-grade docs)', prove('g2', 'posts', [EQ('deleted', false)]) === false);
+  check('[posts list proof] grade 2 with no where() filters DENIED', prove('g2', 'posts', []) === false);
+  check('[posts list proof] grade 2 with wrong-direction minGrade >= 1 DENIED', prove('g2', 'posts', [EQ('deleted', false), GE('minGrade', 1)]) === false);
+  check('[posts list proof] grade 2 querying deleted == true DENIED', prove('g2', 'posts', [EQ('deleted', true), LE('minGrade', 2)]) === false);
+  check('[posts list proof] anon (grade 1) deleted == false AND minGrade <= 1 is provable', prove('anon', 'posts', [EQ('deleted', false), LE('minGrade', 1)]) === true);
+  check('[posts list proof] anon with no where() filters DENIED', prove('anon', 'posts', []) === false);
+  // admin: isAdmin() is request-level, so any list query is proven (single-field deleted query too)
+  check('[posts list proof] admin: deleted == false single-field query provable', prove('admin', 'posts', [EQ('deleted', false)]) === true);
+  check('[posts list proof] admin: unfiltered list provable (isAdmin bypass)', prove('admin', 'posts', []) === true);
+  check('[posts list proof] admin: full app query (deleted == false + minGrade <= 10) provable', prove('admin', 'posts', [EQ('deleted', false), LE('minGrade', 10)]) === true);
+  // subadmin: staff list branch needs minGrade <= 9 (viewerGrade 9)
+  check('[posts list proof] subadmin: minGrade <= 9 provable (admin.js subadmin posts moderation query)', prove('subadmin', 'posts', [LE('minGrade', 9)]) === true);
+  check('[posts list proof] subadmin: deleted == false AND minGrade <= 9 provable (app query)', prove('subadmin', 'posts', [EQ('deleted', false), LE('minGrade', 9)]) === true);
+  check('[posts list proof] subadmin: unfiltered posts list DENIED (needs minGrade <= 9 filter)', prove('subadmin', 'posts', []) === false);
+  check('[posts list proof] subadmin: minGrade <= 10 DENIED (minGrade 10 invisible to subadmin)', prove('subadmin', 'posts', [LE('minGrade', 10)]) === false);
+  // lockdown
+  check('[posts list proof] grade 5 during lockdown DENIED', prove('g5', 'posts', [EQ('deleted', false), LE('minGrade', 5)], lockDocs) === false);
+  check('[posts list proof] subadmin during lockdown still provable via minGrade <= 9', prove('subadmin', 'posts', [LE('minGrade', 9)], lockDocs) === true);
+  check('[posts list proof] admin during lockdown still provable', prove('admin', 'posts', [EQ('deleted', false)], lockDocs) === true);
+
+  // ── shareLinks: My Shares query = where('creatorUid','==',uid) ──
+  check('[shareLinks list proof] user creatorUid == self provable', prove('user', 'shareLinks', [EQ('creatorUid', 'uid-user')]) === true);
+  check('[shareLinks list proof] user unfiltered list DENIED', prove('user', 'shareLinks', []) === false);
+  check('[shareLinks list proof] user creatorUid == someone else DENIED', prove('user', 'shareLinks', [EQ('creatorUid', 'uid-other')]) === false);
+  check('[shareLinks list proof] admin unfiltered list provable', prove('admin', 'shareLinks', []) === true);
+  check('[shareLinks list proof] subadmin creatorUid == self provable', prove('subadmin', 'shareLinks', [EQ('creatorUid', 'uid-sub')]) === true);
+  check('[shareLinks list proof] subadmin unfiltered list DENIED', prove('subadmin', 'shareLinks', []) === false);
+  check('[shareLinks list proof] subadmin creatorUid == another user DENIED', prove('subadmin', 'shareLinks', [EQ('creatorUid', 'uid-user')]) === false);
+
+  // ── shareVisits: list split from get, direct creatorUid ──
+  check('[shareVisits list proof] user creatorUid == self provable', prove('user', 'shareVisits', [EQ('creatorUid', 'uid-user')]) === true);
+  check('[shareVisits list proof] user unfiltered list DENIED', prove('user', 'shareVisits', []) === false);
+  check('[shareVisits list proof] admin unfiltered list provable', prove('admin', 'shareVisits', []) === true);
+  check('[shareVisits list proof] subadmin unfiltered list DENIED', prove('subadmin', 'shareVisits', []) === false);
+  check('[shareVisits list proof] subadmin creatorUid == self provable', prove('subadmin', 'shareVisits', [EQ('creatorUid', 'uid-sub')]) === true);
+
+  // ── request/path-only list rules keep working with plain queries ──
+  check('[other lists] user lists own activity_codes (path uid == auth.uid) provable', prove('user', 'users/uid-user/activity_codes', []) === true);
+  check('[other lists] admin lists another user activity_codes provable', prove('admin', 'users/uid-user/activity_codes', []) === true);
+  check('[other lists] subadmin lists another user activity_codes DENIED', prove('subadmin', 'users/uid-user/activity_codes', []) === false);
+  check('[other lists] staff lists users provable (subadmin)', prove('subadmin', 'users', []) === true);
+  check('[other lists] user lists users DENIED', prove('user', 'users', []) === false);
+  check('[other lists] admin lists logs provable; subadmin DENIED', prove('admin', 'logs', []) === true && prove('subadmin', 'logs', []) === false);
+  check('[other lists] gradeNames is read via doc(main) not collection list: list DENIED, doc get allowed for signed-in user', prove('user', 'gradeNames', []) === false && prove('anon', 'gradeNames', []) === false && fsEngine.checkGet('gradeNames/main', ctx('user')).allowed === true);
+  check('[other lists] taxonomy/main/categories public list provable (path docId == main)', prove('anon', 'taxonomy/main/categories', []) === true);
+  check('[other lists] subadmin lists own shareQuota days DENIED (admin only)', prove('subadmin', 'shareQuota/uid-sub/days', []) === false);
+  check('[other lists] admin lists shareQuota days provable', prove('admin', 'shareQuota/uid-user/days', []) === true);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
    MAIN
    ═══════════════════════════════════════════════════════════════════════ */
 function main() {
@@ -1284,7 +1485,7 @@ function main() {
   try { fsRaw = fs.readFileSync(FS_PATH, 'utf8'); } catch (e) { console.log('!! cannot read Firestore rules: ' + e.message); }
 
   const fsInfo = checkFirestoreGrammar(fsRaw);
-  if (fsInfo.engine) { runFsSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); }
+  if (fsInfo.engine) { runFsSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); runQueryProofSimulation(fsInfo.engine); }
 
   console.log('\n── Results by group ──');
   Object.keys(groups).forEach((g) => {

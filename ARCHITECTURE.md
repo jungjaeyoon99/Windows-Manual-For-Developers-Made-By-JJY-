@@ -70,9 +70,25 @@ numeric epoch-ms `createdAt`/`updatedAt`.
     `request.resource.data.get('grade', null) == 1` (missing/other values are denied); the app
     writes `grade: 1` on signup.
   - **Post visibility** — `posts/{postId}.minGrade` (required int 1–10 on every non-admin
-    create/update; `postKeys()` includes it). Read rules: `isAdmin()` first (admin bypasses
-    lockdown, soft-delete and minGrade), otherwise the existing lockdown/soft-delete gates plus
-    `viewerGrade() >= resource.data.get('minGrade', 1)` — signed-out visitors count as Grade 1.
+    create/update; `postKeys()` includes it). Read rules:
+    - `allow get` (single-concrete-document reads) keeps `Map.get()` defaults for legacy docs:
+      `isAdmin()` first (admin bypasses lockdown, soft-delete and minGrade), otherwise the
+      lockdown/soft-delete gates plus `viewerGrade() >= resource.data.get('minGrade', 1)` —
+      signed-out visitors count as Grade 1.
+    - `allow list` (queries) is **proven against the query's `where()` constraints** (Firestore
+      rules are not filters), so it uses ONLY direct field comparisons:
+      `isAdmin() || (isStaff() && resource.data.minGrade <= viewerGrade()) || (!lockdownOn() &&
+      resource.data.deleted == false && resource.data.minGrade <= viewerGrade())`. It must never
+      use `resource.data.get(...)` or `!= true` — the static query analyzer cannot prove those
+      from a filter and real Firestore rejects the query with `permission-denied`.
+    - Non-admin list query: `.where('deleted','==',false).where('minGrade','<=',myGrade)` → needs
+      the composite index `posts (deleted ASC, minGrade ASC)` shipped as
+      `rules/firestore.indexes.json` in Private-Storage. Admin lists only
+      `.where('deleted','==',false)` (single-field index, no composite index), and the subadmin
+      admin console lists `.where('minGrade','<=',9)`. The Manual page waits until both
+      `roles/{uid}` and `users/{uid}` listeners resolve before the first query, and shows a
+      distinct error card (missing index with Console URL / permission denied / generic) with a
+      Retry button instead of a blank grid.
     A regular author may only set/keep `minGrade <= gradeOf(auth.uid)` on create and full-content
     edit (a subadmin author ≤ 9); admins may set any 1–10. View-count/copy-count `+1` and share
     link creation also require the viewer's grade to reach the post's `minGrade` (subadmin ≤ 9).
@@ -139,8 +155,9 @@ numeric epoch-ms `createdAt`/`updatedAt`.
 - **`shareLinks/{shareId}`**
   - `get` is public (so `/share?id=...` resolves for signed-out visitors, including deleted
     links so the UI can say "Share link deleted"). `list` is admin or the link's creator
-    (the client query is constrained to `creatorUid == auth.uid`; subadmin has no admin-capacity
-    share-link access).
+    (the client query is constrained to `creatorUid == auth.uid`; the list rule uses the direct
+    field `resource.data.creatorUid == request.auth.uid`, never `.get()`, and subadmin has no
+    admin-capacity share-link access).
   - Create: signed-in, eligible creator (`approved`, `canShare`, not banned/timed out, site
     not read-only/lockdown), `creatorUid == auth.uid`, clean initial record
     (`deleted:false`, `clickCount:0`), fresh `createdAt`, id `sh_…`, and the matching
@@ -177,8 +194,10 @@ numeric epoch-ms `createdAt`/`updatedAt`.
   clears them) or hard-delete. `admin` can read every user's activity (per-user fan-out in the
   console); `subadmin` and plain users are denied any other user's activity.
 - **`shareVisits`** — anyone can append a visit (`visitorUid == ""` when signed out, or own
-  uid; `admin` bypasses lockdown); reads limited to `admin` or the link's creator; only
-  `admin` can soft-delete/restore or hard-delete.
+  uid; `admin` bypasses lockdown); reads limited to `admin` or the link's creator (`get` keeps
+  `resource.data.get('creatorUid','')`; the split `list` rule uses direct
+  `resource.data.creatorUid == request.auth.uid` so `where('creatorUid','==',uid)` is provable);
+  only `admin` can soft-delete/restore or hard-delete.
 - **`logs`** — `admin` read only. Signed-in users may append only with their own identity
   (`actorUid`, `actorEmail`, `actorRole == roleOf(uid)`); anonymous clients may append only
   `auth.signin_failed`. No one (including `admin`) can update or delete.

@@ -274,6 +274,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .badge.norecovery { background: var(--bg3); color: var(--muted); }
 .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
 .empty-icon { font-size: 34px; margin-bottom: 8px; }
+.empty-hint { margin: 8px auto 0; max-width: 560px; font-size: 13px; line-height: 1.55; color: var(--muted); }
+.error-state h3 { margin: 6px 0; font-size: 19px; color: var(--text-strong); }
+.error-state p { margin: 6px auto; max-width: 640px; line-height: 1.55; }
+.error-state .error-detail { font-size: 12px; opacity: .8; word-break: break-word; }
+.error-state .error-detail code { white-space: pre-wrap; font-family: var(--mono, monospace); }
+.error-state a { color: var(--accent); word-break: break-all; }
+.error-state .btn { margin-top: 12px; }
 
 /* ── Post detail ─────────────────────────────────────────── */
 .post-wrap { max-width: 880px; margin: 0 auto; }

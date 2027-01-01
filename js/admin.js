@@ -462,7 +462,7 @@
       const ls = await fdb.collection('logs').get();
       state.logs = ls.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       if (isAdmin() && (force || state.section === 'audit' || state.section === 'overview')) renderSection();
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.warn('[WM Admin] logs list failed — check Firestore rules:', e); }
   }
 
   /* ── i18n / chrome ── */
@@ -666,14 +666,23 @@
   }
   async function loadFirestore() {
     try {
-      const ps = await fdb.collection('posts').get();
+      // Admin: isAdmin() proves any list query (unfiltered posts incl. soft-deleted, all grades).
+      // Subadmin: the staff list rule still requires the minGrade gate, so the query MUST carry
+      // .where('minGrade','<=',9) (single-field index) — an unfiltered query is rejected by
+      // Firestore's static query analyzer with permission-denied.
+      const postsQuery = isAdmin() ? fdb.collection('posts') : fdb.collection('posts').where('minGrade', '<=', 9);
+      const ps = await postsQuery.get();
       state.posts = ps.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    } catch (e) { console.warn('[WM Admin] posts load failed', e); }
+    } catch (e) {
+      console.error('[WM Admin] posts list failed (' + ((e && e.code) || 'error') + ') — check Firestore rules:', e);
+      const m = String((e && e.message) || '').match(/https:\/\/console\.firebase\.google\.com[^\s"'<>]+/);
+      if (m) console.error('[WM Admin] Create the missing Firestore composite index here: ' + m[0]);
+    }
     if (isAdmin()) {
       try {
         const ls = await fdb.collection('logs').get();
         state.logs = ls.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      } catch (e) { console.warn('[WM Admin] logs load failed', e); }
+      } catch (e) { console.error('[WM Admin] logs list failed — check Firestore rules:', e); }
     } else {
       state.logs = [];
     }
@@ -2048,16 +2057,16 @@
       try {
         const cs = await fdb.collection('users').doc(uid).collection('activity_codes').get();
         cs.docs.forEach((d) => { codes.push(Object.assign({ id: d.id, uid: uid }, d.data())); });
-      } catch (e) { /* unreadable user activity is skipped */ }
+      } catch (e) { console.warn('[WM Admin] activity_codes list failed for ' + uid + ':', e); }
       try {
         const vs = await fdb.collection('users').doc(uid).collection('activity_views').get();
         vs.docs.forEach((d) => { views.push(Object.assign({ id: d.id, uid: uid }, d.data())); });
-      } catch (e) { /* ignore */ }
+      } catch (e) { console.warn('[WM Admin] activity_views list failed for ' + uid + ':', e); }
     }
     try {
       const ss = await fdb.collection('shareVisits').get();
       ss.docs.forEach((d) => { visits.push(Object.assign({ id: d.id }, d.data())); });
-    } catch (e) { /* ignore */ }
+    } catch (e) { console.error('[WM Admin] shareVisits list failed — check Firestore rules:', e); }
     state.activityData = { codes: codes, views: views, visits: visits, loaded: true };
     state.activityLoading = false;
     if (state.section === 'activity') renderSection();
