@@ -247,9 +247,9 @@ def build_seed(include_admin_share=False):
         "createdAt": t0 + 50000, "updatedAt": t0 + 50000, "minGrade": 1, "isSeed": False,
     }
     if include_admin_share:
-        today = time.strftime("%Y-%m-%d", time.localtime())
+        today = kst_today_str()
         fs["shareLinks/sh_seedadmin01"] = {"creatorUid": "uid-user", "postId": "user-owned-post", "createdAt": t0, "deleted": False, "deletedAt": 0, "deletedBy": "", "clickCount": 4, "quotaDate": today}
-        fs["shareQuota/uid-user/days/" + today] = {"count": 1}
+        fs["shareQuota/uid-user"] = {"dayStart": kst_day_start(), "quotaDate": today, "count": 1, "lastShareId": "sh_seedadmin01"}
     return {"fs": fs, "accounts": ACCOUNTS}
 
 
@@ -843,6 +843,17 @@ def today_str():
     return time.strftime("%Y-%m-%d", time.localtime())
 
 
+def kst_day_start(ms=None):
+    """KST-midnight epoch-ms bucket — same formula as js/app.js shareDayStart() and the rules."""
+    t = int(time.time() * 1000) if ms is None else int(ms)
+    return ((t + 9 * 3600 * 1000) // 86400000) * 86400000 - 9 * 3600 * 1000
+
+
+def kst_today_str(ms=None):
+    t = int(time.time() * 1000) if ms is None else int(ms)
+    return time.strftime("%Y-%m-%d", time.gmtime((t + 9 * 3600 * 1000) / 1000.0))
+
+
 def do_signin(page, email, password):
     page.fill("#authEmail", email)
     page.fill("#authPassword", password)
@@ -1174,13 +1185,14 @@ def run_desktop_main(browser):
     wait_toast(page, "Copied!")
     C.check("share link copy works", link1 in copied_list(page))
     page.click(".modal-foot [data-close]") if page.is_visible(".modal-foot [data-close]") else page.click(".modal-head [data-close]")
-    today = today_str()
-    page.wait_for_function("() => window.__mockFsGet('shareQuota/uid-user/days/' + new Date().getFullYear() + '-' + String(new Date().getMonth()+1).padStart(2,'0') + '-' + String(new Date().getDate()).padStart(2,'0')) && window.__mockFsGet('shareQuota/uid-user/days/' + new Date().getFullYear() + '-' + String(new Date().getMonth()+1).padStart(2,'0') + '-' + String(new Date().getDate()).padStart(2,'0')).count === 1")
+    page.wait_for_function("() => { const q = window.__mockFsGet('shareQuota/uid-user'); return q && q.count === 1 && !!q.lastShareId; }")
     links = {p[len("shareLinks/"):]: d for p, d in fs_dump(page).items() if p.startswith("shareLinks/")}
-    quota = (fs_get(page, "shareQuota/uid-user/days/" + today) or {}).get("count")
+    qdoc = fs_get(page, "shareQuota/uid-user") or {}
+    quota = qdoc.get("count")
     C.check("share link stored in Firestore shareLinks", len(links) == 1 and any(l.get("creatorUid") == "uid-user" and l.get("postId") == "bcdedit-safeboot-minimal-network" and l.get("deleted") is False and l.get("clickCount") == 0 for l in links.values()), str(links)[:200])
-    C.check("shareQuota/{uid}/days/{today} incremented to 1", quota == 1, str(quota))
+    C.check("shareQuota/{uid} doc incremented to 1 with KST dayStart + quotaDate + lastShareId slot", quota == 1 and qdoc.get("dayStart") == kst_day_start() and qdoc.get("quotaDate") == kst_today_str(), str(qdoc))
     first_share_id = list(links.keys())[0]
+    C.check("shareQuota lastShareId is the created share link id and link.quotaDate matches", qdoc.get("lastShareId") == first_share_id and (links.get(first_share_id) or {}).get("quotaDate") == kst_today_str(), str(qdoc) + " / " + str((links.get(first_share_id) or {}).get("quotaDate")))
     # 2 more shares (limit 3)
     for i in range(2):
         page.click("#postShareBtn")
@@ -1190,15 +1202,15 @@ def run_desktop_main(browser):
         page.click(".modal-head [data-close]")
         page.wait_for_timeout(150)
     page.wait_for_function("() => Object.keys(window.__mockFsDump()).filter(p => p.indexOf('shareLinks/') === 0).length === 3")
-    page.wait_for_function("(d) => (window.__mockFsGet('shareQuota/uid-user/days/' + d) || {}).count === 3", arg=today)
+    page.wait_for_function("() => (window.__mockFsGet('shareQuota/uid-user') || {}).count === 3")
     links = {p[len("shareLinks/"):]: d for p, d in fs_dump(page).items() if p.startswith("shareLinks/")}
-    quota = (fs_get(page, "shareQuota/uid-user/days/" + today) or {}).get("count")
+    quota = (fs_get(page, "shareQuota/uid-user") or {}).get("count")
     C.check("3 share links created and quota is 3", len(links) == 3 and quota == 3, str({"links": len(links), "quota": quota}))
     # 4th should be blocked
     page.click("#postShareBtn")
     wait_toast(page, "Daily share limit reached")
     links_after_4th = len([p for p in fs_dump(page) if p.startswith("shareLinks/")])
-    C.check("4th share blocked at dailyShareLimit (3)", links_after_4th == 3 and (fs_get(page, "shareQuota/uid-user/days/" + today) or {}).get("count") == 3)
+    C.check("4th share blocked at dailyShareLimit (3)", links_after_4th == 3 and (fs_get(page, "shareQuota/uid-user") or {}).get("count") == 3)
     C.check("no share modal opened when quota exceeded", not page.is_visible("#shareUrlInput"))
     page.wait_for_timeout(2600)  # let the toast expire so later toast checks are clean
 
@@ -1594,7 +1606,7 @@ def run_admin(browser):
         ("subadmin list logs denied by rules", "await firebase.firestore().collection('logs').get().then(() => 'allowed')"),
         ("subadmin list all shareLinks denied by rules", "await firebase.firestore().collection('shareLinks').get().then(() => 'allowed')"),
         ("subadmin soft-delete another user's shareLink denied by rules", "await firebase.firestore().collection('shareLinks').doc('sh_seedadmin01').update({deleted:true, deletedAt:Date.now(), deletedBy:'uid-sub'})"),
-        ("subadmin read another user's shareQuota denied by rules", "await firebase.firestore().collection('shareQuota').doc('uid-user').collection('days').doc('" + today + "').get().then(() => 'allowed')"),
+        ("subadmin read another user's shareQuota denied by rules", "await firebase.firestore().collection('shareQuota').doc('uid-user').get().then(() => 'allowed')"),
         ("subadmin read shareVisits denied by rules", "await firebase.firestore().collection('shareVisits').doc('v-none').get().then(() => 'allowed')"),
         ("subadmin read another user's activity denied by rules", "await firebase.firestore().collection('users').doc('uid-user').collection('activity_codes').doc('c1').get().then(() => 'allowed')"),
         ("subadmin siteControl write denied by rules", "await firebase.firestore().collection('siteControl').doc('state').set({readOnly:true,lockdown:false,autoApproveSignup:false,dailyShareLimit:99,maintenanceMessage:'',updatedAt:Date.now(),updatedBy:'uid-sub'})"),
@@ -2303,7 +2315,7 @@ def run_user_admin_block(browser):
     C.check("plain user minting a seeded/official post (isSeed) denied by rules", r19 == "permission-denied", str(r19))
     r20 = try_fs("await firebase.firestore().collection('shareLinks').get().then(() => 'allowed')")
     C.check("plain user listing all shareLinks (admin-style query) denied by rules", r20 == "permission-denied", str(r20))
-    r21 = try_fs("await firebase.firestore().collection('shareQuota').doc('uid-other').collection('days').doc('" + today_str() + "').get().then(() => 'allowed')")
+    r21 = try_fs("await firebase.firestore().collection('shareQuota').doc('uid-other').get().then(() => 'allowed')")
     C.check("plain user reading another user's shareQuota denied by rules", r21 == "permission-denied", str(r21))
     r22 = try_fs("await firebase.firestore().collection('users').doc('uid-other').collection('activity_codes').doc('c1').get().then(() => 'allowed')")
     C.check("plain user reading another user's activity denied by rules", r22 == "permission-denied", str(r22))
@@ -2550,7 +2562,7 @@ def run_admin_unrestricted_e2e(browser):
     sub_modal2 = p3.inner_text(".modal-body")
     p3.click(".modal-head [data-close]")
     sub_links = [q for q in fs_dump(p3) if q.startswith("shareLinks/") and fs_get(p3, q).get("creatorUid") == "uid-sub"]
-    sub_quota = (fs_get(p3, "shareQuota/uid-sub/days/" + today_str()) or {}).get("count")
+    sub_quota = (fs_get(p3, "shareQuota/uid-sub") or {}).get("count")
     C.check("subadmin unlimited UI: 2 share links created with dailyShareLimit=1 (both allowed)", len(sub_links) == 2 and sub_quota == 2, str({"links": len(sub_links), "quota": sub_quota}))
     C.check("subadmin unlimited UI: share modal shows Unlimited (not X / 1)", "Unlimited" in sub_modal1 and "Unlimited" in sub_modal2 and "/ 1" not in sub_modal2, sub_modal2[:160])
     p3.click('#mainTabs [data-tab="shares"]')

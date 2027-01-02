@@ -3,7 +3,7 @@
    Admin + subadmin console (vertical sidebar tabs).
    · firebaseConfig embedded inline here (no separate firebase-config.js).
    · Cloud Firestore ONLY: roles/{uid}, users/{uid}, siteControl/state,
-     shareQuota/{uid}/days/{date}, shareLinks/{shareId}, posts, logs.
+     shareQuota/{uid}, shareLinks/{shareId}, posts, logs.
    · Sub-admin: minimal moderation — no hard delete, no role changes,
      no site lockdown / read-only, no daily share limit editing,
      no touching admin/sub-admin accounts, no self-approval.
@@ -36,6 +36,8 @@
   function getCookie(name) { const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
   function setCookie(name, value, maxAge) { document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; SameSite=Lax' + (maxAge ? '; max-age=' + maxAge : ''); }
   function localDateStr(d) { const dt = d || new Date(); return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
+  // Share quota day = KST midnight bucket (same formula as js/app.js and the Firestore rules).
+  function shareDayStart(ms) { const t = ms === undefined ? Date.now() : Number(ms); return Math.floor((t + 9 * 3600 * 1000) / 86400000) * 86400000 - 9 * 3600 * 1000; }
   function fmtDate(ms) { if (!ms) return '—'; try { return new Date(Number(ms)).toLocaleString(state.lang === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return String(ms); } }
   function toLocalInput(ms) {
     if (!ms) return '';
@@ -576,10 +578,11 @@
         actorUid: state.user ? state.user.uid : '', actorEmail: state.user ? (state.user.email || '') : '', actorRole: roleName,
         action: String(action).slice(0, 60), targetType: String(targetType || '').slice(0, 40), targetId: String(targetId || '').slice(0, 128),
         meta: JSON.stringify(metaObj || {}).slice(0, 4000), userAgent: ua400(), cookieId: String(cookieId).slice(0, 64), createdAt: Date.now(),
-      }).then(() => refreshLogs()).catch(() => {});
+      }).then(() => { if (isAdmin()) refreshLogs(); }).catch(() => {});
     } catch (e) { /* ignore */ }
   }
   async function refreshLogs(force) {
+    if (!isAdmin()) return; // logs list is admin-only — subadmin actions must not fire a denied read
     try {
       const ls = await fdb.collection('logs').get();
       state.logs = ls.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -790,13 +793,14 @@
     state.quotaTimer = setTimeout(refreshQuotaToday, 100);
   }
   async function refreshQuotaToday() {
-    const today = localDateStr();
+    const dayStart = shareDayStart();
     const uids = Object.keys(state.users || {});
     const next = {};
     for (let i = 0; i < uids.length; i++) {
       try {
-        const snap = await fdb.collection('shareQuota').doc(uids[i]).collection('days').doc(today).get();
-        if (snap.exists) next[uids[i]] = Number((snap.data() || {}).count || 0);
+        const snap = await fdb.collection('shareQuota').doc(uids[i]).get();
+        const d = snap.exists ? (snap.data() || {}) : null;
+        if (d && Number(d.dayStart) === dayStart) next[uids[i]] = Number(d.count || 0);
       } catch (e) { /* ignore */ }
     }
     state.shareQuotaToday = next;

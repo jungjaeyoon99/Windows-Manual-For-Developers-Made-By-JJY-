@@ -53,9 +53,11 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   code or a red *Irreversible* badge), **Viewed Posts** (marking share-link opens) and
   **Redirects** (every external link redirect with a **Trusted · direct** / **Untrusted ·
   confirmed** / **Blocked** / **Admin override** badge, URL, host, link label and source post).
-- **Share links** `/share?id=…`: atomic daily quota in `shareQuota/{uid}/days/{YYYY-MM-DD}`
-  (capped at `siteControl/state.dailyShareLimit` for plain users; **admin and sub-admin are
-  unlimited** and the UI shows `Unlimited / 무제한`), click counts, visitor tracking (cookie
+- **Share links** `/share?id=…`: rules-bound daily quota in `shareQuota/{uid}` (`{ dayStart,
+  quotaDate, count, lastShareId }` — the KST-midnight `dayStart` bucket is checked against
+  `request.time` and each increment authorises exactly one share link id through `lastShareId`),
+  capped at `siteControl/state.dailyShareLimit` for plain users; **admin and sub-admin are
+  unlimited** and the UI shows `Unlimited / 무제한`, click counts, visitor tracking (cookie
   `jjy_vid` for anonymous visitors), soft delete / restore.
 - **Soft delete everywhere**; permanent **Hard delete** exists only in `/admin/` → Trash & Hard
   Delete, only for `admin`, and requires password re-authentication.
@@ -276,7 +278,7 @@ admin/subadmin, admin self-approve, Site Control save, Seed Official Posts).
 - Auth: Email/Password
 - Cloud Firestore only: `roles/{uid}` (Console-only admin/subadmin), `users/{uid}` (merged
   profile + `approvedBy`/`approvedAt`), `siteControl/state` (public read), `taxonomy/main/{categories|shells}/{id}`
-  (public read — admin-managed categories & shells), `shareQuota/{uid}/days/{date}`,
+  (public read — admin-managed categories & shells), `shareQuota/{uid}`,
   `shareLinks/{shareId}`, `posts/{postId}`, `users/{uid}/activity_*` (including
   `activity_redirects`), `shareVisits`, `logs`, `gradeNames/main`,
   `trustedDomains/main/hosts/{host}__{scope}` (Domains allow/block rules), `optimization/main`

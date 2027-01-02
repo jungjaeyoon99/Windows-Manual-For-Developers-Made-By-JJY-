@@ -21,7 +21,7 @@ document below is a single source of truth.
 | `optimization/main` | **Website Optimization (#18021)** — public-read performance config: `{ version: 1, defaultLevel: "off" \| "weak" \| "medium" \| "strong", presets: { weak \| medium \| strong: { manualInitial, manualPage, activityInitial, activityPage, sharesInitial, sharesPage } }, force: { active, mode: "level" \| "custom", level, custom, startedAt, endedAt, by, message }, updatedAt, updatedBy }`. Each preset level is a **flat map of the six per-tab numbers** (manual/activity/shares × initial/page), each an int 1–2000; `off` stores no numbers (it always loads everything at once, so `presets` holds weak/medium/strong only). `force.custom` is `{}` when `mode == "level"` and a flat six-number level when `mode == "custom"`. Public `get` (`docId == "main"`), admin-only validated `create/update` (`validOptimization` → `validOptLevel` × 3 with one shared `optNum`, plus `validOptForce`), admin-only `delete`. **Expression budget:** the old nested 4-level × 3-tab × `{initial,page}` shape evaluated ~1,480–1,750 rule expressions per write, past Cloud Firestore's 1,000-expressions-per-request cap (real permission-denied; the local engine did not model that cap until 2027-01-02). The flat shape keeps the worst write (force custom) at ~670–840 expressions (conservative count) — see "Rule expression budget" below. |
 | `taxonomy/main/categories/{id}` | Admin-managed categories (`{ en, ko, order, deleted, updatedAt, updatedBy }`). Public read, admin-only write, strict validation. Built-in defaults (bcd, recovery, system, tools, compare, general) are the fallback only while no doc exists for that id. Admin-created categories join the same collection — e.g. `educational-institution` (`{ en: "Educational institution", ko: "교육 기관", order: 6, deleted: false }`) is required in Firestore for the 61 school & academy seed posts to be valid for non-admin editors (admin bypasses validation). |
 | `taxonomy/main/shells/{id}` | Admin-managed shell types (same shape; built-in fallback: cmd, powershell, both, tool). Soft-remove = `deleted: true` (doc kept, restorable). |
-| `shareQuota/{uid}/days/{YYYY-MM-DD}` | `{ count }` — daily share-link counter per user. Owner atomic `+1` only, capped at `siteControl/state.dailyShareLimit` for plain users; `admin` and `subadmin` are unlimited (count still tracked). |
+| `shareQuota/{uid}` | `{ dayStart, quotaDate, count, lastShareId }` — daily share-link counter per user. `dayStart` is the epoch-ms of the quota day's KST midnight and must be the aligned bucket covering `request.time`; `count` increments by exactly `+1` per share (`1` on a new day); `lastShareId` is the ONE share link id that increment authorises (single-use slot, checked by `shareLinks` create). Plain users are capped at `siteControl/state.dailyShareLimit`; `subadmin` is uncapped up to the schema ceiling (100,000,000); `admin` bypasses all of it. |
 | `shareLinks/{shareId}` | Share links: `creatorUid`, `postId`, `createdAt`, `deleted`, `deletedAt`, `deletedBy`, `clickCount`, `quotaDate`. |
 | `posts/{postId}` | Manual posts (bilingual content, code blocks with recovery options, tool links, `cf.` references, Q&A, view/copy counters, soft-delete fields, **`minGrade`** 1–10 = lowest grade that can read the post). |
 | `users/{uid}/activity_codes/{logId}` | Copy history (code, shell, recovery option/code, timestamp, user agent, cookie id). Client updates/deletes are denied; only `admin` may soft-delete/restore (`deleted`, `deletedAt`, `deletedBy`) or hard-delete. |
@@ -64,7 +64,12 @@ numeric epoch-ms `createdAt`/`updatedAt`.
     `validUserGrade(uid, d)` rejects any stored value other than the role grade for staff
     (10 / 9, or absent) and int 1–8 (or absent) for regular users — so **9 and 10 can never be
     stored on a regular account**, and admin/sub-admin grades can never change (not even by
-    another admin).
+    another admin). `validUserForUpdate(uid, before, after)` (used once by `canUpdateUser`) adds
+    one narrow pass-through: a staff account promoted in the Console from a signed-up account
+    still carries the `grade: 1` signup wrote, so that stored value may stay **unchanged** on
+    update (`roleOf(uid) != 'user' && after.get('grade', null) == before.get('grade', null)`);
+    any *new* staff value must still be the role grade (10 / 9) or absent, and regular accounts
+    keep the strict 1–8 rule.
   - **Only `admin` changes grades.** The only users-update branch that can write `grade` is
     `isAdmin() && request.auth.uid != uid` (regular targets, 1–8). The subadmin branch is still
     limited to `['status', 'approvedBy', 'approvedAt']` affected keys, and self-update branches
@@ -148,13 +153,17 @@ numeric epoch-ms `createdAt`/`updatedAt`.
 - **`siteControl/state`** — readable by everyone (banners and the lockdown wall work for
   signed-out visitors); written only by `admin`, with exact key set, types, `dailyShareLimit`
   integer 0–100, message ≤ 500 chars, `updatedBy == auth.uid` and a fresh `updatedAt`.
-- **`shareQuota/{uid}/days/{YYYY-MM-DD}`** — owner only (`auth.uid == uid`), approved, not
-  banned, `canShare`, not timed out, not read-only/lockdown. Create requires `count == 1` and
-  `count <= dailyShareLimit`; update requires `count == resource.count + 1` and
-  `count <= dailyShareLimit` (atomic, no jumps, no decrements). **Plain users keep the strict
-  cap; `admin` bypasses all gates and `subadmin` bypasses only `dailyShareLimit`**
-  (`staffShareCapBypass()`, count still bounded 0–1000). Reads: owner or admin.
-  Admin may reset/create/delete any counter.
+- **`shareQuota/{uid}`** — owner only (`auth.uid == uid`), approved, not
+  banned, `canShare`, not timed out, not read-only/lockdown. `validShareQuota` requires the exact
+  key set `{ dayStart, quotaDate, count, lastShareId }`; `shareDayStartCurrent` requires `dayStart`
+  to be a KST-midnight-aligned epoch-ms bucket that contains `request.time` (so a quota doc from
+  another day — past, future or a made-up date — can never authorise a share). Create requires
+  `count == 1`; update requires `count == resource.count + 1` on the same day bucket, or a
+  rollover to the next day bucket with `count == 1`. **Plain users keep the strict cap;
+  `admin` bypasses all gates and `subadmin` bypasses only `dailyShareLimit`** (`staffShareCapBypass()`,
+  schema ceiling 100,000,000). Reads: owner or admin (list: admin only). Admin may
+  reset/create/delete any counter (schema still validated). The old per-day subcollection
+  `shareQuota/{uid}/days/{day}` no longer matches any rule.
 - **`shareLinks/{shareId}`**
   - `get` is public (so `/share?id=...` resolves for signed-out visitors, including deleted
     links so the UI can say "Share link deleted"). **Grade visibility check (verified 2027-01-02):**
@@ -170,11 +179,13 @@ numeric epoch-ms `createdAt`/`updatedAt`.
     admin-capacity share-link access).
   - Create: signed-in, eligible creator (`approved`, `canShare`, not banned/timed out, site
     not read-only/lockdown), `creatorUid == auth.uid`, clean initial record
-    (`deleted:false`, `clickCount:0`), fresh `createdAt`, id `sh_…`, and the matching
-    `shareQuota/{uid}/days/{quotaDate}` document must exist with `1 <= count <= dailyShareLimit`.
-    `admin` bypasses every gate; `subadmin` still needs eligibility + quota but is not capped
-    by `dailyShareLimit`. Non-admin creation also requires the creator's grade to reach the
-    target post's `minGrade` (`get(posts/{postId}).data.get('minGrade', 1)`).
+    (`deleted:false`, `clickCount:0`), fresh `createdAt`, id `sh_…`. The creator's single
+    `shareQuota/{uid}` doc must be for the current `request.time` day bucket, its `quotaDate` must
+    equal the link's `quotaDate`, its `lastShareId` must equal this exact `shareId` (single-use
+    slot — one increment authorises one link), and `1 <= count <= dailyShareLimit` (staff: schema
+    ceiling). `shareTargetAllowed` also requires the target post to exist, not be soft-deleted,
+    and its `minGrade <= gradeOf(creator)`. `admin` bypasses every gate; `subadmin` still needs
+    eligibility + quota slot but is not capped by `dailyShareLimit`.
   - Update: anyone (including signed-out) may add exactly `+1` to `clickCount` on a live link
     (not during lockdown); the creator may soft-delete/restore (own link, moderation fields
     only, `deletedBy == auth.uid`); admin has full power.
@@ -185,7 +196,9 @@ numeric epoch-ms `createdAt`/`updatedAt`.
   edit/soft-delete their own live posts only. `category`/`shell` must be a safe id
   (`validTaxId`) that is an active taxonomy entry (or a built-in default while no taxonomy doc
   exists) — `categoryAllowed()` / `shellAllowed()`. `subadmin` can only soft-delete/restore
-  (moderation fields only) — never edit content and never hard-delete. `admin` has full power.
+  (moderation fields only, and only for posts with `minGrade <= viewerGrade()` i.e. ≤ 9 — a
+  minGrade-10 admin-only post cannot be indirectly moderated) — never edit content and never
+  hard-delete. `admin` has full power.
   Any signed-in user may bump `viewCount`/`copyCount` by exactly `+1`.
 - **Seeded posts (`isSeed: true`)** — `seedAllowed()` on create and `seedUpdateAllowed()` on
   update: creating a seeded post (or turning a post into one / rewriting its authorUid) requires
@@ -204,13 +217,20 @@ numeric epoch-ms `createdAt`/`updatedAt`.
   clears them) or hard-delete. `admin` can read every user's activity (per-user fan-out in the
   console); `subadmin` and plain users are denied any other user's activity.
 - **`shareVisits`** — anyone can append a visit (`visitorUid == ""` when signed out, or own
-  uid; `admin` bypasses lockdown); reads limited to `admin` or the link's creator (`get` keeps
+  uid; `admin` bypasses lockdown and authenticity) and the row must reference a real, live
+  share link (`visitShareValid`: `shareLinks/{shareId}` exists, is not soft-deleted, and its
+  `postId`/`creatorUid` equal the submitted row); reads limited to `admin` or the link's creator (`get` keeps
   `resource.data.get('creatorUid','')`; the split `list` rule uses direct
   `resource.data.creatorUid == request.auth.uid` so `where('creatorUid','==',uid)` is provable);
   only `admin` can soft-delete/restore or hard-delete.
 - **`logs`** — `admin` read only. Signed-in users may append only with their own identity
-  (`actorUid`, `actorEmail`, `actorRole == roleOf(uid)`); anonymous clients may append only
-  `auth.signin_failed`. No one (including `admin`) can update or delete.
+  (`actorUid`, `actorEmail`, `actorRole == roleOf(uid)`) and a role-scoped action prefix
+  (`logActionAllowed`): plain users → `auth.` / `post.` / `code.` / `share.` / `link.` plus the
+  five `security.*` events the app emits for them (`external_link_opened`,
+  `password_changed`, `share_blocked`, `share_create_denied`, `share_quota_exceeded`);
+  `subadmin` → the same plus `admin.user_approve|user_reject|user_pending`,
+  `admin.post_soft_delete`, `admin.post_restore`; `admin` → every prefix. Anonymous clients
+  may append only `auth.signin_failed`. No one (including `admin`) can update or delete.
 - All rules validate field types, enums, length limits and timestamp windows, and require exact
   key sets on every document (`keys().hasOnly([...])`).
 

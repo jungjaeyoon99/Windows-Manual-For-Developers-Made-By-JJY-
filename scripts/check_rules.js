@@ -28,6 +28,11 @@ const NOW = Date.now();
 const T0 = NOW - 3 * 24 * 3600 * 1000;
 const FUTURE = NOW + 3600 * 1000;
 const TODAY = new Date(NOW).toISOString().slice(0, 10);
+// Share quota day = KST midnight bucket (epoch ms aligned to +9h): same formula as js/app.js shareDayStart().
+const KST_OFFSET_MS = 9 * 3600 * 1000;
+const DAY_MS = 86400000;
+const KST_DAY_START = Math.floor((NOW + KST_OFFSET_MS) / DAY_MS) * DAY_MS - KST_OFFSET_MS;
+const KST_TODAY = new Date(NOW + KST_OFFSET_MS).toISOString().slice(0, 10);
 
 /* ─────────────────────────── result tally ─────────────────────────── */
 const groups = {};
@@ -201,11 +206,12 @@ function checkFirestoreGrammar(fsRaw) {
     /function userKeys\(\)[\s\S]*?approvedBy[\s\S]*?approvedAt/.test(fsRaw));
   check('siteControl/state is publicly readable (allow get, list: if docId == state)',
     /match\s+\/siteControl\/\{docId\}[\s\S]*?allow\s+get,\s*list:\s*if\s+docId\s*==\s*'state'/.test(fsRaw));
-  check('shareQuota lives at shareQuota/{uid}/days/{day}',
-    /match\s+\/shareQuota\/\{uid\}\/days\/\{day\}/.test(fsRaw));
+  check('shareQuota lives at the single doc shareQuota/{uid} (per-day days/{day} subcollection removed)',
+    /match\s+\/shareQuota\/\{uid\}\s*\{/.test(fsRaw) && !/match\s+\/shareQuota\/\{uid\}\/days/.test(fsRaw));
   check('shareQuota update requires count == resource.count + 1',
     /request\.resource\.data\.count\s*==\s*resource\.data\.count\s*\+\s*1/.test(fsRaw));
-  check('shareQuota capped by siteControl dailyShareLimit',
+  check('shareQuota capped by siteControl dailyShareLimit for plain users (staff ceiling 100000000)',
+    /staffShareCapBypass\(\)\s*\?\s*100000000\s*:\s*dailyLimit\(\)/.test(fsRaw) &&
     /request\.resource\.data\.count\s*<=\s*dailyLimit\(\)/.test(fsRaw));
   check('logs are immutable (update/delete false)',
     /match\s+\/logs\/\{logId\}\s*\{[\s\S]*?allow\s+update,\s+delete:\s*if\s+false/.test(fsRaw));
@@ -243,7 +249,7 @@ function checkFirestoreGrammar(fsRaw) {
   check('subadmin cannot list all shareLinks (admin or creatorUid == self only, direct field for list queries)',
     /allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.creatorUid\s*==\s*request\.auth\.uid\)/.test(fsRaw));
   check('subadmin cannot read others\' quota or activity (admin-only staff branches removed)',
-    /match\s+\/shareQuota\/\{uid\}\/days\/\{day\}[\s\S]{0,300}allow\s+get:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)[\s\S]{0,120}allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*isAdmin\(\)/.test(fsRaw) &&
+    /match\s+\/shareQuota\/\{uid\}\s*\{[\s\S]{0,160}allow\s+get:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)[\s\S]{0,90}allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*isAdmin\(\)/.test(fsRaw) &&
     /match\s+\/users\/\{uid\}\/activity_codes\/\{logId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)/.test(fsRaw) &&
     /match\s+\/users\/\{uid\}\/activity_views\/\{logId\}\s*\{\s*allow\s+get,\s*list:\s*if\s+isSignedIn\(\)\s*&&\s*\(request\.auth\.uid == uid \|\| isAdmin\(\)\)/.test(fsRaw));
   check('subadmin cannot read shareVisits of others (get keeps Map.get default; list uses direct creatorUid == self)',
@@ -262,10 +268,11 @@ function checkFirestoreGrammar(fsRaw) {
     /allow update: if canUpdateUser\(uid\);/.test(fsRaw));
   check('admin self restrictions update branch removed (no hasOnly restrictions-only branch)',
     !/affectedKeys\(\)\.hasOnly\(\['restrictions'\]\)/.test(fsRaw));
-  check('staff share cap bypass helper used by shareQuota create/update and shareLinks create',
+  check('staff share cap bypass helper used by shareQuota create/update and shareLinks slot authorization',
     /function\s+staffShareCapBypass\(\)\s*\{[\s\S]{0,80}return isStaff\(\);/.test(fsRaw) &&
-    (fsRaw.match(/staffShareCapBypass\(\)\s*\|\|\s*request\.resource\.data\.count\s*<=\s*dailyLimit\(\)/g) || []).length >= 2 &&
-    (fsRaw.match(/staffShareCapBypass\(\)/g) || []).length >= 4);
+    (fsRaw.match(/staffShareCapBypass\(\) \|\| request\.resource\.data\.count <= dailyLimit\(\)/g) || []).length >= 2 &&
+    /shareSlotAuthorized\([\s\S]{0,520}staffShareCapBypass\(\) \? 100000000 : dailyLimit\(\)/.test(fsRaw) &&
+    (fsRaw.match(/staffShareCapBypass\(\)/g) || []).length >= 5);
   check('shareLinks create has an isAdmin() bypass branch before eligibility/quota gates',
     /match\s+\/shareLinks\/\{shareId\}\s*\{[\s\S]*?allow\s+create:[\s\S]{0,1400}\(isAdmin\(\)\s*\|\|\s*\(request\.resource\.data\.createdAt/.test(fsRaw));
   check('admin-only activity soft delete: validActivitySoftDelete + update/delete rules on activity_codes, activity_views, activity_redirects, shareVisits',
@@ -283,15 +290,17 @@ function checkFirestoreGrammar(fsRaw) {
     /function\s+viewerGrade\(\)\s*\{[\s\S]{0,90}return isSignedIn\(\) \? gradeOf\(request\.auth\.uid\) : 1;/.test(fsRaw));
   check('validUserGrade: admin=10, subadmin=9 fixed; regular target grade int 1..8 only (9/10 rejected)',
     /function\s+validUserGrade\(uid, d\)\s*\{[\s\S]{0,170}r == 'admin' \? \(g == null \|\| g == 10\)[\s\S]{0,100}r == 'subadmin' \? \(g == null \|\| g == 9\)[\s\S]{0,140}g == null \|\| \(g is int && g >= 1 && g <= 8\)/.test(fsRaw));
-  check('users update validates schema + role-fixed grade ONCE via validUserFor(uid, after) inside canUpdateUser (expression budget)',
-    /function canUpdateUser\(uid\)[\s\S]{0,700}validUserFor\(uid, after\)/.test(fsRaw) &&
-    (fsRaw.match(/validUserFor\(uid, after\)/g) || []).length === 1 &&
+  check('users update validates schema + grade ONCE via validUserForUpdate(uid, before, after) inside canUpdateUser (expression budget)',
+    /function canUpdateUser\(uid\)[\s\S]{0,800}validUserForUpdate\(uid, before, after\)/.test(fsRaw) &&
+    (fsRaw.match(/validUserForUpdate\(uid, before, after\)/g) || []).length === 2 &&
     /allow update: if canUpdateUser\(uid\);/.test(fsRaw));
+  check('stale staff grade pass-through: validUserForUpdate accepts an unchanged legacy staff grade; regular targets stay 1..8 only',
+    /function validUserForUpdate\(uid, before, after\)[\s\S]{0,260}validUser\(after\)[\s\S]{0,160}validUserGrade\(uid, after\)[\s\S]{0,160}roleOf\(uid\) != 'user' && after\.get\('grade', null\) == before\.get\('grade', null\)/.test(fsRaw));
   check('users create (signup) must explicitly write grade == 1',
     /validUserGrade\(uid, request\.resource\.data\)\s*&&\s*request\.resource\.data\.get\('grade', null\) == 1/.test(fsRaw));
   check('subadmin update branch still limited to approval trio keys (cannot write grade)',
     /actor != 'user'[\s\S]{0,320}target == 'user'[\s\S]{0,160}changed\.hasOnly\(\['status', 'approvedBy', 'approvedAt'\]\)/.test(fsRaw) &&
-    /validUserFor\(uid, after\)/.test(fsRaw));
+    /validUserForUpdate\(uid, before, after\)/.test(fsRaw));
   check('posts get: keeps Map.get() defaults for legacy docs (admin bypass, lockdown/staff, deleted/staff, viewerGrade >= minGrade)',
     /match\s+\/posts\/\{postId\}\s*\{[\s\S]*?allow\s+get:\s*if\s+isAdmin\(\)\s*\|\|\s*\(\(!lockdownOn\(\) \|\| isStaff\(\)\)\s*&&\s*\(resource\.data\.get\('deleted', false\) != true \|\| isStaff\(\)\)\s*&&\s*viewerGrade\(\) >= resource\.data\.get\('minGrade', 1\)\);/.test(fsRaw));
   check('posts list: direct field comparisons only (admin || staff+minGrade || !lockdown+deleted==false+minGrade) — provable by query analyzer',
@@ -343,6 +352,25 @@ function checkFirestoreGrammar(fsRaw) {
     /d\.redirectMode == 'admin_override'[\s\S]{0,120}d\.trusted == false && d\.blocked == true && d\.policy == 'blocked'/.test(fsRaw));
   check('logs action grammar allows link.redirect and link.redirect_blocked',
     /d\.action\.matches\('\^\(auth\|post\|code\|share\|link\|admin\|security\)\[\.\]\[a-z_\.\]\+\$'\)/.test(fsRaw));
+  // ── 2027-01-03 audit-fix grammar guards (§5.1-§5.7) ──
+  check('audit log actions are role-scoped (logActionAllowed) and logs create uses signedInLogAllowed',
+    /function\s+logActionAllowed\(role, a\)/.test(fsRaw) &&
+    /function\s+signedInLogAllowed\(\)[\s\S]{0,420}logActionAllowed\(role, d\.action\)/.test(fsRaw) &&
+    /allow\s+create:\s*if\s+isSignedIn\(\)\s+&&\s+signedInLogAllowed\(\)/.test(fsRaw) &&
+    /admin\.post_soft_delete', 'admin\.post_restore'\]/.test(fsRaw));
+  check('shareLinks create binds to a single-use quota slot (shareSlotAuthorized) + live/deleted target gate (shareTargetAllowed)',
+    /allow\s+create:[\s\S]{0,1200}shareSlotAuthorized\(request\.auth\.uid, shareId, request\.resource\.data\.quotaDate\)/.test(fsRaw) &&
+    /shareTargetAllowed\(request\.resource\.data\.postId, request\.auth\.uid\)/.test(fsRaw) &&
+    /function\s+shareTargetAllowed\(postId, uid\)[\s\S]{0,320}d\.get\('deleted', false\) != true/.test(fsRaw) &&
+    /function\s+shareSlotAuthorized\(uid, shareId, quotaDate\)[\s\S]{0,460}shareDayStartCurrent\(q\.get\('dayStart', 0\)\)[\s\S]{0,200}q\.get\('lastShareId', ''\) == shareId/.test(fsRaw));
+  check('share quota day is bound to request.time (KST-midnight aligned dayStart bucket)',
+    /function\s+shareDayStartCurrent\(ds\)[\s\S]{0,240}\(ds \+ 32400000\) % 86400000 == 0[\s\S]{0,120}ds <= nowMs\(\)[\s\S]{0,80}nowMs\(\) < ds \+ 86400000/.test(fsRaw) &&
+    /validShareQuota\(request\.resource\.data\)[\s\S]{0,320}shareDayStartCurrent\(request\.resource\.data\.dayStart\)/.test(fsRaw));
+  check('shareVisits create requires a real, live matching share link (visitShareValid) while admin bypasses',
+    /function\s+visitShareValid\(d\)[\s\S]{0,340}l\.get\('deleted', false\) != true[\s\S]{0,160}l\.get\('postId', ''\) == d\.postId[\s\S]{0,120}l\.get\('creatorUid', ''\) == d\.creatorUid/.test(fsRaw) &&
+    /allow\s+create:\s*if\s+\(isAdmin\(\) \|\| !lockdownOn\(\)\)[\s\S]{0,400}validVisit\(request\.resource\.data\)\s*&&\s*\(isAdmin\(\) \|\| visitShareValid\(request\.resource\.data\)\)/.test(fsRaw));
+  check('subadmin post moderation is grade-bounded (staff update branch checks resource minGrade <= viewerGrade)',
+    /\(isStaff\(\)\s*&&\s*!readOnlyOn\(\)\s*&&\s*request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasOnly\(\['deleted', 'deletedAt', 'deletedBy', 'updatedAt'\]\)\s*&&\s*resource\.data\.get\('minGrade', 1\) <= viewerGrade\(\)/.test(fsRaw));
 
   // ── 2027-01 #18021: optimization/main (performance presets per level + per-tab batches + admin force event) ──
   check('optimization/main: public read (docId == main), admin-only validated create/update, admin delete',
@@ -472,8 +500,8 @@ function buildFsSeed() {
     'users/uid-other-admin': mkUser('uid-other-admin', EMAILS['uid-other-admin'], { grade: 10 }),
 
     'siteControl/state': { readOnly: false, lockdown: false, autoApproveSignup: false, dailyShareLimit: 3, maintenanceMessage: '', updatedAt: T0, updatedBy: 'uid-admin' },
-    ['shareQuota/uid-user/days/' + TODAY]: { count: 1 },
-    ['shareQuota/uid-noperm/days/' + TODAY]: { count: 0 },
+    'shareQuota/uid-user': { dayStart: KST_DAY_START, quotaDate: KST_TODAY, count: 1, lastShareId: 'sh_user_seed01' },
+    'shareQuota/uid-noperm': { dayStart: KST_DAY_START, quotaDate: KST_TODAY, count: 0, lastShareId: 'sh_noperm_seed' },
     'shareLinks/sh_active_0001': mkLink('uid-user', { clickCount: 3 }),
     'shareLinks/sh_deleted_0002': mkLink('uid-user', { deleted: true, deletedAt: T0, deletedBy: 'uid-admin', clickCount: 0 }),
     'shareLinks/sh_other_0003': mkLink('uid-banned', { clickCount: 0 }),
@@ -559,9 +587,18 @@ function runFsSimulation(fsEngine) {
   }, extra || {});
   const mkLink = (creatorUid, extra) => Object.assign({
     creatorUid: creatorUid, postId: 'p1', createdAt: NOW2, deleted: false, deletedAt: 0, deletedBy: '',
-    clickCount: 0, quotaDate: TODAY,
+    clickCount: 0, quotaDate: KST_TODAY,
   }, extra || {});
-  const mkQuota = (count) => ({ count: count });
+  const mkQuota = (count, lastShareId, extra) => Object.assign({
+    dayStart: KST_DAY_START, quotaDate: KST_TODAY, count: count, lastShareId: lastShareId || 'sh_quota_slot1',
+  }, extra || {});
+  // docs with a current-day quota doc for uid whose single authorised slot is `lastShareId`
+  const quotaDocs = (uid, lastShareId, count, extraDocs) => {
+    const dd = edit(D, extraDocs || {});
+    dd['shareQuota/' + uid] = mkQuota(count === undefined ? 1 : count, lastShareId);
+    return dd;
+  };
+  const dropQuota = (uid, extraDocs) => { const dd = edit(D, extraDocs || {}); delete dd['shareQuota/' + uid]; return dd; };
   const taxEntry = (uid, extra) => Object.assign({
     en: 'BCD & Boot', ko: 'BCD · 부팅', order: 0, deleted: false, updatedAt: NOW2, updatedBy: uid,
   }, extra || {});
@@ -612,8 +649,8 @@ function runFsSimulation(fsEngine) {
   expect('anon', 'increment clickCount during lockdown denied', update('anon', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { clickCount: 4 }), edit(D, { 'siteControl/state': mkControl({ lockdown: true }) })), false);
   expect('anon', 'soft delete shareLink denied', update('anon', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-user' })), false);
   expect('anon', 'create shareLink denied', create('anon', 'shareLinks/sh_anon_0001', mkLink('uid-user')), false);
-  expect('anon', 'read shareQuota denied', get('anon', 'shareQuota/uid-user/days/' + TODAY), false);
-  expect('anon', 'write shareQuota denied', create('anon', 'shareQuota/uid-user/days/2099-01-01', mkQuota(1)), false);
+  expect('anon', 'read shareQuota denied', get('anon', 'shareQuota/uid-user'), false);
+  expect('anon', 'write shareQuota denied', create('anon', 'shareQuota/uid-user', mkQuota(1, 'sh_anon_0001'), dropQuota('uid-user')), false);
   // taxonomy: public read, write denied
   expect('anon', 'read taxonomy category public allowed', get('anon', 'taxonomy/main/categories/bcd', taxSeed()), true);
   expect('anon', 'list taxonomy shells public allowed', list('anon', 'taxonomy/main/shells', taxSeed()), true);
@@ -631,8 +668,8 @@ function runFsSimulation(fsEngine) {
   expect('pending', 'list users denied', list('pending', 'users'), false);
   expect('pending', 'read own role doc allowed', get('pending', 'roles/uid-pending'), true);
   expect('pending', 'read admin role doc denied', get('pending', 'roles/uid-admin'), false);
-  expect('pending', 'read own quota allowed', get('pending', 'shareQuota/uid-pending/days/' + TODAY), true);
-  expect('pending', 'read other quota denied', get('pending', 'shareQuota/uid-user/days/' + TODAY), false);
+  expect('pending', 'read own quota allowed', get('pending', 'shareQuota/uid-pending'), true);
+  expect('pending', 'read other quota denied', get('pending', 'shareQuota/uid-user'), false);
   expect('pending', 'create own activity_views allowed', create('pending', 'users/uid-pending/activity_views/v1', mkViewLog()), true);
   expect('pending', 'create activity_views for someone else denied', create('pending', 'users/uid-user/activity_views/v2', mkViewLog()), false);
   expect('pending', 'create log as role user allowed', create('pending', 'logs/l-p-1', mkLog('uid-pending', EMAILS['uid-pending'], 'user', 'auth.signin')), true);
@@ -642,7 +679,7 @@ function runFsSimulation(fsEngine) {
   expect('pending', 'own lang change allowed while pending', update('pending', 'users/uid-pending', edit(D['users/uid-pending'], { lang: 'ko', lastSeenAt: NOW2, lastUserAgent: 'UA' })), true);
   expect('pending', 'self-approve own status denied', update('pending', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedBy: 'uid-pending', approvedAt: NOW2 })), false);
   expect('pending', 'self-approve plus lang change denied', update('pending', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedBy: 'uid-pending', approvedAt: NOW2, lang: 'ko' })), false);
-  expect('pending', 'create shareQuota denied while pending', create('pending', 'shareQuota/uid-pending/days/' + TODAY, mkQuota(1)), false);
+  expect('pending', 'create shareQuota denied while pending', create('pending', 'shareQuota/uid-pending', mkQuota(1, 'sh_pending_0001'), dropQuota('uid-pending')), false);
   expect('pending', 'read taxonomy public allowed', get('pending', 'taxonomy/main/categories/drivers', taxSeed()), true);
   expect('pending', 'write taxonomy category denied while pending', update('pending', 'taxonomy/main/categories/drivers', taxEntry('uid-pending'), taxSeed()), false);
   expect('pending', 'create taxonomy shell denied while pending', create('pending', 'taxonomy/main/shells/zsh', taxEntry('uid-pending'), taxSeed()), false);
@@ -753,49 +790,69 @@ function runFsSimulation(fsEngine) {
   expect('user', 'create taxonomy shell denied', create('user', 'taxonomy/main/shells/zsh', taxEntry('uid-user'), taxSeed()), false);
   expect('user', 'delete taxonomy entry denied', del('user', 'taxonomy/main/categories/drivers', taxSeed()), false);
 
-  // share quota (days/{YYYY-MM-DD})
-  expect('user', 'read own quota allowed', get('user', 'shareQuota/uid-user/days/' + TODAY), true);
-  expect('user', 'read other quota denied', get('user', 'shareQuota/uid-other/days/' + TODAY), false);
-  expect('user', 'quota increment 1→2 allowed (limit 3)', update('user', 'shareQuota/uid-user/days/' + TODAY, mkQuota(2)), true);
-  expect('user', 'quota increment 2→3 allowed (reaches limit 3)', update('user', 'shareQuota/uid-user/days/' + TODAY, mkQuota(3), edit(D, { ['shareQuota/uid-user/days/' + TODAY]: mkQuota(2) })), true);
-  expect('user', 'quota increment 3→4 over limit denied', update('user', 'shareQuota/uid-user/days/' + TODAY, mkQuota(4), edit(D, { ['shareQuota/uid-user/days/' + TODAY]: mkQuota(3) })), false);
-  expect('user', 'quota increment 1→3 (jump +2) denied', update('user', 'shareQuota/uid-user/days/' + TODAY, mkQuota(3)), false);
-  expect('user', 'quota increment 1→0 (decrement) denied', update('user', 'shareQuota/uid-user/days/' + TODAY, mkQuota(0)), false);
-  expect('user', 'quota create first write count=1 allowed (new date)', create('user', 'shareQuota/uid-user/days/2099-01-01', mkQuota(1)), true);
-  expect('user', 'quota create starting at 2 denied', create('user', 'shareQuota/uid-user/days/2099-01-01', mkQuota(2)), false);
-  expect('user', 'quota create with extra field denied', create('user', 'shareQuota/uid-user/days/2099-01-01', { count: 1, hacked: true }), false);
-  expect('user', 'quota create with bad date key denied', create('user', 'shareQuota/uid-user/days/not-a-date', mkQuota(1)), false);
-  expect('user', 'quota update with bad date key denied', update('user', 'shareQuota/uid-user/days/not-a-date', mkQuota(2), edit(D, { 'shareQuota/uid-user/days/not-a-date': mkQuota(1) })), false);
-  expect('user', 'quota increment on other user denied', update('user', 'shareQuota/uid-other/days/' + TODAY, mkQuota(1), edit(D, { ['shareQuota/uid-other/days/' + TODAY]: mkQuota(0) })), false);
-  expect('user', 'banned user quota create denied', create('banned', 'shareQuota/uid-banned/days/' + TODAY, mkQuota(1)), false);
-  expect('user', 'canShare=false user quota create denied', create('noperm', 'shareQuota/uid-noperm/days/' + TODAY, mkQuota(1)), false);
-  expect('user', 'timed-out user quota create denied', create('timed', 'shareQuota/uid-timed/days/' + TODAY, mkQuota(1)), false);
-  expect('user', 'readOnly blocks quota create', create('user', 'shareQuota/uid-user/days/2099-01-02', mkQuota(1), edit(D, { 'siteControl/state': mkControl({ readOnly: true }) })), false);
-  expect('user', 'lockdown blocks quota update', update('user', 'shareQuota/uid-user/days/' + TODAY, mkQuota(2), edit(D, { 'siteControl/state': mkControl({ lockdown: true }) })), false);
-  expect('user', 'limit 0 blocks quota create', create('user', 'shareQuota/uid-user/days/2099-01-03', mkQuota(1), edit(D, { 'siteControl/state': mkControl({ dailyShareLimit: 0 }) })), false);
+  // share quota (one doc per user: shareQuota/{uid} = { dayStart, quotaDate, count, lastShareId })
+  expect('user', 'read own quota allowed', get('user', 'shareQuota/uid-user'), true);
+  expect('user', 'read other quota denied', get('user', 'shareQuota/uid-other'), false);
+  expect('user', 'list shareQuota denied (admin only)', list('user', 'shareQuota'), false);
+  expect('user', 'quota increment 1→2 allowed (limit 3)', update('user', 'shareQuota/uid-user', mkQuota(2, 'sh_user_0001')), true);
+  expect('user', 'quota increment 2→3 allowed (reaches limit 3)', update('user', 'shareQuota/uid-user', mkQuota(3, 'sh_user_0002'), edit(D, { 'shareQuota/uid-user': mkQuota(2, 'sh_user_0001') })), true);
+  expect('user', 'quota increment 3→4 over limit denied', update('user', 'shareQuota/uid-user', mkQuota(4, 'sh_user_0003'), edit(D, { 'shareQuota/uid-user': mkQuota(3, 'sh_user_0002') })), false);
+  expect('user', 'quota increment 1→3 (jump +2) denied', update('user', 'shareQuota/uid-user', mkQuota(3, 'sh_user_0004')), false);
+  expect('user', 'quota increment 1→1 (no +1) denied', update('user', 'shareQuota/uid-user', mkQuota(1, 'sh_user_0005')), false);
+  expect('user', 'quota increment 1→0 (decrement) denied', update('user', 'shareQuota/uid-user', mkQuota(0, 'sh_user_0006')), false);
+  expect('user', 'quota create first write count=1 allowed (current KST day)', create('user', 'shareQuota/uid-user', mkQuota(1, 'sh_user_new001'), dropQuota('uid-user')), true);
+  expect('user', 'quota create starting at 2 denied', create('user', 'shareQuota/uid-user', mkQuota(2, 'sh_user_new002'), dropQuota('uid-user')), false);
+  expect('user', 'quota create with extra field denied', create('user', 'shareQuota/uid-user', Object.assign(mkQuota(1, 'sh_user_new003'), { hacked: true }), dropQuota('uid-user')), false);
+  expect('user', 'quota create with bad quotaDate denied', create('user', 'shareQuota/uid-user', mkQuota(1, 'sh_user_new004', { quotaDate: 'not-a-date' }), dropQuota('uid-user')), false);
+  expect('user', 'quota create with bad lastShareId denied', create('user', 'shareQuota/uid-user', mkQuota(1, 'not-a-share-id'), dropQuota('uid-user')), false);
+  expect('user', 'quota create missing lastShareId denied', create('user', 'shareQuota/uid-user', { dayStart: KST_DAY_START, quotaDate: KST_TODAY, count: 1 }, dropQuota('uid-user')), false);
+  expect('user', 'quota create with fake FUTURE dayStart denied (fake date)', create('user', 'shareQuota/uid-user', mkQuota(1, 'sh_user_new005', { dayStart: KST_DAY_START + DAY_MS, quotaDate: '2099-01-01' }), dropQuota('uid-user')), false);
+  expect('user', 'quota create with stale YESTERDAY dayStart denied', create('user', 'shareQuota/uid-user', mkQuota(1, 'sh_user_new006', { dayStart: KST_DAY_START - DAY_MS }), dropQuota('uid-user')), false);
+  expect('user', 'quota create with unaligned dayStart (now) denied', create('user', 'shareQuota/uid-user', mkQuota(1, 'sh_user_new007', { dayStart: NOW2 }), dropQuota('uid-user')), false);
+  expect('user', 'quota update with stale dayStart denied', update('user', 'shareQuota/uid-user', mkQuota(2, 'sh_user_new008'), edit(D, { 'shareQuota/uid-user': mkQuota(1, 'sh_user_seed01', { dayStart: KST_DAY_START - DAY_MS }) })), false);
+  expect('user', 'quota rollover to new KST day (count resets to 1) allowed', update('user', 'shareQuota/uid-user', mkQuota(1, 'sh_user_new009'), edit(D, { 'shareQuota/uid-user': mkQuota(3, 'sh_user_seed01', { dayStart: KST_DAY_START - DAY_MS, quotaDate: '2020-01-01' }) })), true);
+  expect('user', 'quota rollover jump to count 2 denied', update('user', 'shareQuota/uid-user', mkQuota(2, 'sh_user_new010'), edit(D, { 'shareQuota/uid-user': mkQuota(3, 'sh_user_seed01', { dayStart: KST_DAY_START - DAY_MS }) })), false);
+  expect('user', 'quota increment on other user denied', update('user', 'shareQuota/uid-other', mkQuota(1, 'sh_other_0001'), edit(D, { 'shareQuota/uid-other': mkQuota(0, 'sh_other_seed1') })), false);
+  expect('user', 'quota create on other user uid denied', create('user', 'shareQuota/uid-other', mkQuota(1, 'sh_other_0002'), dropQuota('uid-other')), false);
+  expect('user', 'banned user quota create denied', create('banned', 'shareQuota/uid-banned', mkQuota(1, 'sh_banned_0001'), dropQuota('uid-banned')), false);
+  expect('user', 'canShare=false user quota create denied', create('noperm', 'shareQuota/uid-noperm', mkQuota(1, 'sh_noperm_0002'), dropQuota('uid-noperm')), false);
+  expect('user', 'timed-out user quota create denied', create('timed', 'shareQuota/uid-timed', mkQuota(1, 'sh_timed_0001'), dropQuota('uid-timed')), false);
+  expect('user', 'readOnly blocks quota create', create('user', 'shareQuota/uid-user', mkQuota(1, 'sh_user_new011'), dropQuota('uid-user', { 'siteControl/state': mkControl({ readOnly: true }) })), false);
+  expect('user', 'lockdown blocks quota update', update('user', 'shareQuota/uid-user', mkQuota(2, 'sh_user_new012'), edit(D, { 'siteControl/state': mkControl({ lockdown: true }) })), false);
+  expect('user', 'limit 0 blocks quota create', create('user', 'shareQuota/uid-user', mkQuota(1, 'sh_user_new013'), dropQuota('uid-user', { 'siteControl/state': mkControl({ dailyShareLimit: 0 }) })), false);
+  // the OLD per-day subcollection path is dead — no rule matches it any more (fake-date storage gone)
+  expect('user', 'old shareQuota/{uid}/days/{fake-date} path denied (no match rule)', create('user', 'shareQuota/uid-user/days/2099-01-01', { count: 1 }), false);
+  expect('user', 'old shareQuota/{uid}/days/{today} update denied (no match rule)', update('user', 'shareQuota/uid-user/days/' + TODAY, { count: 2 }, edit(D, { ['shareQuota/uid-user/days/' + TODAY]: { count: 1 } })), false);
 
   // share links
   expect('user', 'list own shareLinks allowed (creatorUid == uid)', list('user', 'shareLinks', (() => { const dd = clone(D); dd['shareLinks/sh_other_0003'] = edit(dd['shareLinks/sh_other_0003'], { creatorUid: 'uid-user' }); return dd; })()), true);
   expect('user', 'list shareLinks containing other creator denied', list('user', 'shareLinks'), false);
-  expect('user', 'create shareLink allowed (quota 1/3)', create('user', 'shareLinks/sh_user_0001', mkLink('uid-user')), true);
-  expect('user', 'create shareLink with spoofed creatorUid denied', create('user', 'shareLinks/sh_user_0002', mkLink('uid-admin')), false);
-  expect('user', 'create shareLink with clickCount 5 denied', create('user', 'shareLinks/sh_user_0003', mkLink('uid-user', { clickCount: 5 })), false);
-  expect('user', 'create shareLink deleted=true denied', create('user', 'shareLinks/sh_user_0004', mkLink('uid-user', { deleted: true })), false);
-  expect('user', 'create shareLink missing fields denied', create('user', 'shareLinks/sh_user_0005', { creatorUid: 'uid-user', postId: 'p1', createdAt: NOW2 }), false);
-  expect('user', 'create shareLink bad id key denied', create('user', 'shareLinks/ab', mkLink('uid-user')), false);
-  expect('user', 'create shareLink non-sh id denied', create('user', 'shareLinks/xuser_0001', mkLink('uid-user')), false);
-  expect('user', 'create shareLink with old createdAt denied', create('user', 'shareLinks/sh_user_0006', mkLink('uid-user', { createdAt: NOW2 - 1200000 })), false);
-  expect('user', 'create shareLink without quota day doc denied', create('user', 'shareLinks/sh_user_0007', mkLink('uid-user', { quotaDate: '2099-01-01' })), false);
-  expect('user', 'create shareLink with quota count 0 denied', create('user', 'shareLinks/sh_user_0008', mkLink('uid-user', { quotaDate: '2098-01-01' }), edit(D, { 'shareQuota/uid-user/days/2098-01-01': mkQuota(0) })), false);
-  expect('user', 'create shareLink over daily limit denied', create('user', 'shareLinks/sh_user_0009', mkLink('uid-user'), edit(D, { ['shareQuota/uid-user/days/' + TODAY]: mkQuota(4) })), false);
-  expect('user', 'create shareLink at exactly daily limit allowed (quota 3/3)', create('user', 'shareLinks/sh_user_0009b', mkLink('uid-user'), edit(D, { ['shareQuota/uid-user/days/' + TODAY]: mkQuota(3) })), true);
-  expect('user', 'quota update past daily limit denied', update('user', 'shareQuota/uid-user/days/' + TODAY, mkQuota(4), edit(D, { ['shareQuota/uid-user/days/' + TODAY]: mkQuota(3) })), false);
+  expect('user', 'create shareLink allowed (quota 1/3, slot = this shareId)', create('user', 'shareLinks/sh_user_0001', mkLink('uid-user'), quotaDocs('uid-user', 'sh_user_0001')), true);
+  expect('user', 'create shareLink with spoofed creatorUid denied', create('user', 'shareLinks/sh_user_0002', mkLink('uid-admin'), quotaDocs('uid-user', 'sh_user_0002')), false);
+  expect('user', 'create shareLink with clickCount 5 denied', create('user', 'shareLinks/sh_user_0003', mkLink('uid-user', { clickCount: 5 }), quotaDocs('uid-user', 'sh_user_0003')), false);
+  expect('user', 'create shareLink deleted=true denied', create('user', 'shareLinks/sh_user_0004', mkLink('uid-user', { deleted: true }), quotaDocs('uid-user', 'sh_user_0004')), false);
+  expect('user', 'create shareLink missing fields denied', create('user', 'shareLinks/sh_user_0005', { creatorUid: 'uid-user', postId: 'p1', createdAt: NOW2 }, quotaDocs('uid-user', 'sh_user_0005')), false);
+  expect('user', 'create shareLink bad id key denied', create('user', 'shareLinks/ab', mkLink('uid-user'), quotaDocs('uid-user', 'ab')), false);
+  expect('user', 'create shareLink non-sh id denied', create('user', 'shareLinks/xuser_0001', mkLink('uid-user'), quotaDocs('uid-user', 'xuser_0001')), false);
+  expect('user', 'create shareLink with old createdAt denied', create('user', 'shareLinks/sh_user_0006', mkLink('uid-user', { createdAt: NOW2 - 1200000 }), quotaDocs('uid-user', 'sh_user_0006')), false);
+  expect('user', 'create shareLink without quota doc denied', create('user', 'shareLinks/sh_user_0007', mkLink('uid-user'), dropQuota('uid-user')), false);
+  expect('user', 'create shareLink with quota count 0 denied', create('user', 'shareLinks/sh_user_0008', mkLink('uid-user'), quotaDocs('uid-user', 'sh_user_0008', 0)), false);
+  expect('user', 'create shareLink with quotaDate != quota doc quotaDate denied (fake date)', create('user', 'shareLinks/sh_user_0008b', mkLink('uid-user', { quotaDate: '2099-01-01' }), quotaDocs('uid-user', 'sh_user_0008b')), false);
+  expect('user', 'create shareLink when quota lastShareId is another link id denied (slot belongs to another link)', create('user', 'shareLinks/sh_user_0008c', mkLink('uid-user'), quotaDocs('uid-user', 'sh_user_0001')), false);
+  expect('user', 'create shareLink against a quota doc from YESTERDAY denied (stale slot)', create('user', 'shareLinks/sh_user_0008d', mkLink('uid-user'), edit(D, { 'shareQuota/uid-user': mkQuota(1, 'sh_user_0008d', { dayStart: KST_DAY_START - DAY_MS }) })), false);
+  expect('user', 'create shareLink against a quota doc with FUTURE fake dayStart denied', create('user', 'shareLinks/sh_user_0008e', mkLink('uid-user', { quotaDate: '2099-01-01' }), edit(D, { 'shareQuota/uid-user': mkQuota(1, 'sh_user_0008e', { dayStart: KST_DAY_START + DAY_MS, quotaDate: '2099-01-01' }) })), false);
+  expect('user', 'create shareLink over daily limit denied', create('user', 'shareLinks/sh_user_0009', mkLink('uid-user'), quotaDocs('uid-user', 'sh_user_0009', 4)), false);
+  expect('user', 'create shareLink at exactly daily limit allowed (quota 3/3)', create('user', 'shareLinks/sh_user_0009b', mkLink('uid-user'), quotaDocs('uid-user', 'sh_user_0009b', 3)), true);
+  expect('user', 'quota update past daily limit denied', update('user', 'shareQuota/uid-user', mkQuota(4, 'sh_user_0009c'), edit(D, { 'shareQuota/uid-user': mkQuota(3, 'sh_user_seed01') })), false);
+  // quota-slot reuse regression: after link A consumed the slot, a second link B on the same quota doc is denied
+  expect('user', 'REGRESSION: second shareLink reusing an already-spent quota slot denied', create('user', 'shareLinks/sh_user_reuse2', mkLink('uid-user'), (() => { const dd = quotaDocs('uid-user', 'sh_user_reuse1', 1); dd['shareLinks/sh_user_reuse1'] = mkLink('uid-user', { createdAt: NOW2 - 1000 }); return dd; })()), false);
+  expect('user', 'create shareLink for SOFT-DELETED post denied', create('user', 'shareLinks/sh_user_delpost', mkLink('uid-user', { postId: 'p2-del' }), quotaDocs('uid-user', 'sh_user_delpost')), false);
   expect('user', 'cannot modify admin restrictions (user target denied)', update('user', 'users/uid-admin', edit(D['users/uid-admin'], { restrictions: edit(D['users/uid-admin'].restrictions, { banned: true }) })), false);
-  expect('user', 'create shareLink during readOnly denied', create('user', 'shareLinks/sh_user_0010', mkLink('uid-user'), edit(D, { 'siteControl/state': mkControl({ readOnly: true }) })), false);
-  expect('user', 'create shareLink during lockdown denied', create('user', 'shareLinks/sh_user_0011', mkLink('uid-user'), edit(D, { 'siteControl/state': mkControl({ lockdown: true }) })), false);
-  expect('user', 'canShare=false user shareLink create denied', create('noperm', 'shareLinks/sh_noperm_0001', mkLink('uid-noperm'), edit(D, { ['shareQuota/uid-noperm/days/' + TODAY]: mkQuota(1) })), false);
-  expect('user', 'banned user shareLink create denied', create('banned', 'shareLinks/sh_banned_0001', mkLink('uid-banned'), edit(D, { ['shareQuota/uid-banned/days/' + TODAY]: mkQuota(1) })), false);
-  expect('user', 'timed-out user shareLink create denied', create('timed', 'shareLinks/sh_timed_0001', mkLink('uid-timed'), edit(D, { ['shareQuota/uid-timed/days/' + TODAY]: mkQuota(1) })), false);
+  expect('user', 'create shareLink during readOnly denied', create('user', 'shareLinks/sh_user_0010', mkLink('uid-user'), quotaDocs('uid-user', 'sh_user_0010', 1, { 'siteControl/state': mkControl({ readOnly: true }) })), false);
+  expect('user', 'create shareLink during lockdown denied', create('user', 'shareLinks/sh_user_0011', mkLink('uid-user'), quotaDocs('uid-user', 'sh_user_0011', 1, { 'siteControl/state': mkControl({ lockdown: true }) })), false);
+  expect('user', 'canShare=false user shareLink create denied', create('noperm', 'shareLinks/sh_noperm_0001', mkLink('uid-noperm'), quotaDocs('uid-noperm', 'sh_noperm_0001')), false);
+  expect('user', 'banned user shareLink create denied', create('banned', 'shareLinks/sh_banned_0001', mkLink('uid-banned'), quotaDocs('uid-banned', 'sh_banned_0001')), false);
+  expect('user', 'timed-out user shareLink create denied', create('timed', 'shareLinks/sh_timed_0001', mkLink('uid-timed'), quotaDocs('uid-timed', 'sh_timed_0001')), false);
   expect('user', 'soft delete own shareLink allowed', update('user', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-user' })), true);
   expect('user', 'soft delete own shareLink with spoofed deletedBy denied', update('user', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-admin' })), false);
   expect('user', 'soft delete own shareLink during readOnly denied', update('user', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-user' }), edit(D, { 'siteControl/state': mkControl({ readOnly: true }) })), false);
@@ -824,6 +881,10 @@ function runFsSimulation(fsEngine) {
   expect('user', 'soft delete own shareVisit denied (admin-only)', update('user', 'shareVisits/v-u-1', edit(mkVisit('uid-user'), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-user' }), Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), false);
   expect('user', 'create shareVisit with own visitorUid allowed', create('user', 'shareVisits/v-u-1', mkVisit('uid-user')), true);
   expect('user', 'create shareVisit spoofing visitorUid denied', create('user', 'shareVisits/v-u-2', mkVisit('uid-other')), false);
+  expect('user', 'create shareVisit for a non-existent share link denied', create('user', 'shareVisits/v-u-3', mkVisit('uid-user', { shareId: 'sh_missing_0001' })), false);
+  expect('user', 'create shareVisit with mismatched postId denied', create('user', 'shareVisits/v-u-4', mkVisit('uid-user', { postId: 'p3-other' })), false);
+  expect('user', 'create shareVisit with mismatched creatorUid denied', create('user', 'shareVisits/v-u-5', mkVisit('uid-user', { creatorUid: 'uid-other' })), false);
+  expect('user', 'create shareVisit for a soft-deleted share link denied', create('user', 'shareVisits/v-u-6', mkVisit('uid-user', { shareId: 'sh_deleted_0002', postId: 'p1', creatorUid: 'uid-user' })), false);
   expect('user', 'read own shareVisit (creatorUid == self) allowed', get('user', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), true);
   expect('user', 'read shareVisit of another creator denied', get('user', 'shareVisits/v-x-1', Object.assign({}, D, { 'shareVisits/v-x-1': mkVisit('uid-other', { creatorUid: 'uid-other' }) })), false);
   expect('user', 'update shareVisit denied', update('user', 'shareVisits/v-u-1', edit(mkVisit('uid-user'), { referrer: 'evil' }), Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), false);
@@ -936,10 +997,10 @@ function runFsSimulation(fsEngine) {
   expect('subadmin', 'list another user activity_views DENIED', list('subadmin', 'users/uid-user/activity_views', Object.assign({}, D, { 'users/uid-user/activity_views/v1': mkViewLog() })), false);
   expect('subadmin', 'read own activity_codes allowed (self)', get('subadmin', 'users/uid-sub/activity_codes/c1', Object.assign({}, D, { 'users/uid-sub/activity_codes/c1': mkCodeLog() })), true);
   expect('subadmin', 'create activity for another user denied', create('subadmin', 'users/uid-user/activity_codes/c9', mkCodeLog()), false);
-  expect('subadmin', 'read another user quota DENIED', get('subadmin', 'shareQuota/uid-user/days/' + TODAY), false);
-  expect('subadmin', 'list quota days DENIED', list('subadmin', 'shareQuota/uid-user/days'), false);
-  expect('subadmin', 'read own quota allowed (self)', get('subadmin', 'shareQuota/uid-sub/days/' + TODAY, edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) })), true);
-  expect('subadmin', 'increment other user quota denied', update('subadmin', 'shareQuota/uid-user/days/' + TODAY, mkQuota(2)), false);
+  expect('subadmin', 'read another user quota DENIED', get('subadmin', 'shareQuota/uid-user'), false);
+  expect('subadmin', 'list shareQuota DENIED (admin only)', list('subadmin', 'shareQuota', edit(D, { 'shareQuota/uid-user': mkQuota(1, 'sh_user_seed01') })), false);
+  expect('subadmin', 'read own quota allowed (self)', get('subadmin', 'shareQuota/uid-sub', edit(D, { 'shareQuota/uid-sub': mkQuota(1, 'sh_sub_quota1') })), true);
+  expect('subadmin', 'increment other user quota denied', update('subadmin', 'shareQuota/uid-user', mkQuota(2, 'sh_user_0001')), false);
   expect('subadmin', 'list all shareLinks DENIED', list('subadmin', 'shareLinks'), false);
   expect('subadmin', 'list own shareLinks allowed (creatorUid == self)', list('subadmin', 'shareLinks', Object.assign(edit(D, {}), {
     'shareLinks/sh_active_0001': mkLink('uid-sub', { clickCount: 3 }),
@@ -951,15 +1012,23 @@ function runFsSimulation(fsEngine) {
   expect('subadmin', 'soft delete shareLink with spoofed deletedBy denied', update('subadmin', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { deleted: true, deletedAt: NOW2, deletedBy: 'uid-admin' })), false);
   expect('subadmin', 'hard delete shareLink denied', del('subadmin', 'shareLinks/sh_active_0001'), false);
   expect('subadmin', 'edit shareLink creatorUid denied', update('subadmin', 'shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { creatorUid: 'uid-sub' })), false);
-  expect('subadmin', 'soft delete own shareLink allowed (creator self)', update('subadmin', 'shareLinks/sh_sub_own1', edit(mkLink('uid-sub', { clickCount: 0 }), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' }), Object.assign(edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) }), { 'shareLinks/sh_sub_own1': mkLink('uid-sub', { clickCount: 0 }) })), true);
-  expect('subadmin', 'create shareLink allowed (approved, canShare, quota read)', create('subadmin', 'shareLinks/sh_sub_0001', mkLink('uid-sub'), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) })), true);
-  expect('subadmin', 'create shareLink without quota day doc denied', create('subadmin', 'shareLinks/sh_sub_0002', mkLink('uid-sub')), false);
+  expect('subadmin', 'soft delete own shareLink allowed (creator self)', update('subadmin', 'shareLinks/sh_sub_own1', edit(mkLink('uid-sub', { clickCount: 0 }), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' }), Object.assign(edit(D, { 'shareQuota/uid-sub': mkQuota(1, 'sh_sub_own1') }), { 'shareLinks/sh_sub_own1': mkLink('uid-sub', { clickCount: 0 }) })), true);
+  expect('subadmin', 'create shareLink allowed (approved, canShare, quota slot)', create('subadmin', 'shareLinks/sh_sub_0001', mkLink('uid-sub'), quotaDocs('uid-sub', 'sh_sub_0001')), true);
+  expect('subadmin', 'create shareLink without quota doc denied', create('subadmin', 'shareLinks/sh_sub_0002', mkLink('uid-sub')), false);
   // ── #17077: subadmin unlimited share links (dailyShareLimit bypass, still eligible) ──
-  expect('subadmin', 'create shareLink over dailyShareLimit (quota 4 > limit 3) allowed', create('subadmin', 'shareLinks/sh_sub_0003', mkLink('uid-sub'), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(4) })), true);
-  expect('subadmin', 'create shareLink when dailyShareLimit is 0 allowed', create('subadmin', 'shareLinks/sh_sub_0004', mkLink('uid-sub'), edit(D, { 'siteControl/state': mkControl({ dailyShareLimit: 0 }), ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) })), true);
-  expect('subadmin', 'quota update past dailyShareLimit allowed', update('subadmin', 'shareQuota/uid-sub/days/' + TODAY, mkQuota(5), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(4) })), true);
-  expect('subadmin', 'quota create first write when dailyShareLimit 0 allowed', create('subadmin', 'shareQuota/uid-sub/days/2099-01-01', mkQuota(1), edit(D, { 'siteControl/state': mkControl({ dailyShareLimit: 0 }) })), true);
-  expect('subadmin', 'create shareLink when canShare=false still denied (only the cap is lifted)', create('subadmin', 'shareLinks/sh_sub_0005', mkLink('uid-sub'), edit(D, { ['users/uid-sub']: edit(D['users/uid-sub'], { restrictions: edit(D['users/uid-sub'].restrictions, { canShare: false }) }), ['shareQuota/uid-sub/days/' + TODAY]: mkQuota(1) })), false);
+  expect('subadmin', 'create shareLink over dailyShareLimit (quota 4 > limit 3) allowed', create('subadmin', 'shareLinks/sh_sub_0003', mkLink('uid-sub'), quotaDocs('uid-sub', 'sh_sub_0003', 4)), true);
+  expect('subadmin', 'create shareLink when dailyShareLimit is 0 allowed', create('subadmin', 'shareLinks/sh_sub_0004', mkLink('uid-sub'), quotaDocs('uid-sub', 'sh_sub_0004', 1, { 'siteControl/state': mkControl({ dailyShareLimit: 0 }) })), true);
+  expect('subadmin', 'quota update past dailyShareLimit allowed', update('subadmin', 'shareQuota/uid-sub', mkQuota(5, 'sh_sub_0005'), edit(D, { 'shareQuota/uid-sub': mkQuota(4, 'sh_sub_0004') })), true);
+  expect('subadmin', 'quota create first write when dailyShareLimit 0 allowed', create('subadmin', 'shareQuota/uid-sub', mkQuota(1, 'sh_sub_new01'), dropQuota('uid-sub', { 'siteControl/state': mkControl({ dailyShareLimit: 0 }) })), true);
+  // ── §5.7: staff quota is NOT capped at 1,000/day (regular users stay capped at dailyShareLimit) ──
+  expect('subadmin', 'quota update past 1,000/day allowed (count 1500 -> 1501)', update('subadmin', 'shareQuota/uid-sub', mkQuota(1501, 'sh_sub_1501'), edit(D, { 'shareQuota/uid-sub': mkQuota(1500, 'sh_sub_1500') })), true);
+  expect('subadmin', 'create shareLink with quota count 1500 (> old 1000 cap) allowed', create('subadmin', 'shareLinks/sh_sub_1502', mkLink('uid-sub'), quotaDocs('uid-sub', 'sh_sub_1502', 1500)), true);
+  expect('subadmin', 'quota update to schema ceiling 100000000 allowed', update('subadmin', 'shareQuota/uid-sub', mkQuota(100000000, 'sh_sub_max1'), edit(D, { 'shareQuota/uid-sub': mkQuota(99999999, 'sh_sub_max0') })), true);
+  expect('subadmin', 'quota update past schema ceiling 100000000 DENIED', update('subadmin', 'shareQuota/uid-sub', mkQuota(100000001, 'sh_sub_max2'), edit(D, { 'shareQuota/uid-sub': mkQuota(100000000, 'sh_sub_max1') })), false);
+  expect('user', 'regular user quota at limit 100 (dailyShareLimit max) cannot exceed', update('user', 'shareQuota/uid-user', mkQuota(101, 'sh_user_0101'), edit(D, { 'siteControl/state': mkControl({ dailyShareLimit: 100 }), 'shareQuota/uid-user': mkQuota(100, 'sh_user_0100') })), false);
+  expect('subadmin', 'create shareLink when canShare=false still denied (only the cap is lifted)', create('subadmin', 'shareLinks/sh_sub_0006', mkLink('uid-sub'), edit(D, { 'users/uid-sub': edit(D['users/uid-sub'], { restrictions: edit(D['users/uid-sub'].restrictions, { canShare: false }) }), 'shareQuota/uid-sub': mkQuota(1, 'sh_sub_0006') })), false);
+  expect('subadmin', 'create shareLink for soft-deleted post denied', create('subadmin', 'shareLinks/sh_sub_delpost', mkLink('uid-sub', { postId: 'p2-del' }), quotaDocs('uid-sub', 'sh_sub_delpost')), false);
+  expect('subadmin', 'create shareLink for minGrade-10 post denied even with a valid slot', create('subadmin', 'shareLinks/sh_sub_g10slot', mkLink('uid-sub', { postId: 'p-grade10-test' }), edit(quotaDocs('uid-sub', 'sh_sub_g10slot'), { 'posts/p-grade10-test': mkPost('uid-admin', { minGrade: 10 }) })), false);
   // ── #17091: subadmin denied activity/visit update + delete ──
   expect('subadmin', 'soft delete another user activity_codes DENIED', update('subadmin', 'users/uid-user/activity_codes/c1', Object.assign(mkCodeLog(), { deleted: true, deletedAt: NOW2, deletedBy: 'uid-sub' }), Object.assign({}, D, { 'users/uid-user/activity_codes/c1': mkCodeLog() })), false);
   expect('subadmin', 'hard delete another user activity_codes DENIED', del('subadmin', 'users/uid-user/activity_codes/c1', Object.assign({}, D, { 'users/uid-user/activity_codes/c1': mkCodeLog() })), false);
@@ -1082,9 +1151,10 @@ function runFsSimulation(fsEngine) {
   expect('admin', 'write siteControl maintenanceMessage too long denied', update('admin', 'siteControl/state', mkControl({ maintenanceMessage: 'x'.repeat(501), updatedAt: NOW2, updatedBy: 'uid-admin' })), false);
 
   // quota
-  expect('admin', 'admin resets any quota doc allowed', update('admin', 'shareQuota/uid-user/days/' + TODAY, mkQuota(0)), true);
-  expect('admin', 'admin creates quota doc for any user allowed', create('admin', 'shareQuota/uid-other/days/' + TODAY, mkQuota(5)), true);
-  expect('admin', 'admin hard deletes quota doc allowed', del('admin', 'shareQuota/uid-user/days/' + TODAY), true);
+  expect('admin', 'admin resets any quota doc allowed', update('admin', 'shareQuota/uid-user', mkQuota(0, 'sh_admin_reset1')), true);
+  expect('admin', 'admin creates quota doc for any user allowed', create('admin', 'shareQuota/uid-other', mkQuota(5, 'sh_admin_q0001'), dropQuota('uid-other')), true);
+  expect('admin', 'admin hard deletes quota doc allowed', del('admin', 'shareQuota/uid-user'), true);
+  expect('admin', 'admin quota write still schema-validated (bad lastShareId denied)', update('admin', 'shareQuota/uid-user', mkQuota(1, 'bad id!')), false);
   expect('admin', 'read shareVisits', get('admin', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), true);
   expect('admin', 'delete shareVisit allowed', del('admin', 'shareVisits/v-u-1', Object.assign({}, D, { 'shareVisits/v-u-1': mkVisit('uid-user') })), true);
   expect('admin', 'hard delete shareLink allowed', del('admin', 'shareLinks/sh_active_0001'), true);
@@ -1125,9 +1195,9 @@ function runFsSimulation(fsEngine) {
   expect('admin', 'crippled admin updates any post (no canEditOwn/readOnly gate)', update('admin', 'posts/p3-other', edit(D['posts/p3-other'], { title_en: 'Crippled edit', updatedAt: NOW2 }), CD), true);
   expect('admin', 'crippled admin hard deletes post', del('admin', 'posts/p1', CD), true);
   expect('admin', 'crippled admin creates share link past dailyShareLimit 0 with no quota doc', create('admin', 'shareLinks/sh_admin_crippled1', mkLink('uid-admin'), CD), true);
-  expect('admin', 'crippled admin creates share link with quota over limit', create('admin', 'shareLinks/sh_admin_crippled2', mkLink('uid-admin'), edit(CD, { ['shareQuota/uid-admin/days/' + TODAY]: mkQuota(9) })), true);
-  expect('admin', 'crippled admin updates own quota count past limit', update('admin', 'shareQuota/uid-admin/days/' + TODAY, mkQuota(10), edit(CD, { ['shareQuota/uid-admin/days/' + TODAY]: mkQuota(9) })), true);
-  expect('admin', 'crippled admin creates quota doc with arbitrary count', create('admin', 'shareQuota/uid-user/days/2099-05-05', mkQuota(50), CD), true);
+  expect('admin', 'crippled admin creates share link with quota over limit', create('admin', 'shareLinks/sh_admin_crippled2', mkLink('uid-admin'), edit(CD, { 'shareQuota/uid-admin': mkQuota(9, 'sh_admin_crippled2') })), true);
+  expect('admin', 'crippled admin updates own quota count past limit', update('admin', 'shareQuota/uid-admin', mkQuota(10, 'sh_admin_crip3'), edit(CD, { 'shareQuota/uid-admin': mkQuota(9, 'sh_admin_crip2') })), true);
+  expect('admin', 'crippled admin creates quota doc with arbitrary count/day', create('admin', 'shareQuota/uid-other', mkQuota(50, 'sh_admin_crip4', { dayStart: 1234567890000, quotaDate: '2099-05-05' }), CD), true);
   expect('admin', 'crippled admin writes siteControl during readOnly+lockdown', update('admin', 'siteControl/state', mkControl({ readOnly: false, lockdown: false, updatedAt: NOW2, updatedBy: 'uid-admin' }), CD), true);
   expect('admin', 'crippled admin writes taxonomy', create('admin', 'taxonomy/main/categories/newcat', taxEntry('uid-admin'), CD), true);
   expect('admin', 'crippled admin reads all users', list('admin', 'users', CD), true);
@@ -1302,6 +1372,125 @@ function runFsSimulation(fsEngine) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
+   2027-01-03 audit fixes: stale-grade staff updates (§5.1), role-scoped audit-log
+   actions (§5.2), quota slot binding (§5.3), subadmin grade bound (§5.4),
+   shareVisit authenticity (§5.5), deleted-post share gate (§5.6), staff quota cap (§5.7)
+   ═══════════════════════════════════════════════════════════════════════ */
+function runAuditFixRegressionSimulation(fsEngine) {
+  setGroup('fs:audit_fixes');
+  const NOWF = Date.now();
+  const BASE = buildFsSeed().docs;
+  const edit = (obj, patch) => Object.assign({}, clone(obj), patch);
+  const D = clone(BASE);
+  // Staff promoted through the Console keep the grade 1 written at signup (the app never rewrites it).
+  D['users/uid-admin'] = edit(D['users/uid-admin'], { grade: 1 });
+  D['users/uid-admin2'] = edit(D['users/uid-admin2'], { grade: 1, status: 'pending', approvedBy: '', approvedAt: 0 });
+  D['users/uid-sub'] = edit(D['users/uid-sub'], { grade: 1 });
+  const AUTH = {
+    anon: null,
+    user: { uid: 'uid-user', token: { email: EMAILS['uid-user'] } },
+    other: { uid: 'uid-other', token: { email: EMAILS['uid-other'] } },
+    pending: { uid: 'uid-pending', token: { email: EMAILS['uid-pending'] } },
+    subadmin: { uid: 'uid-sub', token: { email: EMAILS['uid-sub'] } },
+    admin: { uid: 'uid-admin', token: { email: EMAILS['uid-admin'] } },
+    admin2: { uid: 'uid-admin2', token: { email: EMAILS['uid-admin2'] } },
+  };
+  const ctx = (roleKey, docsOverride) => ({ auth: AUTH[roleKey], now: NOWF, docs: docsOverride || D });
+  const get = (roleKey, p, docs) => fsEngine.checkGet(p, ctx(roleKey, docs)).allowed;
+  const create = (roleKey, p, data, docs) => fsEngine.checkCreate(p, data, ctx(roleKey, docs)).allowed;
+  const update = (roleKey, p, after, docs) => { const d = docs || D; return fsEngine.checkUpdate(p, d[p], after, ctx(roleKey, d)).allowed; };
+  const del = (roleKey, p, docs) => { const d = docs || D; return fsEngine.checkDelete(p, d[p], ctx(roleKey, d)).allowed; };
+  function expect(roleKey, name, actual, expected) {
+    check('[' + roleKey + '] ' + name, actual === expected, 'expected ' + expected + ' got ' + actual);
+  }
+  const mkLog = (uid, email, role, action, extra) => Object.assign({
+    actorUid: uid, actorEmail: email, actorRole: role, action: action,
+    targetType: 'post', targetId: 'p1', meta: '{}', userAgent: 'Mozilla/5.0 Test',
+    cookieId: 'cookie-abc-12345', createdAt: NOWF,
+  }, extra || {});
+  const mkVisit = (visitorUid, extra) => Object.assign({
+    shareId: 'sh_active_0001', postId: 'p1', creatorUid: 'uid-user', visitorUid: visitorUid,
+    cookieId: 'cookie-abc-12345', visitedAt: NOWF, userAgent: 'Mozilla/5.0 Test', referrer: '',
+  }, extra || {});
+  const mkPost = (authorUid, extra) => edit(BASE['posts/p1'], Object.assign({
+    authorUid: authorUid, authorName: 'Tester', viewCount: 0, copyCount: 0, createdAt: NOWF, updatedAt: NOWF,
+  }, extra || {}));
+
+  /* ── §5.1 stale stored grade on staff docs (Console promotion of a signed-up account) ── */
+  const adminStale = D['users/uid-admin'];
+  const adminPending = edit(adminStale, { status: 'pending', approvedBy: '', approvedAt: 0 });
+  expect('admin', 'stale-grade (1) admin self-approve own pending account ALLOWED', update('admin', 'users/uid-admin', edit(adminPending, { status: 'approved', approvedBy: 'uid-admin', approvedAt: NOWF }), edit(D, { 'users/uid-admin': adminPending })), true);
+  expect('admin', 'stale-grade admin self profile lang/lastSeen update ALLOWED', update('admin', 'users/uid-admin', edit(adminStale, { lang: 'ko', lastSeenAt: NOWF, lastUserAgent: 'UA New' })), true);
+  expect('admin', 'stale-grade admin self displayName update ALLOWED', update('admin', 'users/uid-admin', edit(adminStale, { displayName: 'Head Admin' })), true);
+  expect('admin', 'stale-grade admin edits another admin row (displayName) ALLOWED', update('admin', 'users/uid-admin2', edit(D['users/uid-admin2'], { displayName: 'Admin Two X' })), true);
+  expect('admin', 'stale-grade admin edits subadmin row (displayName/restrictions) ALLOWED', update('admin', 'users/uid-sub', edit(D['users/uid-sub'], { displayName: 'Sub Renamed', restrictions: edit(D['users/uid-sub'].restrictions, { canCreate: false }) })), true);
+  expect('admin', 'stale-grade admin sets subadmin legacy grade 1 -> role grade 9 ALLOWED', update('admin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 9 })), true);
+  expect('admin', 'stale-grade admin sets admin legacy grade 1 -> role grade 10 ALLOWED', update('admin', 'users/uid-admin2', edit(D['users/uid-admin2'], { grade: 10 })), true);
+  expect('admin', 'stale-grade admin removes subadmin grade (null-equivalent absent) — grade key drop not allowed by keys schema (control: keep 9)', update('admin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 9, lang: 'ko' })), true);
+  expect('admin', 'stale-grade subadmin self lang update ALLOWED', update('subadmin', 'users/uid-sub', edit(D['users/uid-sub'], { lang: 'ko' })), true);
+  expect('admin', 'stale-grade subadmin self lastSeen update ALLOWED', update('subadmin', 'users/uid-sub', edit(D['users/uid-sub'], { lastSeenAt: NOWF, lastUserAgent: 'UA' })), true);
+  expect('admin', 'stale-grade subadmin approves pending plain user ALLOWED', update('subadmin', 'users/uid-pending', edit(D['users/uid-pending'], { status: 'approved', approvedBy: 'uid-sub', approvedAt: NOWF })), true);
+  expect('admin', 'stale-grade admin DENIED setting subadmin grade to arbitrary 3', update('admin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 3 })), false);
+  expect('admin', 'stale-grade admin DENIED setting subadmin grade to arbitrary 8', update('admin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 8 })), false);
+  expect('admin', 'stale-grade admin DENIED setting subadmin grade to admin grade 10', update('admin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 10 })), false);
+  expect('admin', 'stale-grade admin DENIED setting admin grade to subadmin 9', update('admin', 'users/uid-admin2', edit(D['users/uid-admin2'], { grade: 9 })), false);
+  expect('admin', 'stale-grade admin DENIED setting own admin grade to arbitrary 3', update('admin', 'users/uid-admin', edit(adminStale, { grade: 3 })), false);
+  expect('subadmin', 'stale-grade subadmin DENIED self-escalating own grade 1 -> 10', update('subadmin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 10 })), false);
+  expect('subadmin', 'stale-grade subadmin DENIED self-escalating own grade 1 -> 9 with status change', update('subadmin', 'users/uid-sub', edit(D['users/uid-sub'], { grade: 9, lang: 'ko' })), false);
+  expect('user', 'regular user still DENIED grade escalation (own 1 -> 8)', update('user', 'users/uid-user', edit(D['users/uid-user'], { grade: 8 })), false);
+  expect('admin', 'admin still DENIED setting a regular user grade 9 / 10', update('admin', 'users/uid-g2', edit(D['users/uid-g2'], { grade: 9 })) || update('admin', 'users/uid-g2', edit(D['users/uid-g2'], { grade: 10 })), false);
+
+  /* ── §5.2 role-scoped audit-log action prefixes ── */
+  expect('user', 'DENIED forging admin.site_control_update log as plain user', create('user', 'logs/l-fx-1', mkLog('uid-user', EMAILS['uid-user'], 'user', 'admin.site_control_update')), false);
+  expect('user', 'DENIED forging admin.user_approve log as plain user', create('user', 'logs/l-fx-2', mkLog('uid-user', EMAILS['uid-user'], 'user', 'admin.user_approve')), false);
+  expect('user', 'DENIED forging admin.lockdown log as plain user', create('user', 'logs/l-fx-3', mkLog('uid-user', EMAILS['uid-user'], 'user', 'admin.lockdown')), false);
+  expect('user', 'DENIED forging arbitrary security.* event as plain user', create('user', 'logs/l-fx-4', mkLog('uid-user', EMAILS['uid-user'], 'user', 'security.site_unlocked')), false);
+  expect('user', 'DENIED forging security.admin_compromise event as plain user', create('user', 'logs/l-fx-5', mkLog('uid-user', EMAILS['uid-user'], 'user', 'security.admin_compromise')), false);
+  expect('user', 'ALLOWED legit security.share_blocked log', create('user', 'logs/l-fx-6', mkLog('uid-user', EMAILS['uid-user'], 'user', 'security.share_blocked')), true);
+  expect('user', 'ALLOWED legit security.share_quota_exceeded log', create('user', 'logs/l-fx-7', mkLog('uid-user', EMAILS['uid-user'], 'user', 'security.share_quota_exceeded')), true);
+  expect('user', 'ALLOWED legit security.share_create_denied log', create('user', 'logs/l-fx-8', mkLog('uid-user', EMAILS['uid-user'], 'user', 'security.share_create_denied')), true);
+  expect('user', 'ALLOWED legit security.external_link_opened log', create('user', 'logs/l-fx-9', mkLog('uid-user', EMAILS['uid-user'], 'user', 'security.external_link_opened')), true);
+  expect('user', 'ALLOWED legit security.password_changed log', create('user', 'logs/l-fx-10', mkLog('uid-user', EMAILS['uid-user'], 'user', 'security.password_changed')), true);
+  expect('user', 'ALLOWED legit post.create log', create('user', 'logs/l-fx-11', mkLog('uid-user', EMAILS['uid-user'], 'user', 'post.create')), true);
+  expect('user', 'ALLOWED legit share.create log', create('user', 'logs/l-fx-12', mkLog('uid-user', EMAILS['uid-user'], 'user', 'share.create')), true);
+  expect('user', 'ALLOWED legit auth.signin log', create('user', 'logs/l-fx-13', mkLog('uid-user', EMAILS['uid-user'], 'user', 'auth.signin')), true);
+  expect('user', 'ALLOWED legit code.copy log', create('user', 'logs/l-fx-14', mkLog('uid-user', EMAILS['uid-user'], 'user', 'code.copy')), true);
+  expect('user', 'ALLOWED legit link.redirect_blocked log', create('user', 'logs/l-fx-15', mkLog('uid-user', EMAILS['uid-user'], 'user', 'link.redirect_blocked')), true);
+  expect('pending', 'ALLOWED pending account auth.signin log', create('pending', 'logs/l-fx-16', mkLog('uid-pending', EMAILS['uid-pending'], 'user', 'auth.signin')), true);
+  expect('pending', 'DENIED pending account admin.* log', create('pending', 'logs/l-fx-17', mkLog('uid-pending', EMAILS['uid-pending'], 'user', 'admin.user_approve')), false);
+  expect('subadmin', 'ALLOWED subadmin admin.user_approve log', create('subadmin', 'logs/l-fx-18', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'admin.user_approve')), true);
+  expect('subadmin', 'ALLOWED subadmin admin.user_reject log', create('subadmin', 'logs/l-fx-19', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'admin.user_reject')), true);
+  expect('subadmin', 'ALLOWED subadmin admin.user_pending log', create('subadmin', 'logs/l-fx-20', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'admin.user_pending')), true);
+  expect('subadmin', 'ALLOWED subadmin admin.post_soft_delete log', create('subadmin', 'logs/l-fx-21', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'admin.post_soft_delete')), true);
+  expect('subadmin', 'ALLOWED subadmin admin.post_restore log', create('subadmin', 'logs/l-fx-22', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'admin.post_restore')), true);
+  expect('subadmin', 'DENIED subadmin admin.site_control_update log', create('subadmin', 'logs/l-fx-23', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'admin.site_control_update')), false);
+  expect('subadmin', 'DENIED subadmin admin.bulk_user_approve log', create('subadmin', 'logs/l-fx-24', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'admin.bulk_user_approve')), false);
+  expect('subadmin', 'ALLOWED subadmin security.* log (staff keeps security prefix; only admin.* is narrowed)', create('subadmin', 'logs/l-fx-25', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'security.site_unlocked')), true);
+  expect('subadmin', 'DENIED subadmin admin.optimization_save log (admin-only action)', create('subadmin', 'logs/l-fx-25b', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'admin.optimization_save')), false);
+  expect('subadmin', 'ALLOWED subadmin share.create log (uses the app too)', create('subadmin', 'logs/l-fx-26', mkLog('uid-sub', EMAILS['uid-sub'], 'subadmin', 'share.create')), true);
+  expect('admin', 'ALLOWED admin admin.site_control_update log', create('admin', 'logs/l-fx-27', mkLog('uid-admin', EMAILS['uid-admin'], 'admin', 'admin.site_control_update')), true);
+  expect('admin', 'ALLOWED admin admin.optimization_force_start log', create('admin', 'logs/l-fx-28', mkLog('uid-admin', EMAILS['uid-admin'], 'admin', 'admin.optimization_force_start')), true);
+  expect('admin', 'ALLOWED admin security.* log', create('admin', 'logs/l-fx-29', mkLog('uid-admin', EMAILS['uid-admin'], 'admin', 'security.admin_audit')), true);
+  expect('user', 'DENIED unknown prefix still rejected', create('user', 'logs/l-fx-30', mkLog('uid-user', EMAILS['uid-user'], 'user', 'evil.doSomething')), false);
+
+  /* ── §5.4 admin still unrestricted on grade-10 posts; subadmin grade bound covered in fs:subadmin ── */
+  const g10Docs = edit(D, { 'posts/g10-fix': mkPost('uid-admin', { minGrade: 10 }) });
+  expect('admin', 'admin still soft-deletes a minGrade-10 post (unrestricted)', update('admin', 'posts/g10-fix', edit(g10Docs['posts/g10-fix'], { deleted: true, deletedAt: NOWF, deletedBy: 'uid-admin', updatedAt: NOWF }), g10Docs), true);
+  expect('subadmin', 'subadmin DENIED soft-deleting a minGrade-10 post (grade bound)', update('subadmin', 'posts/g10-fix', edit(g10Docs['posts/g10-fix'], { deleted: true, deletedAt: NOWF, deletedBy: 'uid-sub', updatedAt: NOWF }), g10Docs), false);
+  expect('subadmin', 'subadmin ALLOWED soft-deleting a minGrade-9 post', update('subadmin', 'posts/g9-fix', edit(edit(D, { 'posts/g9-fix': mkPost('uid-admin', { minGrade: 9 }) })['posts/g9-fix'], { deleted: true, deletedAt: NOWF, deletedBy: 'uid-sub', updatedAt: NOWF }), edit(D, { 'posts/g9-fix': mkPost('uid-admin', { minGrade: 9 }) })), true);
+
+  /* ── §5.5 shareVisit authenticity ── */
+  expect('anon', 'anon shareVisit on a live matching link ALLOWED', create('anon', 'shareVisits/v-fx-a1', mkVisit('')), true);
+  expect('anon', 'anon shareVisit for a non-existent share id DENIED', create('anon', 'shareVisits/v-fx-a2', mkVisit('', { shareId: 'sh_no_such_0001' })), false);
+  expect('anon', 'anon shareVisit with mismatched postId DENIED', create('anon', 'shareVisits/v-fx-a3', mkVisit('', { postId: 'p3-other' })), false);
+  expect('anon', 'anon shareVisit with mismatched creatorUid DENIED', create('anon', 'shareVisits/v-fx-a4', mkVisit('', { creatorUid: 'uid-other' })), false);
+  expect('anon', 'anon shareVisit for soft-deleted link DENIED', create('anon', 'shareVisits/v-fx-a5', mkVisit('', { shareId: 'sh_deleted_0002' })), false);
+  expect('user', 'user shareVisit for a spoofed shareId DENIED', create('user', 'shareVisits/v-fx-u1', mkVisit('uid-user', { shareId: 'sh_spoofed_9999' })), false);
+  expect('user', 'user shareVisit matching a live link ALLOWED', create('user', 'shareVisits/v-fx-u2', mkVisit('uid-user')), true);
+  expect('admin', 'admin shareVisit bypasses authenticity during lockdown', create('admin', 'shareVisits/v-fx-adm', mkVisit('uid-admin', { shareId: 'sh_whatever_1' }), edit(D, { 'siteControl/state': { readOnly: false, lockdown: true, autoApproveSignup: false, dailyShareLimit: 3, maintenanceMessage: '', updatedAt: NOWF, updatedBy: 'uid-admin' } })), true);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
    PART 3. 10-tier grades + post visibility + grade names + bulk ops (#17510/#17523/#17537/#17597)
    ═══════════════════════════════════════════════════════════════════════ */
 function runGradeMatrixSimulation(fsEngine) {
@@ -1320,7 +1509,8 @@ function runGradeMatrixSimulation(fsEngine) {
   D['posts/auth-g3'] = mk({ authorUid: 'uid-g3', authorName: 'G3 Kid', minGrade: 3 });
   D['posts/auth-g5'] = mk({ authorUid: 'uid-g5', authorName: 'G5 Kid', minGrade: 5 });
   D['posts/auth-user'] = mk({ authorUid: 'uid-user', authorName: 'User Kid', minGrade: 1 });
-  ['uid-g2', 'uid-g3', 'uid-g5', 'uid-g8', 'uid-user'].forEach((u) => { D['shareQuota/' + u + '/days/' + TODAY] = { count: 1 }; });
+  ['uid-g2', 'uid-g3', 'uid-g5', 'uid-g8', 'uid-user'].forEach((u) => { D['shareQuota/' + u] = { dayStart: KST_DAY_START, quotaDate: KST_TODAY, count: 1, lastShareId: 'sh_' + u.replace('-', '_') + '_slot' }; });
+  const gQuota = (uid, lastShareId, count, extraDocs) => { const dd = edit(D, extraDocs || {}); dd['shareQuota/' + uid] = { dayStart: KST_DAY_START, quotaDate: KST_TODAY, count: count === undefined ? 1 : count, lastShareId: lastShareId }; return dd; };
 
   const AUTH = {
     anon: null,
@@ -1364,7 +1554,7 @@ function runGradeMatrixSimulation(fsEngine) {
   const gnEdit = (fn) => { const g = gnames('uid-admin', { updatedAt: NOWG + 1 }); fn(g); return g; };
 
   const mkPost = (authorUid, extra) => edit(G['posts/g1'], Object.assign({ authorUid: authorUid, authorName: 'Tester', viewCount: 0, copyCount: 0, createdAt: NOWG, updatedAt: NOWG, minGrade: 1 }, extra || {}));
-  const mkLink = (creatorUid, extra) => Object.assign({ creatorUid: creatorUid, postId: 'g1', createdAt: NOWG, deleted: false, deletedAt: 0, deletedBy: '', clickCount: 0, quotaDate: TODAY }, extra || {});
+  const mkLink = (creatorUid, extra) => Object.assign({ creatorUid: creatorUid, postId: 'g1', createdAt: NOWG, deleted: false, deletedAt: 0, deletedBy: '', clickCount: 0, quotaDate: KST_TODAY }, extra || {});
   const mkViewLog = (extra) => Object.assign({ postId: 'g1', postTitle: 'Title', shareId: '', viewedAt: NOWG, userAgent: 'Mozilla/5.0 Test', cookieId: 'cookie-abc-12345' }, extra || {});
   const mkCodeLog = (extra) => Object.assign({ postId: 'g1', postTitle: 'Title', code: 'bcdedit /enum', shell: 'cmd', recoveryOption: 'none', recoveryCode: '', copiedAt: NOWG, userAgent: 'Mozilla/5.0 Test', cookieId: 'cookie-abc-12345' }, extra || {});
   const gradeUser = (uid, grade, patch) => edit(D['users/' + uid], Object.assign({ grade: grade }, patch || {}));
@@ -1499,14 +1689,15 @@ function runGradeMatrixSimulation(fsEngine) {
 
   /* ── D. share links / activity follow the post's grade ── */
   setGroup('fs:grades:share_activity');
-  expect('g2', 'grade 2 creates share link for minGrade-5 post DENIED', create('g2', 'shareLinks/sh_g2_0001', mkLink('uid-g2', { postId: 'g5' })), false);
-  expect('g2', 'grade 2 creates share link for minGrade-1 post allowed', create('g2', 'shareLinks/sh_g2_0002', mkLink('uid-g2', { postId: 'g1' })), true);
-  expect('g5', 'grade 5 creates share link for minGrade-5 post allowed', create('g5', 'shareLinks/sh_g5_0001', mkLink('uid-g5', { postId: 'g5' })), true);
-  expect('g5', 'grade 5 creates share link for minGrade-8 post DENIED', create('g5', 'shareLinks/sh_g5_0002', mkLink('uid-g5', { postId: 'g8' })), false);
-  expect('subadmin', 'subadmin creates share link for minGrade-9 post allowed', create('subadmin', 'shareLinks/sh_sub_g9_1', mkLink('uid-sub', { postId: 'g9' }), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: { count: 1 } })), true);
-  expect('subadmin', 'subadmin creates share link for minGrade-10 post DENIED', create('subadmin', 'shareLinks/sh_sub_g10_1', mkLink('uid-sub', { postId: 'g10' }), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: { count: 1 } })), false);
+  expect('g2', 'grade 2 creates share link for minGrade-5 post DENIED', create('g2', 'shareLinks/sh_g2_0001', mkLink('uid-g2', { postId: 'g5' }), gQuota('uid-g2', 'sh_g2_0001')), false);
+  expect('g2', 'grade 2 creates share link for minGrade-1 post allowed', create('g2', 'shareLinks/sh_g2_0002', mkLink('uid-g2', { postId: 'g1' }), gQuota('uid-g2', 'sh_g2_0002')), true);
+  expect('g5', 'grade 5 creates share link for minGrade-5 post allowed', create('g5', 'shareLinks/sh_g5_0001', mkLink('uid-g5', { postId: 'g5' }), gQuota('uid-g5', 'sh_g5_0001')), true);
+  expect('g5', 'grade 5 creates share link for minGrade-8 post DENIED', create('g5', 'shareLinks/sh_g5_0002', mkLink('uid-g5', { postId: 'g8' }), gQuota('uid-g5', 'sh_g5_0002')), false);
+  expect('g5', 'grade 5 creates share link for SOFT-DELETED minGrade-5 post DENIED', create('g5', 'shareLinks/sh_g5_0003', mkLink('uid-g5', { postId: 'g5-del' }), gQuota('uid-g5', 'sh_g5_0003')), false);
+  expect('subadmin', 'subadmin creates share link for minGrade-9 post allowed', create('subadmin', 'shareLinks/sh_sub_g9_1', mkLink('uid-sub', { postId: 'g9' }), gQuota('uid-sub', 'sh_sub_g9_1')), true);
+  expect('subadmin', 'subadmin creates share link for minGrade-10 post DENIED', create('subadmin', 'shareLinks/sh_sub_g10_1', mkLink('uid-sub', { postId: 'g10' }), gQuota('uid-sub', 'sh_sub_g10_1')), false);
   expect('admin', 'admin creates share link for minGrade-10 post allowed (bypass, no quota doc)', create('admin', 'shareLinks/sh_admin_g10_1', mkLink('uid-admin', { postId: 'g10' })), true);
-  expect('g2', 'grade 2 creates share link for missing post DENIED', create('g2', 'shareLinks/sh_g2_0003', mkLink('uid-g2', { postId: 'no-such-post' })), false);
+  expect('g2', 'grade 2 creates share link for missing post DENIED', create('g2', 'shareLinks/sh_g2_0003', mkLink('uid-g2', { postId: 'no-such-post' }), gQuota('uid-g2', 'sh_g2_0003')), false);
   expect('g2', 'share link resolution record stays publicly readable (contentless: no post fields)', get('anon', 'shareLinks/sh_active_0001'), true);
   // Opening a share link of a HIGHER-grade post: the resolution record itself is contentless metadata
   // (creatorUid/postId/clickCount) and stays readable so the UI can show the Grade-restricted guidance;
@@ -1670,8 +1861,9 @@ function runQueryProofSimulation(fsEngine) {
   check('[other lists] admin lists logs provable; subadmin DENIED', prove('admin', 'logs', []) === true && prove('subadmin', 'logs', []) === false);
   check('[other lists] gradeNames is read via doc(main) not collection list: list DENIED, doc get allowed for signed-in user', prove('user', 'gradeNames', []) === false && prove('anon', 'gradeNames', []) === false && fsEngine.checkGet('gradeNames/main', ctx('user')).allowed === true);
   check('[other lists] taxonomy/main/categories public list provable (path docId == main)', prove('anon', 'taxonomy/main/categories', []) === true);
-  check('[other lists] subadmin lists own shareQuota days DENIED (admin only)', prove('subadmin', 'shareQuota/uid-sub/days', []) === false);
-  check('[other lists] admin lists shareQuota days provable', prove('admin', 'shareQuota/uid-user/days', []) === true);
+  check('[other lists] subadmin lists shareQuota DENIED (admin only)', prove('subadmin', 'shareQuota', []) === false);
+  check('[other lists] plain user lists shareQuota DENIED (admin only)', prove('user', 'shareQuota', []) === false);
+  check('[other lists] admin lists shareQuota provable', prove('admin', 'shareQuota', []) === true);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -1734,7 +1926,7 @@ function runAdminAccessSweep(fsEngine) {
   D['trustedDomains/main/hosts/example.com__exact'] = mkDomainRule('example.com', 'exact', 'trusted');
   D['optimization/main'] = mkOptDoc('uid-admin', NOWA);
   D['users/uid-user/activity_redirects/a-redir'] = mkRedirectRow();
-  D['shareQuota/uid-user/days/' + TODAYA] = { count: 5 };
+  D['shareQuota/uid-user'] = { dayStart: Math.floor((NOWA + 9 * 3600 * 1000) / 86400000) * 86400000 - 32400000, quotaDate: TODAYA, count: 5, lastShareId: 'sh_active_0001' };
   D['shareLinks/sh_active_0001'] = mkLink('uid-user', { clickCount: 3 });
 
   const AUTH = {
@@ -1759,7 +1951,7 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin get taxonomy/main/categories/bcd allowed', aget('taxonomy/main/categories/bcd'), true);
   expect('admin get taxonomy/main/shells/cmd allowed', aget('taxonomy/main/shells/cmd'), true);
   expect('admin get gradeNames/main allowed', aget('gradeNames/main'), true);
-  expect('admin get shareQuota/uid-user/days/{today} allowed', aget('shareQuota/uid-user/days/' + TODAYA), true);
+  expect('admin get shareQuota/uid-user allowed', aget('shareQuota/uid-user'), true);
   expect('admin get shareLinks/sh_active_0001 allowed', aget('shareLinks/sh_active_0001'), true);
   expect('admin get shareVisits/a-visit allowed', aget('shareVisits/a-visit'), true);
   expect('admin get logs/a-log allowed', aget('logs/a-log'), true);
@@ -1781,7 +1973,7 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin list users/uid-user/activity_views allowed', alist('users/uid-user/activity_views'), true);
   expect('admin list trustedDomains/main/hosts allowed', alist('trustedDomains/main/hosts'), true);
   expect('admin list users/uid-user/activity_redirects allowed', alist('users/uid-user/activity_redirects'), true);
-  expect('admin list shareQuota/uid-user/days allowed', alist('shareQuota/uid-user/days'), true);
+  expect('admin list shareQuota allowed', alist('shareQuota'), true);
   expect('admin list taxonomy/main/categories allowed', alist('taxonomy/main/categories'), true);
   expect('admin list taxonomy/main/shells allowed', alist('taxonomy/main/shells'), true);
 
@@ -1790,7 +1982,7 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin create seeded post authored by self (lockdown) allowed', acreate('posts/a-new-seed', mkPost({ authorUid: 'uid-admin', authorName: 'Admin', isSeed: true })), true);
   expect('admin create users/{uid} profile allowed', acreate('users/uid-new', mkUser('uid-new', 'new@wm.test', { grade: 1 })), true);
   expect('admin create shareLinks (no quota doc, dailyShareLimit 0, readOnly, lockdown) allowed', acreate('shareLinks/sh_admin_sweep1', mkLink('uid-admin')), true);
-  expect('admin create shareQuota day allowed', acreate('shareQuota/uid-user/days/2099-01-01', { count: 1 }), true);
+  expect('admin create shareQuota doc allowed', acreate('shareQuota/uid-other', { dayStart: 1234567890000, quotaDate: '2099-01-01', count: 1, lastShareId: 'sh_admin_sweepq' }), true);
   expect('admin create shareVisits (lockdown, visitorUid = admin uid) allowed', acreate('shareVisits/a-new-visit', mkVisit({ visitorUid: 'uid-admin' })), true);
   expect('admin create activity_codes for another user allowed', acreate('users/uid-other/activity_codes/a-new-code', mkCode()), true);
   expect('admin create activity_views for another user allowed', acreate('users/uid-other/activity_views/a-new-view', mkView()), true);
@@ -1810,7 +2002,7 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin update taxonomy category allowed', aupdate('taxonomy/main/categories/bcd', taxEntry('uid-admin', { deleted: true })), true);
   expect('admin update taxonomy shell allowed', aupdate('taxonomy/main/shells/cmd', taxEntry('uid-admin', { en: 'CMD2' })), true);
   expect('admin update gradeNames/main allowed', aupdate('gradeNames/main', gnames('uid-admin', { updatedAt: NOWA + 1 })), true);
-  expect('admin update shareQuota day allowed', aupdate('shareQuota/uid-user/days/' + TODAYA, { count: 6 }), true);
+  expect('admin update shareQuota doc allowed', aupdate('shareQuota/uid-user', { dayStart: D['shareQuota/uid-user'].dayStart, quotaDate: TODAYA, count: 6, lastShareId: 'sh_active_0001' }), true);
   expect('admin update shareLinks (moderate/delete any) allowed', aupdate('shareLinks/sh_active_0001', edit(D['shareLinks/sh_active_0001'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
   expect('admin update shareVisits soft-delete allowed', aupdate('shareVisits/a-visit', edit(D['shareVisits/a-visit'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
   expect('admin update activity_codes soft-delete allowed', aupdate('users/uid-user/activity_codes/a-code', edit(D['users/uid-user/activity_codes/a-code'], { deleted: true, deletedAt: NOWA, deletedBy: 'uid-admin' })), true);
@@ -1825,7 +2017,7 @@ function runAdminAccessSweep(fsEngine) {
   expect('admin delete siteControl/state allowed', adel('siteControl/state'), true);
   expect('admin delete taxonomy entry allowed', adel('taxonomy/main/categories/bcd'), true);
   expect('admin delete gradeNames/main allowed', adel('gradeNames/main'), true);
-  expect('admin delete shareQuota day allowed', adel('shareQuota/uid-user/days/' + TODAYA), true);
+  expect('admin delete shareQuota doc allowed', adel('shareQuota/uid-user'), true);
   expect('admin delete shareLinks allowed', adel('shareLinks/sh_active_0001'), true);
   expect('admin delete shareVisits allowed', adel('shareVisits/a-visit'), true);
   expect('admin delete activity_codes allowed', adel('users/uid-user/activity_codes/a-code'), true);
@@ -2050,7 +2242,7 @@ function main() {
 
   const fsInfo = checkFirestoreGrammar(fsRaw);
   if (fsInfo.engine) {
-    runFsSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); runQueryProofSimulation(fsInfo.engine); runAdminAccessSweep(fsInfo.engine); runOptimizationSimulation(fsInfo.engine); runExpressionBudgetSimulation(fsInfo.engine);
+    runFsSimulation(fsInfo.engine); runAuditFixRegressionSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); runQueryProofSimulation(fsInfo.engine); runAdminAccessSweep(fsInfo.engine); runOptimizationSimulation(fsInfo.engine); runExpressionBudgetSimulation(fsInfo.engine);
     const ex = fsInfo.engine.exprStats();
     setGroup('fs:expr_budget');
     check('expression budget: every allowed decision in the whole simulation stayed <= 900 expressions (max ' + ex.maxAllowed + ', Cloud Firestore cap 1,000)', ex.maxAllowed <= 900, JSON.stringify(ex));

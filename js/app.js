@@ -3,7 +3,7 @@
    Shared core for desktop.html and mobile.html.
    · firebaseConfig is embedded inline here (no separate firebase-config.js).
    · Cloud Firestore ONLY (single source of truth):
-       roles/{uid}, users/{uid}, siteControl/state, shareQuota/{uid}/days/{date},
+       roles/{uid}, users/{uid}, siteControl/state, shareQuota/{uid},
        shareLinks/{shareId}, posts/{postId}, users/{uid}/activity_*,
        shareVisits/{visitId}, logs/{logId}
    ========================================================================== */
@@ -63,6 +63,19 @@
     const m = String(dt.getMonth() + 1).padStart(2, '0');
     const day = String(dt.getDate()).padStart(2, '0');
     return y + '-' + m + '-' + day;
+  }
+  // Share quota day = KST midnight bucket (same formula as the Firestore rules shareDayStartCurrent).
+  // dayStart is the epoch-ms of that bucket and is what the rules bind to request.time; the label is
+  // the YYYY-MM-DD echoed into shareLinks.quotaDate (and stored on the quota doc).
+  const SHARE_DAY_MS = 86400000;
+  const SHARE_KST_OFFSET_MS = 9 * 3600 * 1000;
+  function shareDayStart(ms) {
+    const t = ms === undefined ? Date.now() : Number(ms);
+    return Math.floor((t + SHARE_KST_OFFSET_MS) / SHARE_DAY_MS) * SHARE_DAY_MS - SHARE_KST_OFFSET_MS;
+  }
+  function shareDayLabel(ms) {
+    const t = ms === undefined ? Date.now() : Number(ms);
+    return new Date(t + SHARE_KST_OFFSET_MS).toISOString().slice(0, 10);
   }
   function fmtDate(ms) {
     if (!ms) return '—';
@@ -1582,25 +1595,37 @@
       }
     }
     const uid = state.user.uid;
-    const today = localDateStr();
     const limit = Number(state.siteControl.dailyShareLimit === undefined || state.siteControl.dailyShareLimit === null ? 5 : state.siteControl.dailyShareLimit);
-    const quotaRef = fdb.collection('shareQuota').doc(uid).collection('days').doc(today);
+    // Share quota: ONE doc per user, shareQuota/{uid} = { dayStart, quotaDate, count, lastShareId }.
+    // Each increment atomically names the single share link id it authorises (lastShareId); the rules
+    // only let that exact link be created, so the daily limit cannot be skipped or re-faked.
+    const quotaRef = fdb.collection('shareQuota').doc(uid);
     let used = 0;
     let incremented = false;
+    let shareId = '';
+    let quotaDate = '';
     for (let attempt = 0; attempt < 3 && !incremented; attempt++) {
+      const attemptNow = Date.now();
+      const dayStart = shareDayStart(attemptNow);
+      quotaDate = shareDayLabel(attemptNow);
       let snap = null;
       try { snap = await quotaRef.get(); } catch (e) { snap = null; }
-      used = snap && snap.exists ? Number((snap.data() || {}).count || 0) : 0;
+      const cur = snap && snap.exists ? (snap.data() || {}) : null;
+      const sameDay = !!(cur && Number(cur.dayStart) === dayStart);
+      used = sameDay ? Number(cur.count || 0) : 0;
       // Staff (admin + subadmin): never block on the daily limit — usage is still tracked for analytics.
       if (!isStaff && used >= limit) {
         toast(t('share.quotaReached'), 'red');
         logAction('security.share_quota_exceeded', 'post', post.id, { used: used, limit: limit });
         return;
       }
+      const nextId = 'sh_' + randomId(12);
+      const quota = { dayStart: dayStart, quotaDate: quotaDate, count: used + 1, lastShareId: nextId };
       try {
-        if (snap && snap.exists) await quotaRef.update({ count: used + 1 });
-        else await quotaRef.set({ count: 1 });
+        if (cur) await quotaRef.update(quota);
+        else await quotaRef.set(quota);
         incremented = true;
+        shareId = nextId;
       } catch (e) {
         if (attempt === 2) {
           toast(t('auth.errGeneric'), 'red');
@@ -1610,9 +1635,8 @@
       }
     }
     if (!incremented) return;
-    const shareId = 'sh_' + randomId(12);
     const now = Date.now();
-    const link = { creatorUid: uid, postId: post.id, createdAt: now, deleted: false, deletedAt: 0, deletedBy: '', clickCount: 0, quotaDate: today };
+    const link = { creatorUid: uid, postId: post.id, createdAt: now, deleted: false, deletedAt: 0, deletedBy: '', clickCount: 0, quotaDate: quotaDate };
     try {
       await fdb.collection('shareLinks').doc(shareId).set(link);
     } catch (e) {
@@ -1811,16 +1835,16 @@
     if (!state.user) return;
     state.shareListenersAttached = true;
     const uid = state.user.uid;
-    const today = localDateStr();
     state.shareLinksUnsub = fdb.collection('shareLinks').where('creatorUid', '==', uid).onSnapshot((snap) => {
       const map = {};
       snap.docs.forEach((d) => { map[d.id] = d.data(); });
       state.shareLinks = map;
       if (state.view === 'shares' && state.access === 'ok') renderShares();
     }, (e) => { console.error('[WM] shareLinks list failed — check Firestore rules (list must be provable from .where(creatorUid == uid)):', e); });
-    state.quotaUnsub = fdb.collection('shareQuota').doc(uid).collection('days').doc(today).onSnapshot((snap) => {
+    state.quotaUnsub = fdb.collection('shareQuota').doc(uid).onSnapshot((snap) => {
       state.myQuota = {};
-      if (snap.exists) state.myQuota[today] = Number((snap.data() || {}).count || 0);
+      const d = snap.exists ? (snap.data() || {}) : null;
+      if (d && Number(d.dayStart) === shareDayStart()) state.myQuota[shareDayLabel()] = Number(d.count || 0);
       if (state.view === 'shares' && state.access === 'ok') renderShares();
     }, () => {});
   }
@@ -1828,7 +1852,7 @@
     showView('view-shares');
     setActiveTab('shares');
     const uid = state.user ? state.user.uid : '';
-    const today = localDateStr();
+    const today = shareDayLabel();
     const used = Number(state.myQuota[today] || 0);
     const limit = Number(state.siteControl.dailyShareLimit === undefined || state.siteControl.dailyShareLimit === null ? 5 : state.siteControl.dailyShareLimit);
     const qb = $('#quotaBar');
