@@ -988,7 +988,7 @@ def run_desktop_main(browser):
     page.click('#filterCategory [data-cat="educational-institution"]')
     page.wait_for_timeout(200)
     school_cards = page.eval_on_selector_all("#postGrid .post-card", "els => els.map(e => e.getAttribute('data-id'))")
-    C.check("educational-institution pill shows exactly the %d school/academy posts" % SCHOOL_N, school_cards == SCHOOL_IDS and SCHOOL_N == 61 and "school-wifi-after-training" in school_cards, str(len(school_cards)))
+    C.check("educational-institution pill shows exactly the %d school/academy posts" % SCHOOL_N, school_cards == SCHOOL_IDS and SCHOOL_N == 111 and "school-wifi-after-training" in school_cards, str(len(school_cards)))
     page.click('#filterCategory [data-cat="all"]')
     page.wait_for_timeout(150)
     # school post search + full-list render timing
