@@ -395,21 +395,24 @@
     return ' <span class="badge grade" data-grade-badge="' + n + '" title="' + escAttr(t('post.gradeBadgeTitle', { n: n })) + '">🔒 ' + esc(t('post.gradeBadge', { n: n })) + '</span>';
   }
 
-  /* ── performance optimization (optimization/main): presets per level, per-tab batches, admin force ── */
+  /* ── performance optimization (optimization/main): presets per level, per-tab batches, admin force ──
+     Stored preset level = flat per-tab numbers { manualInitial, manualPage, activityInitial, activityPage,
+     sharesInitial, sharesPage } (weak/medium/strong only; 'off' always loads everything at once). */
   const OPT_LEVELS = ['off', 'weak', 'medium', 'strong'];
+  const OPT_TUNED = ['weak', 'medium', 'strong'];
   const OPT_TABS = ['manual', 'activity', 'shares'];
-  function optDefaultBatch(initial, page) { return { initial: initial, page: page }; }
-  function optDefaultLevel(initial, page, tabs) { return { initial: initial, page: page, tabs: tabs }; }
+  const OPT_NUM_KEYS = ['manualInitial', 'manualPage', 'activityInitial', 'activityPage', 'sharesInitial', 'sharesPage'];
+  function optFlat(i, p, ai, ap, si, sp) {
+    return { manualInitial: i, manualPage: p, activityInitial: ai, activityPage: ap, sharesInitial: si, sharesPage: sp };
+  }
   function defaultOptimization() {
-    const all = (i, p) => ({ manual: optDefaultBatch(i, p), activity: optDefaultBatch(i, p), shares: optDefaultBatch(i, p) });
     return {
       version: 1,
       defaultLevel: 'medium',
       presets: {
-        off: optDefaultLevel(1000, 1000, all(1000, 1000)),
-        weak: optDefaultLevel(120, 60, { manual: optDefaultBatch(120, 60), activity: optDefaultBatch(80, 40), shares: optDefaultBatch(80, 40) }),
-        medium: optDefaultLevel(30, 20, { manual: optDefaultBatch(30, 20), activity: optDefaultBatch(20, 15), shares: optDefaultBatch(20, 15) }),
-        strong: optDefaultLevel(12, 8, { manual: optDefaultBatch(12, 8), activity: optDefaultBatch(8, 6), shares: optDefaultBatch(8, 6) })
+        weak: optFlat(120, 60, 80, 40, 80, 40),
+        medium: optFlat(30, 20, 20, 15, 20, 15),
+        strong: optFlat(12, 8, 8, 6, 8, 6)
       },
       force: { active: false, mode: 'level', level: 'medium', custom: {}, startedAt: 0, endedAt: 0, by: '', message: '' },
       updatedAt: 0, updatedBy: ''
@@ -420,15 +423,10 @@
     if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 2000) return (typeof def === 'number' ? def : 10);
     return n;
   }
-  function normalizeOptBatch(b, def) {
-    const src = (b && typeof b === 'object') ? b : {};
-    return { initial: optClamp(src.initial, def.initial), page: optClamp(src.page, def.page) };
-  }
   function normalizeOptLevel(l, def) {
     const src = (l && typeof l === 'object') ? l : {};
-    const tabs = (src.tabs && typeof src.tabs === 'object') ? src.tabs : {};
-    const out = { initial: optClamp(src.initial, def.initial), page: optClamp(src.page, def.page), tabs: {} };
-    OPT_TABS.forEach((tk) => { out.tabs[tk] = normalizeOptBatch(tabs[tk], def.tabs[tk]); });
+    const out = {};
+    OPT_NUM_KEYS.forEach((k) => { out[k] = optClamp(src[k], def[k]); });
     return out;
   }
   function normalizeOptimization(raw) {
@@ -436,7 +434,7 @@
     if (!raw || typeof raw !== 'object') return out;
     if (OPT_LEVELS.indexOf(raw.defaultLevel) >= 0) out.defaultLevel = raw.defaultLevel;
     const pr = (raw.presets && typeof raw.presets === 'object') ? raw.presets : {};
-    OPT_LEVELS.forEach((lv) => { out.presets[lv] = normalizeOptLevel(pr[lv], out.presets[lv]); });
+    OPT_TUNED.forEach((lv) => { out.presets[lv] = normalizeOptLevel(pr[lv], out.presets[lv]); });
     const f = (raw.force && typeof raw.force === 'object') ? raw.force : {};
     out.force.active = !!f.active;
     out.force.mode = f.mode === 'custom' ? 'custom' : 'level';
@@ -685,13 +683,11 @@
     const tk = OPT_TABS.indexOf(tab) >= 0 ? tab : 'manual';
     if (lv === 'custom') {
       const c = (f.custom && typeof f.custom === 'object') ? f.custom : {};
-      const t = (c.tabs && c.tabs[tk]) ? c.tabs[tk] : { initial: c.initial, page: c.page };
-      return { initial: optClamp(t.initial, 10), page: optClamp(t.page, 10), unlimited: false, level: 'custom', forced: true };
+      return { initial: optClamp(c[tk + 'Initial'], 10), page: optClamp(c[tk + 'Page'], 10), unlimited: false, level: 'custom', forced: true };
     }
     if (lv === 'off') return { initial: Infinity, page: Infinity, unlimited: true, level: 'off', forced: !!f.active };
     const p = (o.presets && o.presets[lv]) || defaultOptimization().presets.medium;
-    const t = (p.tabs && p.tabs[tk]) ? p.tabs[tk] : p;
-    return { initial: optClamp(t.initial, p.initial), page: optClamp(t.page, p.page), unlimited: false, level: lv, forced: !!f.active };
+    return { initial: optClamp(p[tk + 'Initial'], 10), page: optClamp(p[tk + 'Page'], 10), unlimited: false, level: lv, forced: !!f.active };
   }
   function optResetChunk(kind) {
     const st = state.optChunk[kind];

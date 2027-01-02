@@ -96,13 +96,14 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
   denied on `#sec=domains`, and rules deny every write.
 - **Website Optimization (#18021) — progressive chunked loading + performance presets**:
   - Config doc `optimization/main` (**public read**, admin-only validated write): `version: 1`,
-    `defaultLevel` (`off` / `weak` / `medium` / `strong`), `presets.{off,weak,medium,strong}` each
-    `{ initial, page, tabs: { manual, activity, shares: { initial, page } } }` (ints 1–2000), and a
-    `force` event `{ active, mode: 'level' | 'custom', level, custom, startedAt, endedAt, by, message }`.
-  - **Built-in defaults** (fail-safe when the doc is missing/denied): default level `medium`; off
-    1000/1000, weak 120/60 (tabs 120/60 · 80/40 · 80/40), medium 30/20 (tabs manual 30/20 ·
-    activity 20/15 · shares 20/15), strong 12/8 (tabs 12/8 · 8/6 · 8/6). `off` always renders
-    every item at once.
+    `defaultLevel` (`off` / `weak` / `medium` / `strong`), `presets.{weak,medium,strong}` — each a
+    flat map of the six per-tab numbers `{ manualInitial, manualPage, activityInitial, activityPage,
+    sharesInitial, sharesPage }` (ints 1–2000; `off` stores no numbers) — and a `force` event
+    `{ active, mode: 'level' | 'custom', level, custom, startedAt, endedAt, by, message }` where
+    `custom` is `{}` for a level force or the same flat six-number map for custom values.
+  - **Built-in defaults** (fail-safe when the doc is missing/denied): default level `medium`; weak
+    120/60 · 80/40 · 80/40, medium 30/20 · 20/15 · 20/15, strong 12/8 · 8/6 · 8/6 (manual ·
+    activity · shares, initial/per scroll). `off` always renders every item at once.
   - **Manual list, My Activity (all 3 sub-tabs) and Shares** render only the first batch (`initial`)
     and append the next `page` items whenever the IntersectionObserver sentinel below the list
     scrolls into view (or the fallback **Load more** button is pressed), with a live counter
@@ -115,8 +116,9 @@ external tool links behind a trust warning, `cf.` references, and Q&A.
     use the forced preset level (or custom values) with a notice and the admin's message; stopping
     it returns users to their own choice. Changes arrive live via `onSnapshot` (no reload).
   - **Admin → Optimization (`#sec=optimization`, 14th admin tab, admin only)**: status card, preset
-    editor (4 levels × base + per-tab values), default level, force event form (preset level or
-    custom values + message), **Reset to defaults**, Discard. **Every save / force apply / force stop
+    editor (weak/medium/strong cards × per-tab initial/per-scroll inputs; the Off card is a note),
+    default level, force event form (preset level or per-tab custom values + message), **Reset to
+    defaults**, Discard. **Every save / force apply / force stop
     / reset requires admin re-authentication** (password modal — cancel or wrong password writes
     nothing) and logs `admin.optimization_save`, `admin.optimization_force_start`,
     `admin.optimization_force_stop`, `admin.optimization_reset` (Settings category in Audit Logs).

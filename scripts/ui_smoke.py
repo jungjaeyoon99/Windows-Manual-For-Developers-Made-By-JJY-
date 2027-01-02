@@ -161,18 +161,19 @@ def mk_restrictions(**kw):
     return d
 
 
-def opt_batch(i, p):
-    return {"initial": i, "page": p}
+def opt_level(i, p, ai=None, ap=None, si=None, sp=None):
+    # Flat per-level preset: six per-tab numbers (manual/activity/shares x initial/page).
+    return {"manualInitial": i, "manualPage": p,
+            "activityInitial": i if ai is None else ai, "activityPage": p if ap is None else ap,
+            "sharesInitial": i if si is None else si, "sharesPage": p if sp is None else sp}
 
 
 def default_opt_presets():
-    def lv(i, p, mi, mp, ai, ap, si, sp):
-        return {"initial": i, "page": p, "tabs": {"manual": opt_batch(mi, mp), "activity": opt_batch(ai, ap), "shares": opt_batch(si, sp)}}
+    # 'off' stores no numbers (it always loads everything at once); presets hold weak/medium/strong.
     return {
-        "off": lv(1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000),
-        "weak": lv(120, 60, 120, 60, 80, 40, 80, 40),
-        "medium": lv(30, 20, 30, 20, 20, 15, 20, 15),
-        "strong": lv(12, 8, 12, 8, 8, 6, 8, 6),
+        "weak": opt_level(120, 60, 80, 40, 80, 40),
+        "medium": opt_level(30, 20, 20, 15, 20, 15),
+        "strong": opt_level(12, 8, 8, 6, 8, 6),
     }
 
 
@@ -5231,11 +5232,16 @@ def run_optimization_force_e2e(browser):
     C.check("admin: no force active initially, Stop button disabled", page.inner_text("#optForceBadge").strip().lower() == "no force" and page.is_disabled("#optForceStopBtn"), page.inner_text("#optForceBadge"))
     # apply a custom forced value set
     page.select_option("#optForceMode", "custom")
-    page.wait_for_selector("#optForceCustomInitial:not([disabled])")
-    page.fill("#optForceCustomInitial", "5")
-    page.fill("#optForceCustomPage", "3")
+    page.wait_for_selector("#optForceCustomTab-manual-initial:not([disabled])")
+    C.check("custom mode: the custom card shows the six per-tab inputs (manual/activity/shares x initial/page)",
+            page.eval_on_selector_all("#optForceCustomCard .opt-tabrow input", "els => els.map(e => e.id)") ==
+            ["optForceCustomTab-manual-initial", "optForceCustomTab-manual-page", "optForceCustomTab-activity-initial", "optForceCustomTab-activity-page", "optForceCustomTab-shares-initial", "optForceCustomTab-shares-page"],
+            str(page.eval_on_selector_all("#optForceCustomCard .opt-tabrow input", "els => els.map(e => e.id)")))
+    for tk in ("manual", "activity", "shares"):
+        page.fill("#optForceCustomTab-%s-initial" % tk, "5")
+        page.fill("#optForceCustomTab-%s-page" % tk, "3")
     page.wait_for_timeout(100)
-    C.check("custom mode: editing the default moves the per-tab values too (manual tab now 5/3)",
+    C.check("custom mode: per-tab values typed as strings stay in the draft inputs (manual 5/3, shares 5/3)",
             page.input_value("#optForceCustomTab-manual-initial") == "5" and page.input_value("#optForceCustomTab-manual-page") == "3" and page.input_value("#optForceCustomTab-shares-initial") == "5", page.input_value("#optForceCustomTab-manual-initial"))
     page.fill("#optForceMessage", "Exam week: light mode")
     page.click("#optForceApplyBtn")
@@ -5250,9 +5256,8 @@ def run_optimization_force_e2e(browser):
     page.click("#reauthConfirmBtn")
     page.wait_for_function("() => { const o = window.__mockFsGet('optimization/main'); return o && o.force && o.force.active === true && o.force.mode === 'custom'; }")
     f = fs_field(page, "optimization/main", "force")
-    C.check("custom force saved: active, mode custom, 5/3 with per-tab 5/3, by admin, message, startedAt set",
-            f.get("active") is True and f.get("mode") == "custom" and f.get("custom", {}).get("initial") == 5 and f.get("custom", {}).get("page") == 3 and
-            f.get("custom", {}).get("tabs", {}).get("manual") == {"initial": 5, "page": 3} and f.get("custom", {}).get("tabs", {}).get("activity") == {"initial": 5, "page": 3} and
+    C.check("custom force saved: active, mode custom, flat per-tab numbers all 5/3, by admin, message, startedAt set",
+            f.get("active") is True and f.get("mode") == "custom" and f.get("custom") == {"manualInitial": 5, "manualPage": 3, "activityInitial": 5, "activityPage": 3, "sharesInitial": 5, "sharesPage": 3} and
             f.get("by") == "uid-admin" and f.get("message") == "Exam week: light mode" and f.get("startedAt", 0) > 0 and f.get("endedAt") == 0, json.dumps(f))
     C.check("admin.optimization_force_start audit log written", len(logs_with_action(page, "admin.optimization_force_start")) == 1 and logs_with_action(page, "admin.optimization_force_start")[0].get("targetType") == "optimization")
     C.check("force badge flips to FORCE ACTIVE and status card shows custom values", page.inner_text("#optForceBadge").strip().lower() == "force active" and "custom values" in page.inner_text("#optStatusForce"), page.inner_text("#optStatusForce"))
@@ -5308,7 +5313,7 @@ def run_optimization_force_e2e(browser):
     notice_r = pr.inner_text("#optNotice")
     C.check("realtime: active force applies without reload (Weak 120 → forced Strong 12) and locks the selector",
             len(grid_ids(pr)) == 12 and "forced performance to Strong" in notice_r and pr.eval_on_selector('#pmOptToggle [data-opt-level="weak"]', "el => el.disabled"), notice_r)
-    forced_custom = mk_optimization_doc(default_level="medium", force=mk_force(active=True, mode="custom", level="medium", custom={"initial": 6, "page": 4, "tabs": {"manual": {"initial": 6, "page": 4}, "activity": {"initial": 4, "page": 2}, "shares": {"initial": 4, "page": 2}}}, started=132, by="uid-admin", message="Custom test"))
+    forced_custom = mk_optimization_doc(default_level="medium", force=mk_force(active=True, mode="custom", level="medium", custom=opt_level(6, 4, 4, 2, 4, 2), started=132, by="uid-admin", message="Custom test"))
     pr.evaluate("(doc) => window.__mockFsSet('optimization/main', doc)", forced_custom)
     # custom initial 6 / page 4: if the tiny list leaves the sentinel in view the observer keeps adding 4s (6, 10, 14…) — never 12 or 30
     pr.wait_for_function("() => { const n = document.querySelectorAll('#postGrid .post-card').length; return n >= 6 && (n - 6) % 4 === 0 && n < 30; }", timeout=5000)
@@ -5354,15 +5359,23 @@ def run_optimization_edit_e2e(browser):
     page.wait_for_selector("#optPresetsPanel")
     C.check("Optimization tab lists 4 preset cards (off, weak, medium, strong)",
             page.eval_on_selector_all("#optPresetsPanel .opt-card", "els => els.map(e => e.getAttribute('data-opt-card'))") == ["off", "weak", "medium", "strong"])
-    C.check("preset cards show the saved values (medium 30/20, manual 30/20, activity 20/15, shares page 15, weak 120, strong 12, off 1000)",
-            page.input_value("#opt-medium-initial") == "30" and page.input_value("#opt-medium-page") == "20" and page.input_value("#opt-medium-tab-manual-initial") == "30" and page.input_value("#opt-medium-tab-manual-page") == "20" and
-            page.input_value("#opt-medium-tab-activity-initial") == "20" and page.input_value("#opt-medium-tab-shares-page") == "15" and page.input_value("#opt-weak-initial") == "120" and page.input_value("#opt-strong-initial") == "12" and page.input_value("#opt-off-initial") == "1000")
+    C.check("Off card has no number inputs (off always loads everything at once); weak/medium/strong each show the six per-tab inputs",
+            page.eval_on_selector_all("#optPresetCard-off input", "els => els.length") == 0 and
+            page.eval_on_selector_all("#optPresetCard-medium .opt-tabrow input", "els => els.map(e => e.id)") ==
+            ["opt-medium-tab-manual-initial", "opt-medium-tab-manual-page", "opt-medium-tab-activity-initial", "opt-medium-tab-activity-page", "opt-medium-tab-shares-initial", "opt-medium-tab-shares-page"] and
+            page.eval_on_selector_all("#optPresetCard-weak .opt-tabrow input", "els => els.length") == 6 and page.eval_on_selector_all("#optPresetCard-strong .opt-tabrow input", "els => els.length") == 6,
+            str(page.eval_on_selector_all("#optPresetCard-medium .opt-tabrow input", "els => els.map(e => e.id)")))
+    C.check("preset cards show the saved flat values (medium manual 30/20, activity 20/15, shares 20/15; weak manual 120/60; strong manual 12/8)",
+            page.input_value("#opt-medium-tab-manual-initial") == "30" and page.input_value("#opt-medium-tab-manual-page") == "20" and
+            page.input_value("#opt-medium-tab-activity-initial") == "20" and page.input_value("#opt-medium-tab-activity-page") == "15" and
+            page.input_value("#opt-medium-tab-shares-initial") == "20" and page.input_value("#opt-medium-tab-shares-page") == "15" and
+            page.input_value("#opt-weak-tab-manual-initial") == "120" and page.input_value("#opt-strong-tab-manual-initial") == "12" and page.input_value("#opt-strong-tab-shares-page") == "6")
     C.check("default level select shows Medium", page.input_value("#optDefaultLevel") == "medium")
     before = fs_get(page, "optimization/main")
-    page.fill("#opt-medium-initial", "40")
-    page.fill("#opt-medium-page", "25")
-    page.fill("#opt-medium-tab-manual-initial", "35")
-    page.fill("#opt-medium-tab-manual-page", "20")
+    page.fill("#opt-medium-tab-manual-initial", "40")
+    page.fill("#opt-medium-tab-manual-page", "25")
+    page.fill("#opt-medium-tab-activity-initial", "35")
+    page.fill("#opt-medium-tab-activity-page", "20")
     page.select_option("#optDefaultLevel", "strong")
     C.check("unsaved-changes badge appears after editing", page.is_visible("#optUnsaved") and "unsaved changes" in page.inner_text("#optHint").lower(), page.inner_text("#optHint")[-40:])
 
@@ -5373,9 +5386,11 @@ def run_optimization_edit_e2e(browser):
     page.click(".modal-foot [data-close]")
     page.wait_for_function("() => !document.querySelector('#reauthPassword')")
     C.check("cancelling re-auth saves nothing (doc unchanged, no audit log)", fs_get(page, "optimization/main") == before and len(logs_with_action(page, "admin.optimization_save")) == 0)
-    C.check("unsaved draft survives the cancelled save", page.input_value("#opt-medium-initial") == "40" and page.input_value("#optDefaultLevel") == "strong")
+    C.check("unsaved draft survives the cancelled save", page.input_value("#opt-medium-tab-manual-initial") == "40" and page.input_value("#optDefaultLevel") == "strong")
 
-    # wrong password → blocked; correct password → saved
+    # wrong password → blocked; correct password → saved (this is the production save-bug regression:
+    # the mock rule engine now enforces Cloud Firestore's 1,000-expression cap, so the old nested
+    # validator would reject this exact client payload with permission-denied)
     page.click("#optSaveBtn")
     page.wait_for_selector("#reauthPassword")
     page.fill("#reauthPassword", "wrongpass")
@@ -5384,16 +5399,20 @@ def run_optimization_edit_e2e(browser):
     C.check("wrong password blocks the save with an error and leaves the doc unchanged", "Wrong password" in page.inner_text("#reauthError") and fs_get(page, "optimization/main") == before, page.inner_text("#reauthError"))
     page.fill("#reauthPassword", "adminpw123")
     page.click("#reauthConfirmBtn")
-    page.wait_for_function("() => { const o = window.__mockFsGet('optimization/main'); return o && o.presets && o.presets.medium && o.presets.medium.initial === 40; }")
+    page.wait_for_function("() => { const o = window.__mockFsGet('optimization/main'); return o && o.presets && o.presets.medium && o.presets.medium.manualInitial === 40; }")
     doc = fs_get(page, "optimization/main")
-    C.check("saved presets: medium 40/25 with manual tab 35/20, other tabs kept, defaultLevel strong, updatedBy admin, version 1",
-            doc["presets"]["medium"] == {"initial": 40, "page": 25, "tabs": {"manual": {"initial": 35, "page": 20}, "activity": {"initial": 20, "page": 15}, "shares": {"initial": 20, "page": 15}}} and
-            doc["defaultLevel"] == "strong" and doc["version"] == 1 and doc["updatedBy"] == "uid-admin" and doc["updatedAt"] > before["updatedAt"] and doc["force"]["active"] is False, json.dumps(doc)[:400])
+    C.check("saved presets: flat medium {manual 40/25, activity 35/20, shares 20/15}, defaultLevel strong, updatedBy admin, version 1, force kept",
+            doc["presets"]["medium"] == {"manualInitial": 40, "manualPage": 25, "activityInitial": 35, "activityPage": 20, "sharesInitial": 20, "sharesPage": 15} and
+            doc["presets"]["weak"] == default_opt_presets()["weak"] and doc["presets"]["strong"] == default_opt_presets()["strong"] and
+            sorted(doc["presets"].keys()) == ["medium", "strong", "weak"] and sorted(doc.keys()) == ["defaultLevel", "force", "presets", "updatedAt", "updatedBy", "version"] and
+            doc["defaultLevel"] == "strong" and doc["version"] == 1 and doc["updatedBy"] == "uid-admin" and doc["updatedAt"] > before["updatedAt"] and doc["force"]["active"] is False, json.dumps(doc)[:500])
+    C.check("saved doc is accepted by the rules within Cloud Firestore's 1,000-expression cap (admin save no longer denied)",
+            page.evaluate("async () => { try { const o = window.__mockFsGet('optimization/main'); o.updatedAt = Date.now(); await firebase.firestore().collection('optimization').doc('main').set(o); return 'allowed'; } catch (e) { return String(e && e.code || e); } }") == "allowed")
     C.check("admin.optimization_save audit log written (target optimization/main)",
             len(logs_with_action(page, "admin.optimization_save")) == 1 and logs_with_action(page, "admin.optimization_save")[0].get("targetType") == "optimization" and logs_with_action(page, "admin.optimization_save")[0].get("targetId") == "main")
     wait_toast(page, "Saved optimization settings.")
     page.wait_for_timeout(300)
-    C.check("after save the draft resets: inputs show 40 and the unsaved badge is hidden", page.input_value("#opt-medium-initial") == "40" and page.is_hidden("#optUnsaved") and page.is_hidden("#optError"))
+    C.check("after save the draft resets: inputs show 40 and the unsaved badge is hidden", page.input_value("#opt-medium-tab-manual-initial") == "40" and page.is_hidden("#optUnsaved") and page.is_hidden("#optError"))
 
     # audit category: Settings
     page.click('#sideNav [data-sec="audit"]')
@@ -5405,27 +5424,27 @@ def run_optimization_edit_e2e(browser):
     page.wait_for_selector("#optPresetsPanel")
 
     # client-side validation blocks out-of-range values before re-auth
-    page.fill("#opt-medium-initial", "0")
+    page.fill("#opt-medium-tab-manual-initial", "0")
     page.click("#optSaveBtn")
     page.wait_for_selector("#optError", state="visible")
     C.check("validation: initial 0 is rejected before re-auth (error shown, no modal, doc unchanged)",
-            "whole number from 1 to 2000" in page.inner_text("#optError") and page.eval_on_selector_all("#reauthPassword", "els => els.length") == 0 and fs_get(page, "optimization/main")["presets"]["medium"]["initial"] == 40, page.inner_text("#optError"))
-    page.fill("#opt-medium-initial", "5000")
+            "whole number from 1 to 2000" in page.inner_text("#optError") and page.eval_on_selector_all("#reauthPassword", "els => els.length") == 0 and fs_get(page, "optimization/main")["presets"]["medium"]["manualInitial"] == 40, page.inner_text("#optError"))
+    page.fill("#opt-medium-tab-manual-initial", "5000")
     page.click("#optSaveBtn")
     page.wait_for_timeout(200)
-    C.check("validation: initial 5000 is also rejected", page.is_visible("#optError") and fs_get(page, "optimization/main")["presets"]["medium"]["initial"] == 40)
+    C.check("validation: initial 5000 is also rejected", page.is_visible("#optError") and fs_get(page, "optimization/main")["presets"]["medium"]["manualInitial"] == 40)
     page.click("#optDiscardBtn")
     page.wait_for_selector("#optPresetsPanel")
-    C.check("discard restores saved values (40) and hides the unsaved badge", page.input_value("#opt-medium-initial") == "40" and page.is_hidden("#optUnsaved") and page.is_hidden("#optError"))
+    C.check("discard restores saved values (40) and hides the unsaved badge", page.input_value("#opt-medium-tab-manual-initial") == "40" and page.is_hidden("#optUnsaved") and page.is_hidden("#optError"))
 
     # rules: admin valid write allowed; invalid shapes denied
     ok = try_fs("const o = window.__mockFsGet('optimization/main'); o.updatedAt = Date.now(); await firebase.firestore().collection('optimization').doc('main').set(o)")
     C.check("rules: admin valid optimization/main write allowed", ok == "allowed", ok)
     bad_doc = json.loads(json.dumps(fs_get(page, "optimization/main")))
-    bad_doc["presets"]["medium"]["initial"] = 0
+    bad_doc["presets"]["medium"]["manualInitial"] = 0
     bad_doc["updatedAt"] = int(time.time() * 1000)
     bad = try_fs("await firebase.firestore().collection('optimization').doc('main').set(" + json.dumps(bad_doc) + ")")
-    C.check("rules: admin invalid optimization/main write (initial 0) denied", bad == "permission-denied", bad)
+    C.check("rules: admin invalid optimization/main write (manualInitial 0) denied", bad == "permission-denied", bad)
     bad_doc2 = json.loads(json.dumps(fs_get(page, "optimization/main")))
     bad_doc2["extra"] = 1
     bad_doc2["updatedAt"] = int(time.time() * 1000)
@@ -5436,21 +5455,32 @@ def run_optimization_edit_e2e(browser):
     bad_doc3["updatedAt"] = int(time.time() * 1000)
     bad3 = try_fs("await firebase.firestore().collection('optimization').doc('main').set(" + json.dumps(bad_doc3) + ")")
     C.check("rules: admin optimization/main write with a 201-char force message denied", bad3 == "permission-denied", bad3)
+    bad_doc4 = json.loads(json.dumps(fs_get(page, "optimization/main")))
+    bad_doc4["presets"]["off"] = {"manualInitial": 1000, "manualPage": 1000, "activityInitial": 1000, "activityPage": 1000, "sharesInitial": 1000, "sharesPage": 1000}
+    bad_doc4["updatedAt"] = int(time.time() * 1000)
+    bad4 = try_fs("await firebase.firestore().collection('optimization').doc('main').set(" + json.dumps(bad_doc4) + ")")
+    C.check("rules: admin optimization/main write with the removed off preset denied", bad4 == "permission-denied", bad4)
+    bad_doc5 = json.loads(json.dumps(fs_get(page, "optimization/main")))
+    bad_doc5["force"] = {"active": True, "mode": "custom", "level": "medium", "custom": {"manualInitial": 5}, "startedAt": int(time.time() * 1000), "endedAt": 0, "by": "uid-admin", "message": ""}
+    bad_doc5["updatedAt"] = int(time.time() * 1000)
+    bad5 = try_fs("await firebase.firestore().collection('optimization').doc('main').set(" + json.dumps(bad_doc5) + ")")
+    C.check("rules: admin optimization/main write with a partial force custom map denied", bad5 == "permission-denied", bad5)
 
-    # reset to built-in defaults (re-auth)
+    # reset to built-in defaults (re-auth) — and it must NOT be blocked by an invalid unsaved draft value
+    page.fill("#opt-medium-tab-manual-initial", "0")
     page.click("#optResetBtn")
     page.wait_for_selector("#reauthPassword")
-    C.check("Reset opens the re-auth modal (title mentions reset optimization settings)", "reset optimization settings" in page.inner_text(".modal").lower(), page.inner_text(".modal")[:160])
+    C.check("Reset opens the re-auth modal even while the draft holds an out-of-range value (draft never blocks a reset)", "reset optimization settings" in page.inner_text(".modal").lower(), page.inner_text(".modal")[:160])
     page.fill("#reauthPassword", "adminpw123")
     page.click("#reauthConfirmBtn")
-    page.wait_for_function("() => { const o = window.__mockFsGet('optimization/main'); return o && o.defaultLevel === 'medium' && o.presets && o.presets.medium && o.presets.medium.initial === 30 && o.force && o.force.active === false; }")
+    page.wait_for_function("() => { const o = window.__mockFsGet('optimization/main'); return o && o.defaultLevel === 'medium' && o.presets && o.presets.medium && o.presets.medium.manualInitial === 30 && o.force && o.force.active === false; }")
     rd = fs_get(page, "optimization/main")
-    C.check("reset restores built-in defaults (off 1000, weak 120/60, medium 30/20 with tabs 30/20·20/15·20/15, strong 12/8; defaultLevel medium; force off)",
-            rd["defaultLevel"] == "medium" and rd["presets"] == default_opt_presets() and rd["force"]["active"] is False and rd["version"] == 1 and rd["updatedBy"] == "uid-admin", json.dumps(rd)[:500])
+    C.check("reset restores built-in defaults (weak 120/60·80/40·80/40, medium 30/20·20/15·20/15, strong 12/8·8/6·8/6; no off numbers; defaultLevel medium; force off)",
+            rd["defaultLevel"] == "medium" and rd["presets"] == default_opt_presets() and sorted(rd["presets"].keys()) == ["medium", "strong", "weak"] and rd["force"]["active"] is False and rd["version"] == 1 and rd["updatedBy"] == "uid-admin", json.dumps(rd)[:500])
     C.check("admin.optimization_reset audit log written", len(logs_with_action(page, "admin.optimization_reset")) == 1)
     wait_toast(page, "Reset optimization settings to defaults.")
     page.wait_for_timeout(300)
-    C.check("after reset the editor shows 30 again", page.input_value("#opt-medium-initial") == "30" and page.input_value("#optDefaultLevel") == "medium", page.input_value("#opt-medium-initial"))
+    C.check("after reset the editor shows 30 again and clears the draft error", page.input_value("#opt-medium-tab-manual-initial") == "30" and page.input_value("#optDefaultLevel") == "medium" and page.is_hidden("#optError"), page.input_value("#opt-medium-tab-manual-initial"))
     page.evaluate("() => window.scrollTo(0, 0)")
     page.wait_for_timeout(150)
     page.screenshot(path=os.path.join(DOWNLOADS, "winmanual-admin-optimization.png"))

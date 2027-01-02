@@ -18,7 +18,7 @@ document below is a single source of truth.
 | `users/{uid}` | Merged profile + approval state: `email`, `displayName`, `status` (`pending` \| `approved` \| `rejected`), `lang` (`en` \| `ko`), `restrictions` (`canCreate`, `canShare`, `canEditOwn`, `banned`, `timeoutUntil`), **`grade`** (optional: regular users only, int 1–8, missing = 1; staff are role-derived 10/9), `createdAt`, `lastSeenAt`, `lastUserAgent`, `approvedBy`, `approvedAt`. |
 | `gradeNames/main` | Admin-editable display names for the 10 grades: `{ names: { "1": { en, ko }, … "10": { en, ko } }, updatedAt, updatedBy }`. Signed-in read, admin-only validated write (`validGradeNames`: exactly 10 keys, each `{en, ko}` strings ≤ 40 chars, fresh `updatedAt`, `updatedBy == auth.uid`). Missing/empty names fall back to EN `Grade N` / `Admin` / `Sub-admin` and KO `N등급` / `관리자` / `부관리자`. |
 | `siteControl/state` | Publicly readable site flags: `readOnly`, `lockdown`, `autoApproveSignup`, `dailyShareLimit` (0–100), `maintenanceMessage`, `updatedAt`, `updatedBy`. Admin-only write. |
-| `optimization/main` | **Website Optimization (#18021)** — public-read performance config: `{ version: 1, defaultLevel: "off" \| "weak" \| "medium" \| "strong", presets: { off \| weak \| medium \| strong: { initial, page, tabs: { manual \| activity \| shares: { initial, page } } } }, force: { active, mode: "level" \| "custom", level, custom, startedAt, endedAt, by, message }, updatedAt, updatedBy }`. All `initial`/`page` values are ints 1–2000. `force.custom` is `{}` when `mode == "level"` and a full level object when `mode == "custom"`. Public `get` (`docId == "main"`), admin-only validated `create/update` (`validOptimization` → `validOptLevel` × 4 → `validOptTabs` → `validOptBatch`, plus `validOptForce`), admin-only `delete`. |
+| `optimization/main` | **Website Optimization (#18021)** — public-read performance config: `{ version: 1, defaultLevel: "off" \| "weak" \| "medium" \| "strong", presets: { weak \| medium \| strong: { manualInitial, manualPage, activityInitial, activityPage, sharesInitial, sharesPage } }, force: { active, mode: "level" \| "custom", level, custom, startedAt, endedAt, by, message }, updatedAt, updatedBy }`. Each preset level is a **flat map of the six per-tab numbers** (manual/activity/shares × initial/page), each an int 1–2000; `off` stores no numbers (it always loads everything at once, so `presets` holds weak/medium/strong only). `force.custom` is `{}` when `mode == "level"` and a flat six-number level when `mode == "custom"`. Public `get` (`docId == "main"`), admin-only validated `create/update` (`validOptimization` → `validOptLevel` × 3 with one shared `optNum`, plus `validOptForce`), admin-only `delete`. **Expression budget:** the old nested 4-level × 3-tab × `{initial,page}` shape evaluated ~1,480–1,750 rule expressions per write, past Cloud Firestore's 1,000-expressions-per-request cap (real permission-denied; the local engine did not model that cap until 2027-01-02). The flat shape keeps the worst write (force custom) at ~670–840 expressions (conservative count) — see "Rule expression budget" below. |
 | `taxonomy/main/categories/{id}` | Admin-managed categories (`{ en, ko, order, deleted, updatedAt, updatedBy }`). Public read, admin-only write, strict validation. Built-in defaults (bcd, recovery, system, tools, compare, general) are the fallback only while no doc exists for that id. Admin-created categories join the same collection — e.g. `educational-institution` (`{ en: "Educational institution", ko: "교육 기관", order: 6, deleted: false }`) is required in Firestore for the 61 school & academy seed posts to be valid for non-admin editors (admin bypasses validation). |
 | `taxonomy/main/shells/{id}` | Admin-managed shell types (same shape; built-in fallback: cmd, powershell, both, tool). Soft-remove = `deleted: true` (doc kept, restorable). |
 | `shareQuota/{uid}/days/{YYYY-MM-DD}` | `{ count }` — daily share-link counter per user. Owner atomic `+1` only, capped at `siteControl/state.dailyShareLimit` for plain users; `admin` and `subadmin` are unlimited (count still tracked). |
@@ -157,7 +157,14 @@ numeric epoch-ms `createdAt`/`updatedAt`.
   Admin may reset/create/delete any counter.
 - **`shareLinks/{shareId}`**
   - `get` is public (so `/share?id=...` resolves for signed-out visitors, including deleted
-    links so the UI can say "Share link deleted"). `list` is admin or the link's creator
+    links so the UI can say "Share link deleted"). **Grade visibility check (verified 2027-01-02):**
+    the record carries no post content — `shareLinkKeys` is only `creatorUid`, `postId`,
+    `createdAt`, `deleted`, `deletedAt`, `deletedBy`, `clickCount`, `quotaDate` — and the client
+    never renders a post from it: opening a share link to a post above the viewer's grade fetches
+    `posts/{postId}` next, which the rules refuse (permission-denied), and the page shows the
+    Grade-restricted guidance. Deliberately left public (gating the record too would turn that
+    guidance into a misleading "not found" for signed-out/lower-grade visitors and hide deleted
+    links). `list` is admin or the link's creator `list` is admin or the link's creator
     (the client query is constrained to `creatorUid == auth.uid`; the list rule uses the direct
     field `resource.data.creatorUid == request.auth.uid`, never `.get()`, and subadmin has no
     admin-capacity share-link access).
@@ -305,10 +312,10 @@ signed-out visitors get the same values). A missing doc or a denied read falls b
 defaults, so chunking never breaks the manual.
 
 - **Defaults** (`defaultOptimization()` in `js/app.js`, mirrored in `js/admin.js` Reset): `defaultLevel:
-  "medium"`; presets — off 1000/1000 (all tabs 1000/1000), weak 120/60 (manual 120/60 · activity
-  80/40 · shares 80/40), medium 30/20 (manual 30/20 · activity 20/15 · shares 20/15), strong 12/8
-  (manual 12/8 · activity 8/6 · shares 8/6). `off` means “render everything at once” regardless of its
-  numbers.
+  "medium"`; presets — weak `120/60 · 80/40 · 80/40`, medium `30/20 · 20/15 · 20/15`, strong
+  `12/8 · 8/6 · 8/6` (manual · activity · shares, each `initial/page`, stored as the flat six-key
+  level map `{ manualInitial, manualPage, activityInitial, activityPage, sharesInitial, sharesPage }`).
+  `off` means “render everything at once” and stores no numbers.
 - **Effective level** = `force.active ? (force.mode === 'custom' ? custom : force.level) :
   (localStorage['wm_opt_level'] || defaultLevel)`. When a force event is active the profile-menu
   selector is disabled/locked, the notice pill reads “🔒 Administrator has forced performance to …”
@@ -322,23 +329,49 @@ defaults, so chunking never breaks the manual.
   (`state.optChunk.{manual,activity,shares}` keyed by level + batch + filter signature), so a
   search/category/shell change resets to the first chunk of the new results and create/edit/delete
   reset the Manual chunk. Search and filters always evaluate every loaded post before chunking.
-- **Per-tab batches**: `presets[level].tabs.{manual,activity,shares}` (and `force.custom.tabs` when
-  forced custom) override the level-wide `initial`/`page`; `optEffectiveLevel`/`optBatchFor` are
-  exposed on `window.WM._internals` for debugging/tests.
+- **Per-tab batches**: `presets[level].{manualInitial,manualPage,activityInitial,activityPage,sharesInitial,sharesPage}`
+  (and the same six keys inside `force.custom` when forced custom) are the only batch values stored —
+  the flat shape is what keeps `validOptimization` inside Cloud Firestore's 1,000-expression budget;
+  `optEffectiveLevel`/`optBatchFor` are exposed on `window.WM._internals` for debugging/tests.
 - **Admin writes**: `js/admin.js` `adminOptAction('save' | 'force-start' | 'force-stop' | 'reset')`
   validates the draft client-side (ints 1–2000, enum checks, message ≤ 200) and then opens the shared
   `openBulkReauth` password modal; nothing is written until `reauthenticateWithCredential` succeeds.
   The payload is always a complete validated `optimization/main` doc (`updatedBy == own uid`,
   fresh `updatedAt`, `version: 1`). Saving presets keeps the live `force` map untouched; stopping a
-  force keeps its level/custom/message and only sets `active: false` + `endedAt`.
+  force keeps its level/custom/message and only sets `active: false` + `endedAt`. `reset` never looks
+  at the unsaved draft (an out-of-range value typed into a field cannot block a reset) and its
+  payload is always the built-in defaults. **Save bug fixed 2027-01-02:** real Cloud Firestore caps
+  a request decision at 1,000 evaluated expressions; the previous nested validator exceeded it
+  (~1,480–1,750) so every admin save/force/reset was denied in production while the local engine
+  (which lacked the cap) passed. The engine now models the cap (conservative counting) and
+  `check_rules.js` fails any ruleset whose allowed decision exceeds 900 / evaluated decision exceeds
+  1,000.
 - **Audit logs**: `admin.optimization_save`, `admin.optimization_force_start`,
   `admin.optimization_force_stop`, `admin.optimization_reset` (`targetType: "optimization"`,
   `targetId: "main"`); `auditCategoryOf` maps `admin.optimization_*` to **Settings**.
 - **Tests**: `scripts/check_rules.js` group `fs:optimization` (public read, admin create/update/delete,
-  non-admin denials, 30+ invalid-shape denials) + `fs:admin_sweep` optimization entries; Playwright
-  groups `user:optimization_scroll`, `user:optimization_selector`, `admin:optimization_force`,
-  `admin:optimization_edit`. The E2E seed sets `optimization/main.defaultLevel: "off"` so the older
-  suites still expect every post rendered at once; the optimization groups switch the doc explicitly.
+  non-admin denials, exact client payloads `buildOptPayload` sends for save / force-start level /
+  force-start custom / force-stop / reset each allowed within budget, 35+ invalid-shape denials) +
+  `fs:admin_sweep` optimization entries + `fs:expr_budget` (1,000-expression cap self-test, old
+  nested shape denial proof, whole-suite max-allowed ≤ 900 assertion); Playwright groups
+  `user:optimization_scroll`, `user:optimization_selector`, `admin:optimization_force`,
+  `admin:optimization_edit` (the edit group also proves a save passes the mock engine's expression
+  cap and that Reset is not blocked by an invalid draft). The E2E seed sets
+  `optimization/main.defaultLevel: "off"` so the older suites still expect every post rendered at
+  once; the optimization groups switch the doc explicitly.
+
+### Rule expression budget (real Cloud Firestore: max 1,000 expressions per decision)
+
+`scripts/firestore_rule_engine.js` counts evaluated expressions per decision the conservative way
+(every evaluated node once; `is`, each `let`, each path literal segment, `&&`/`||` right side and
+ternary branches count extra) and denies when a decision passes 1,000 — real Firestore rejects such
+writes with "maximum of 1000 expressions to evaluate has been reached" (permission-denied). Because
+of that cap the rules are laid out with hoisted checks: `users/{uid}` update is one `canUpdateUser(uid)`
+helper (single `validUserFor`, single role read), `posts` update checks `isAdmin()` first and the
+author branch is `authorUpdateAllowed()` (one `userDoc` reused via `gradeOfDoc`), full post schema
+`validPost` also checks the exact 24-key set, `siteWritable()` reads `siteControl/state` once, and
+`validOptimization` uses the flat six-number presets. Current maxima (conservative count): allowed
+decision 836 (`posts` author update), highest evaluated decision 958; all well under 1,000.
 
 ### External link policy (Domains) + redirect activity (#17825/#17837/#17848)
 

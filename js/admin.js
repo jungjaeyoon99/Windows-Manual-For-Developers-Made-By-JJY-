@@ -194,9 +194,9 @@
       'adm.opt.forceSummary': 'Force active · preset {level}', 'adm.opt.forceSummaryCustom': 'Force active · custom values',
       'adm.opt.forceBy': 'By {uid} · started {date}', 'adm.opt.forceMsg': 'Message: {msg}',
       'adm.opt.presetsTitle': 'Performance presets',
-      'adm.opt.presetsHint': 'Initial = items rendered on first load · Per scroll = items added each time you scroll (or press Load more). Every value is a whole number from 1 to 2000. Per-tab values override the level default for Manual / My Activity / Shares.',
+      'adm.opt.presetsHint': 'Initial = items rendered on first load · Per scroll = items added each time you scroll (or press Load more). Every value is a whole number from 1 to 2000, set per tab (Manual / My Activity / Shares).',
       'adm.opt.level.off': 'Off', 'adm.opt.level.weak': 'Weak', 'adm.opt.level.medium': 'Medium', 'adm.opt.level.strong': 'Strong',
-      'adm.opt.offNote': 'Off always renders every item at once — its numbers are kept for rules consistency only.',
+      'adm.opt.offNote': 'Off always renders every item at once, so it needs no numbers.',
       'adm.opt.initial': 'Initial', 'adm.opt.page': 'Per scroll',
       'adm.opt.tab.manual': 'Manual', 'adm.opt.tab.activity': 'My Activity', 'adm.opt.tab.shares': 'Shares',
       'adm.opt.colTab': 'Tab', 'adm.opt.colInitial': 'Initial', 'adm.opt.colPage': 'Per scroll',
@@ -205,7 +205,7 @@
       'adm.opt.forceHint': 'While a force event is active every user’s selector is locked and their pages use the forced level (or custom values). Stopping it returns each user to their own choice.',
       'adm.opt.forceMode': 'Force mode', 'adm.opt.forceModeOff': 'Off — no force event', 'adm.opt.forceModeLevel': 'Force a preset level', 'adm.opt.forceModeCustom': 'Force custom values',
       'adm.opt.forceLevel': 'Preset level to force', 'adm.opt.forceMessage': 'Message shown to users (optional)', 'adm.opt.forceMessagePh': 'e.g. Exam week: lighter loading until Sunday',
-      'adm.opt.forceCustomNote': 'Custom values apply to every tab; per-tab values override the default.', 'adm.opt.forceCustomDefault': 'All tabs (default)',
+      'adm.opt.forceCustomNote': 'Set the per-tab first-load and per-scroll counts that apply while the force event is active.', 'adm.opt.forceCustomDefault': 'All tabs (default)',
       'adm.opt.applyForce': 'Apply force event', 'adm.opt.stopForce': 'Stop force event',
       'adm.opt.forceActiveBadge': 'FORCE ACTIVE', 'adm.opt.forceInactiveBadge': 'No force',
       'adm.opt.save': 'Save presets', 'adm.opt.reset': 'Reset to defaults', 'adm.opt.discard': 'Discard changes',
@@ -366,9 +366,9 @@
       'adm.opt.forceSummary': '강제 적용 중 · {level}', 'adm.opt.forceSummaryCustom': '강제 적용 중 · 사용자 지정 값',
       'adm.opt.forceBy': '적용자 {uid} · 시작 {date}', 'adm.opt.forceMsg': '메시지: {msg}',
       'adm.opt.presetsTitle': '성능 프리셋',
-      'adm.opt.presetsHint': '초기 = 처음 불러올 때 표시할 개수 · 스크롤당 = 스크롤(또는 더 불러오기)할 때마다 추가할 개수. 모든 값은 1에서 2000 사이의 정수입니다. 탭별 값은 매뉴얼 / 내 활동 / 공유 링크의 해당 단계 기본값을 덮어씁니다.',
+      'adm.opt.presetsHint': '초기 = 처음 불러올 때 표시할 개수 · 스크롤당 = 스크롤(또는 더 불러오기)할 때마다 추가할 개수. 모든 값은 1에서 2000 사이의 정수이며 탭별(매뉴얼 / 내 활동 / 공유 링크)로 설정합니다.',
       'adm.opt.level.off': '끄기', 'adm.opt.level.weak': '약', 'adm.opt.level.medium': '중', 'adm.opt.level.strong': '강',
-      'adm.opt.offNote': '끄기는 항상 모든 항목을 한 번에 표시합니다 — 숫자는 규칙 형식 유지를 위해서만 보관됩니다.',
+      'adm.opt.offNote': '끄기는 항상 모든 항목을 한 번에 표시하므로 숫자가 필요 없습니다.',
       'adm.opt.initial': '초기', 'adm.opt.page': '스크롤당',
       'adm.opt.tab.manual': '매뉴얼', 'adm.opt.tab.activity': '내 활동', 'adm.opt.tab.shares': '공유 링크',
       'adm.opt.colTab': '탭', 'adm.opt.colInitial': '초기', 'adm.opt.colPage': '스크롤당',
@@ -377,7 +377,7 @@
       'adm.opt.forceHint': '강제 이벤트가 활성인 동안 모든 사용자의 선택기가 잠기고 강제된 단계(또는 사용자 지정 값)가 적용됩니다. 중지하면 각 사용자의 개별 선택으로 돌아갑니다.',
       'adm.opt.forceMode': '강제 방식', 'adm.opt.forceModeOff': '끄기 — 강제 이벤트 없음', 'adm.opt.forceModeLevel': '프리셋 단계 강제', 'adm.opt.forceModeCustom': '사용자 지정 값 강제',
       'adm.opt.forceLevel': '강제할 프리셋 단계', 'adm.opt.forceMessage': '사용자에게 표시할 메시지 (선택)', 'adm.opt.forceMessagePh': '예: 시험 기간에는 일요일까지 가볍게 불러옵니다',
-      'adm.opt.forceCustomNote': '사용자 지정 값은 모든 탭에 적용되며, 탭별 값이 기본값을 덮어씁니다.', 'adm.opt.forceCustomDefault': '모든 탭 (기본)',
+      'adm.opt.forceCustomNote': '강제 이벤트가 활성인 동안 적용할 탭별 초기 개수와 스크롤당 개수를 정합니다.', 'adm.opt.forceCustomDefault': '모든 탭 (기본)',
       'adm.opt.applyForce': '강제 이벤트 적용', 'adm.opt.stopForce': '강제 이벤트 중지',
       'adm.opt.forceActiveBadge': '강제 적용 중', 'adm.opt.forceInactiveBadge': '강제 없음',
       'adm.opt.save': '프리셋 저장', 'adm.opt.reset': '기본값으로 초기화', 'adm.opt.discard': '변경 취소',
@@ -1848,22 +1848,28 @@
   }
 
   /* ── Optimization tab (#18021): optimization/main — presets per level, per-tab batches, admin force ──
-     { version: 1, defaultLevel, presets: { off|weak|medium|strong: { initial, page, tabs: { manual|activity|shares: { initial, page } } } },
-       force: { active, mode: 'level'|'custom', level, custom: {}, startedAt, endedAt, by, message }, updatedAt, updatedBy }
+     Flat stored shape (rules: optimizationKeys / validOptLevel / validOptForce / validOptimization):
+       { version: 1, defaultLevel: 'off'|'weak'|'medium'|'strong',
+         presets: { weak|medium|strong: { manualInitial, manualPage, activityInitial, activityPage, sharesInitial, sharesPage } },
+         force: { active, mode: 'level'|'custom', level, custom: {} | level, startedAt, endedAt, by, message },
+         updatedAt, updatedBy }
+     'off' stores no numbers (it always loads everything at once). The flat six-number level keeps
+     validOptimization far below Cloud Firestore's 1,000-expressions-per-request limit (the earlier
+     nested 4-level x 3-tab x {initial,page} shape measured ~1,480-1,750 expressions, which real
+     Firestore denied with permission-denied even though the local mock engine accepted it).
      Every write (save / force-start / force-stop / reset) goes through the admin re-auth modal. */
   const OPT_LEVELS = ['off', 'weak', 'medium', 'strong'];
+  const OPT_TUNED = ['weak', 'medium', 'strong'];
   const OPT_TABS = ['manual', 'activity', 'shares'];
+  const OPT_NUM_KEYS = ['manualInitial', 'manualPage', 'activityInitial', 'activityPage', 'sharesInitial', 'sharesPage'];
   const OPT_MAX = 2000;
+  function optFlat(i, p, ai, ap, si, sp) {
+    return { manualInitial: i, manualPage: p, activityInitial: ai, activityPage: ap, sharesInitial: si, sharesPage: sp };
+  }
   function adminDefaultOptimization() {
-    const all = (i, p) => ({ manual: { initial: i, page: p }, activity: { initial: i, page: p }, shares: { initial: i, page: p } });
     return {
       version: 1, defaultLevel: 'medium',
-      presets: {
-        off: { initial: 1000, page: 1000, tabs: all(1000, 1000) },
-        weak: { initial: 120, page: 60, tabs: { manual: { initial: 120, page: 60 }, activity: { initial: 80, page: 40 }, shares: { initial: 80, page: 40 } } },
-        medium: { initial: 30, page: 20, tabs: { manual: { initial: 30, page: 20 }, activity: { initial: 20, page: 15 }, shares: { initial: 20, page: 15 } } },
-        strong: { initial: 12, page: 8, tabs: { manual: { initial: 12, page: 8 }, activity: { initial: 8, page: 6 }, shares: { initial: 8, page: 6 } } }
-      },
+      presets: { weak: optFlat(120, 60, 80, 40, 80, 40), medium: optFlat(30, 20, 20, 15, 20, 15), strong: optFlat(12, 8, 8, 6, 8, 6) },
       force: { active: false, mode: 'level', level: 'medium', custom: {}, startedAt: 0, endedAt: 0, by: '', message: '' },
       updatedAt: 0, updatedBy: ''
     };
@@ -1871,12 +1877,8 @@
   function adminOptInt(v, def) { const n = Number(v); return (isFinite(n) && Math.floor(n) === n && n >= 1 && n <= OPT_MAX) ? n : def; }
   function adminNormOptLevel(l, def) {
     const src = (l && typeof l === 'object') ? l : {};
-    const tabs = (src.tabs && typeof src.tabs === 'object') ? src.tabs : {};
-    const out = { initial: adminOptInt(src.initial, def.initial), page: adminOptInt(src.page, def.page), tabs: {} };
-    OPT_TABS.forEach((tk) => {
-      const st = (tabs[tk] && typeof tabs[tk] === 'object') ? tabs[tk] : {};
-      out.tabs[tk] = { initial: adminOptInt(st.initial, def.tabs[tk].initial), page: adminOptInt(st.page, def.tabs[tk].page) };
-    });
+    const out = {};
+    OPT_NUM_KEYS.forEach((k) => { out[k] = adminOptInt(src[k], def[k]); });
     return out;
   }
   function adminNormOptimization(raw) {
@@ -1884,7 +1886,7 @@
     if (!raw || typeof raw !== 'object') return out;
     if (OPT_LEVELS.indexOf(raw.defaultLevel) >= 0) out.defaultLevel = raw.defaultLevel;
     const pr = (raw.presets && typeof raw.presets === 'object') ? raw.presets : {};
-    OPT_LEVELS.forEach((lv) => { out.presets[lv] = adminNormOptLevel(pr[lv], out.presets[lv]); });
+    OPT_TUNED.forEach((lv) => { out.presets[lv] = adminNormOptLevel(pr[lv], out.presets[lv]); });
     const f = (raw.force && typeof raw.force === 'object') ? raw.force : {};
     out.force.active = !!f.active;
     out.force.mode = f.mode === 'custom' ? 'custom' : 'level';
@@ -1902,8 +1904,7 @@
     if (!state.ui.optDraft) {
       const o = adminNormOptimization(state.optimization);
       const forceMode = o.force.active ? (o.force.mode === 'custom' ? 'custom' : 'level') : 'off';
-      const uniform = (i, p) => ({ initial: i, page: p, tabs: { manual: { initial: i, page: p }, activity: { initial: i, page: p }, shares: { initial: i, page: p } } });
-      const customBase = (o.force.mode === 'custom' && o.force.custom && o.force.custom.tabs) ? o.force.custom : uniform(12, 8);
+      const customBase = (o.force.mode === 'custom' && o.force.custom) ? o.force.custom : optFlat(12, 8, 12, 8, 12, 8);
       state.ui.optDraft = {
         defaultLevel: o.defaultLevel,
         presets: JSON.parse(JSON.stringify(o.presets)),
@@ -1927,23 +1928,24 @@
   }
   function cleanOptLevel(src) {
     const s = (src && typeof src === 'object') ? src : {};
-    const tabs = (s.tabs && typeof s.tabs === 'object') ? s.tabs : {};
-    const out = { initial: Number(s.initial), page: Number(s.page), tabs: {} };
-    OPT_TABS.forEach((tk) => { const t2 = (tabs[tk] && typeof tabs[tk] === 'object') ? tabs[tk] : {}; out.tabs[tk] = { initial: Number(t2.initial), page: Number(t2.page) }; });
+    const out = {};
+    OPT_NUM_KEYS.forEach((k) => { out[k] = Number(s[k]); });
     return out;
   }
   function optBatchOk(b) {
     const ok = (v) => { const n = Number(v); return isFinite(n) && Math.floor(n) === n && n >= 1 && n <= OPT_MAX; };
-    return !!b && ok(b.initial) && ok(b.page) && OPT_TABS.every((tk) => b.tabs && b.tabs[tk] && ok(b.tabs[tk].initial) && ok(b.tabs[tk].page));
+    return !!b && OPT_NUM_KEYS.every((k) => ok(b[k]));
   }
   function validateOptDraft(kind) {
     const d = optDraft();
-    if (kind === 'save' || kind === 'reset') {
+    if (kind === 'save') {
       if (OPT_LEVELS.indexOf(d.defaultLevel) < 0) return t('adm.opt.errDefault');
-      for (let i = 0; i < OPT_LEVELS.length; i++) {
-        if (!optBatchOk(d.presets[OPT_LEVELS[i]])) return t('adm.opt.errRange');
+      for (let i = 0; i < OPT_TUNED.length; i++) {
+        if (!optBatchOk(d.presets[OPT_TUNED[i]])) return t('adm.opt.errRange');
       }
     }
+    // 'reset' restores the built-in defaults, so it never looks at the unsaved draft: an out-of-range
+    // value typed into a field must not block a reset.
     if (kind === 'force-start') {
       if (d.forceMode === 'off') return t('adm.opt.needForceMode');
       if (d.forceMode === 'level' && OPT_LEVELS.indexOf(d.forceLevel) < 0) return t('adm.opt.errForceLevel');
@@ -1961,7 +1963,7 @@
     if (kind === 'save') {
       out.defaultLevel = d.defaultLevel;
       out.presets = {};
-      OPT_LEVELS.forEach((lv) => { out.presets[lv] = cleanOptLevel(d.presets[lv]); });
+      OPT_TUNED.forEach((lv) => { out.presets[lv] = cleanOptLevel(d.presets[lv]); });
     } else if (kind === 'force-start') {
       out.force = {
         active: true, mode: d.forceMode === 'custom' ? 'custom' : 'level', level: d.forceLevel,
@@ -1989,8 +1991,8 @@
     const confirmKey = kind === 'force-start' ? 'adm.opt.reauthConfirmForce' : kind === 'force-stop' ? 'adm.opt.reauthConfirmStop' : kind === 'reset' ? 'adm.opt.reauthConfirmReset' : 'adm.opt.reauthConfirmSave';
     const d = optDraft();
     let summary = '';
-    if (kind === 'save') summary = 'defaultLevel=' + d.defaultLevel + ' · medium ' + d.presets.medium.initial + '/' + d.presets.medium.page + ' · manual ' + d.presets.medium.tabs.manual.initial + '/' + d.presets.medium.tabs.manual.page;
-    else if (kind === 'force-start') summary = d.forceMode === 'custom' ? ('force custom · ' + d.forceCustom.initial + '/' + d.forceCustom.page) : ('force level ' + d.forceLevel);
+    if (kind === 'save') summary = 'defaultLevel=' + d.defaultLevel + ' · medium manual ' + d.presets.medium.manualInitial + '/' + d.presets.medium.manualPage + ' · activity ' + d.presets.medium.activityInitial + '/' + d.presets.medium.activityPage;
+    else if (kind === 'force-start') summary = d.forceMode === 'custom' ? ('force custom · manual ' + Number(d.forceCustom.manualInitial) + '/' + Number(d.forceCustom.manualPage)) : ('force level ' + d.forceLevel);
     else if (kind === 'reset') summary = 'restore built-in defaults';
     const actName = 'admin.optimization_' + (kind === 'save' ? 'save' : kind === 'force-start' ? 'force_start' : kind === 'force-stop' ? 'force_stop' : 'reset');
     openBulkReauth({
@@ -2027,21 +2029,20 @@
     h += '<div class="opt-kv" id="optStatusForce"><b>' + esc(activeNow ? t('adm.opt.forceNow') : t('adm.opt.forceNone')) + '</b>' + esc(activeNow ? ((f.mode === 'custom' ? t('adm.opt.forceSummaryCustom') : t('adm.opt.forceSummary', { level: t('adm.opt.level.' + f.level) })) + (f.message ? ' · ' + t('adm.opt.forceMsg', { msg: f.message }) : '') + ' · ' + t('adm.opt.forceBy', { uid: f.by || '—', date: fmtDate(f.startedAt) })) : '') + '</div>';
     h += '</div></div>';
 
-    // 2) presets editor (4 levels × base + per-tab)
+    // 2) presets editor (off has no numbers; weak/medium/strong = per-tab initial/page)
     h += '<div class="panel" id="optPresetsPanel" style="margin-top:14px"><h2>' + esc(t('adm.opt.presetsTitle')) + '</h2><div class="hint-box">' + esc(t('adm.opt.presetsHint')) + '</div><div class="opt-cards">';
     OPT_LEVELS.forEach((lv) => {
+      h += '<div class="opt-card" id="optPresetCard-' + lv + '" data-opt-card="' + lv + '"><h3>⚡ ' + esc(t('adm.opt.level.' + lv)) + ' <span class="badge grade">' + esc(lv) + '</span></h3>';
+      if (lv === 'off') {
+        h += '<div class="opt-note">' + esc(t('adm.opt.offNote')) + '</div></div>';
+        return;
+      }
       const p = (d.presets && d.presets[lv]) || {};
-      const tabs = p.tabs || {};
-      h += '<div class="opt-card" id="optPresetCard-' + lv + '" data-opt-card="' + lv + '"><h3>⚡ ' + esc(t('adm.opt.level.' + lv)) + ' <span class="badge grade">' + esc(lv) + '</span></h3>' +
-        (lv === 'off' ? '<div class="opt-note">' + esc(t('adm.opt.offNote')) + '</div>' : '') +
-        '<div class="opt-num-row"><span>' + esc(t('adm.opt.initial')) + '</span>' + optNumInput('id="opt-' + lv + '-initial" data-opt-field="presets.' + lv + '.initial"', p.initial) +
-        '<span>' + esc(t('adm.opt.page')) + '</span>' + optNumInput('id="opt-' + lv + '-page" data-opt-field="presets.' + lv + '.page"', p.page) + '</div>' +
-        '<div class="opt-tabhead"><span>' + esc(t('adm.opt.colTab')) + '</span><span>' + esc(t('adm.opt.colInitial')) + '</span><span>' + esc(t('adm.opt.colPage')) + '</span></div>';
+      h += '<div class="opt-tabhead"><span>' + esc(t('adm.opt.colTab')) + '</span><span>' + esc(t('adm.opt.colInitial')) + '</span><span>' + esc(t('adm.opt.colPage')) + '</span></div>';
       OPT_TABS.forEach((tk) => {
-        const t2 = tabs[tk] || {};
         h += '<div class="opt-tabrow"><span>' + esc(t('adm.opt.tab.' + tk)) + '</span>' +
-          optNumInput('id="opt-' + lv + '-tab-' + tk + '-initial" data-opt-field="presets.' + lv + '.tabs.' + tk + '.initial"', t2.initial) +
-          optNumInput('id="opt-' + lv + '-tab-' + tk + '-page" data-opt-field="presets.' + lv + '.tabs.' + tk + '.page"', t2.page) + '</div>';
+          optNumInput('id="opt-' + lv + '-tab-' + tk + '-initial" data-opt-field="presets.' + lv + '.' + tk + 'Initial"', p[tk + 'Initial']) +
+          optNumInput('id="opt-' + lv + '-tab-' + tk + '-page" data-opt-field="presets.' + lv + '.' + tk + 'Page"', p[tk + 'Page']) + '</div>';
       });
       h += '</div>';
     });
@@ -2054,9 +2055,8 @@
       '<button class="btn danger" type="button" id="optResetBtn" data-act="opt-reset">' + esc(t('adm.opt.reset')) + '</button>' +
       '<button class="btn ghost" type="button" id="optDiscardBtn" data-act="opt-discard">' + esc(t('adm.opt.discard')) + '</button></div></div></div>';
 
-    // 4) force event
+    // 4) force event (custom = per-tab numbers only; level mode sends an empty custom map)
     const custom = d.forceCustom || {};
-    const customTabs = custom.tabs || {};
     const cdis = d.forceMode === 'custom' ? '' : ' disabled';
     h += '<div class="panel" id="optForcePanel" style="margin-top:14px"><h2>' + esc(t('adm.opt.forceTitle')) + ' <span class="badge ' + (activeNow ? 'irreversible' : 'user') + '" id="optForceBadge">' + esc(activeNow ? t('adm.opt.forceActiveBadge') : t('adm.opt.forceInactiveBadge')) + '</span></h2>' +
       '<div class="hint-box" id="optForceNow">' + esc(activeNow ? ((f.mode === 'custom' ? t('adm.opt.forceSummaryCustom') : t('adm.opt.forceSummary', { level: t('adm.opt.level.' + f.level) })) + (f.message ? ' · ' + t('adm.opt.forceMsg', { msg: f.message }) : '') + ' · ' + t('adm.opt.forceBy', { uid: f.by || '—', date: fmtDate(f.startedAt) })) : t('adm.opt.forceNone')) + '</div>' +
@@ -2068,15 +2068,11 @@
       '<div class="field" style="max-width:340px"><label>' + esc(t('adm.opt.forceLevel')) + '</label><select id="optForceLevel" data-opt-field="forceLevel"' + (d.forceMode === 'level' ? '' : ' disabled') + '>' +
       OPT_LEVELS.map((lv) => '<option value="' + lv + '"' + (d.forceLevel === lv ? ' selected' : '') + '>' + esc(t('adm.opt.level.' + lv)) + '</option>').join('') + '</select></div>' +
       '<div class="opt-card" id="optForceCustomCard" style="margin-top:10px;max-width:480px"><h3>' + esc(t('adm.opt.forceModeCustom')) + '</h3><div class="opt-note">' + esc(t('adm.opt.forceCustomNote')) + '</div>' +
-      '<div class="opt-num-row"><span>' + esc(t('adm.opt.forceCustomDefault')) + '</span>' +
-      optNumInput('id="optForceCustomInitial" data-opt-field="forceCustom.initial"' + cdis, custom.initial) +
-      optNumInput('id="optForceCustomPage" data-opt-field="forceCustom.page"' + cdis, custom.page) + '</div>' +
       '<div class="opt-tabhead"><span>' + esc(t('adm.opt.colTab')) + '</span><span>' + esc(t('adm.opt.colInitial')) + '</span><span>' + esc(t('adm.opt.colPage')) + '</span></div>';
     OPT_TABS.forEach((tk) => {
-      const t2 = customTabs[tk] || {};
       h += '<div class="opt-tabrow"><span>' + esc(t('adm.opt.tab.' + tk)) + '</span>' +
-        optNumInput('id="optForceCustomTab-' + tk + '-initial" data-opt-field="forceCustom.tabs.' + tk + '.initial"' + cdis, t2.initial) +
-        optNumInput('id="optForceCustomTab-' + tk + '-page" data-opt-field="forceCustom.tabs.' + tk + '.page"' + cdis, t2.page) + '</div>';
+        optNumInput('id="optForceCustomTab-' + tk + '-initial" data-opt-field="forceCustom.' + tk + 'Initial"' + cdis, custom[tk + 'Initial']) +
+        optNumInput('id="optForceCustomTab-' + tk + '-page" data-opt-field="forceCustom.' + tk + 'Page"' + cdis, custom[tk + 'Page']) + '</div>';
     });
     h += '</div>' +
       '<div class="field" style="margin-top:10px;max-width:520px"><label>' + esc(t('adm.opt.forceMessage')) + '</label><input type="text" id="optForceMessage" maxlength="200" data-opt-field="forceMessage" value="' + escAttr(d.forceMessage || '') + '" placeholder="' + escAttr(t('adm.opt.forceMessagePh')) + '"></div>' +
@@ -3268,21 +3264,7 @@
     const of = el.getAttribute('data-opt-field');
     if (of) {
       if (el.tagName === 'SELECT') return; // selects are handled on change (re-render enables/disables fields)
-      if (of === 'forceCustom.initial' || of === 'forceCustom.page') {
-        // "All tabs (default)" also moves every per-tab value that was still equal to the old default
-        const d0 = optDraft();
-        const key = of === 'forceCustom.initial' ? 'initial' : 'page';
-        const prev = String(d0.forceCustom[key]);
-        setOptDraftPath(of, el.value);
-        OPT_TABS.forEach((tk) => {
-          const cur = (d0.forceCustom.tabs && d0.forceCustom.tabs[tk]) ? String(d0.forceCustom.tabs[tk][key]) : '';
-          if (cur === prev && d0.forceCustom.tabs && d0.forceCustom.tabs[tk]) d0.forceCustom.tabs[tk][key] = el.value;
-          const inp = document.getElementById('optForceCustomTab-' + tk + '-' + key);
-          if (inp) inp.value = d0.forceCustom.tabs[tk][key];
-        });
-      } else {
-        setOptDraftPath(of, el.value);
-      }
+      setOptDraftPath(of, el.value);
       state.ui.optDirty = true; state.ui.optError = '';
       const oe = $('#optError'); if (oe) { oe.hidden = true; oe.textContent = ''; }
       const ou = $('#optUnsaved'); if (ou) ou.hidden = false;

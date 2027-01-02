@@ -137,8 +137,8 @@ function checkFirestoreGrammar(fsRaw) {
   check('Firestore rules size < 256 KiB', size < 256 * 1024, size + ' bytes');
   check('Firestore rules starts with rules_version 2', /^\s*rules_version\s*=\s*'2'\s*;/.test(fsRaw));
   check('Firestore rules declares service cloud.firestore', /service\s+cloud\.firestore\s*\{/.test(fsRaw));
-  check('Firestore rules has no "allow ...: if true" except public shareLinks get',
-    !/allow\s+[a-z,\s]+:\s*if\s+true\s*;/.test(fsRaw.replace(/allow\s+get:\s*if\s+true\s*;/g, '')));
+  check('Firestore rules has no "allow ...: if true" except the contentless public shareLinks get',
+    !/allow\s+[a-z,\s]+:\s*if\s+true\s*;/.test(fsRaw.replace(/allow\s+get:\s*if\s+true\s*;/g, '\n')));
 
   // Firestore-only: no RTDB mirror collections may remain
   check('no firestoreRoles mirror match', !/match\s+\/firestoreRoles\//.test(fsRaw));
@@ -212,11 +212,11 @@ function checkFirestoreGrammar(fsRaw) {
   check('roleOf returns user unless role is admin|subadmin',
     /function roleOf\(uid\)[\s\S]{0,400}?in \['admin', 'subadmin'\][\s\S]{0,120}?: 'user'/.test(fsRaw));
   check('admin self-approval requires approvedBy == request.auth.uid',
-    /request\.resource\.data\.approvedBy\s*==\s*request\.auth\.uid/.test(fsRaw));
-  check('subadmin update is restricted to roleOf(uid) == user',
-    /isStaff\(\)[\s\S]{0,200}roleOf\(uid\)\s*==\s*'user'/.test(fsRaw));
-  check('subadmin cannot update own doc via staff branch (request.auth.uid != uid)',
-    /isStaff\(\)\s*&&\s*request\.auth\.uid\s*!=\s*uid/.test(fsRaw));
+    /after\.approvedBy == request\.auth\.uid/.test(fsRaw));
+  check('subadmin update is restricted to roleOf(uid) == user (hoisted target role)',
+    /let target = roleOf\(uid\)[\s\S]{0,1400}target == 'user'/.test(fsRaw));
+  check('subadmin cannot update own doc via staff branch (!self; self = request.auth.uid == uid)',
+    /let self = isSignedIn\(\) && request\.auth\.uid == uid;/.test(fsRaw) && /actor != 'user'[\s\S]{0,80}&& !self/.test(fsRaw));
   // ── 2027-01 admin upgrades: taxonomy + subadmin scope + status -> pending ──
   check('taxonomy entries live at taxonomy/{docId}/categories/{catId} and /shells/{shellId}',
     /match\s+\/taxonomy\/\{docId\}\/categories\/\{catId\}/.test(fsRaw) && /match\s+\/taxonomy\/\{docId\}\/shells\/\{shellId\}/.test(fsRaw));
@@ -234,8 +234,8 @@ function checkFirestoreGrammar(fsRaw) {
   check('code activity log accepts safe custom shell ids (regex, no fixed enum)',
     /function\s+validCodeLog\(d\)[\s\S]{0,400}d\.shell is string && validTaxId\(d\.shell\)/.test(fsRaw));
   check('subadmin approval keys are ONLY status/approvedBy/approvedAt (no restrictions)',
-    /isStaff\(\)[\s\S]{0,400}affectedKeys\(\)\.hasOnly\(\['status', 'approvedBy', 'approvedAt'\]\)/.test(fsRaw) &&
-    !/isStaff\(\)[\s\S]{0,400}hasOnly\(\['status', 'restrictions'/.test(fsRaw));
+    /actor != 'user'[\s\S]{0,300}changed\.hasOnly\(\['status', 'approvedBy', 'approvedAt'\]\)/.test(fsRaw) &&
+    !/hasOnly\(\['status', 'restrictions'/.test(fsRaw));
   check('status may return to pending for non-approved transitions with approvedBy cleared',
     /status in \['pending', 'rejected'\][\s\S]{0,160}approvedBy == ''[\s\S]{0,80}approvedAt == 0/.test(fsRaw));
   check('subadmin cannot read logs (allow get, list: isAdmin only)',
@@ -256,9 +256,10 @@ function checkFirestoreGrammar(fsRaw) {
       return !!u && !/isStaff\(\)/.test(u[0]);
     })());
   // ── 2027-01 #17077: admin unrestricted / staff unlimited shares / admin restrictions immutable ──
-  check('admin restrictions immutable helper exists and guards users/{uid} update',
+  check('admin restrictions immutable helper exists and guards users/{uid} update (canUpdateUser)',
     /function\s+adminRestrictionsImmutable\(uid\)\s*\{[\s\S]{0,220}request\.resource\.data\.restrictions\s*==\s*resource\.data\.restrictions/.test(fsRaw) &&
-    /allow\s+update:\s*if\s+isSignedIn\(\)\s*&&\s*adminRestrictionsImmutable\(uid\)/.test(fsRaw));
+    /function canUpdateUser\(uid\)[\s\S]{0,700}adminRestrictionsImmutable\(uid\)/.test(fsRaw) &&
+    /allow update: if canUpdateUser\(uid\);/.test(fsRaw));
   check('admin self restrictions update branch removed (no hasOnly restrictions-only branch)',
     !/affectedKeys\(\)\.hasOnly\(\['restrictions'\]\)/.test(fsRaw));
   check('staff share cap bypass helper used by shareQuota create/update and shareLinks create',
@@ -282,20 +283,24 @@ function checkFirestoreGrammar(fsRaw) {
     /function\s+viewerGrade\(\)\s*\{[\s\S]{0,90}return isSignedIn\(\) \? gradeOf\(request\.auth\.uid\) : 1;/.test(fsRaw));
   check('validUserGrade: admin=10, subadmin=9 fixed; regular target grade int 1..8 only (9/10 rejected)',
     /function\s+validUserGrade\(uid, d\)\s*\{[\s\S]{0,170}r == 'admin' \? \(g == null \|\| g == 10\)[\s\S]{0,100}r == 'subadmin' \? \(g == null \|\| g == 9\)[\s\S]{0,140}g == null \|\| \(g is int && g >= 1 && g <= 8\)/.test(fsRaw));
-  check('users update branches use validUserFor (schema + role-fixed grade validation)',
-    (fsRaw.match(/validUserFor\(uid, request\.resource\.data\)/g) || []).length >= 5);
+  check('users update validates schema + role-fixed grade ONCE via validUserFor(uid, after) inside canUpdateUser (expression budget)',
+    /function canUpdateUser\(uid\)[\s\S]{0,700}validUserFor\(uid, after\)/.test(fsRaw) &&
+    (fsRaw.match(/validUserFor\(uid, after\)/g) || []).length === 1 &&
+    /allow update: if canUpdateUser\(uid\);/.test(fsRaw));
   check('users create (signup) must explicitly write grade == 1',
     /validUserGrade\(uid, request\.resource\.data\)\s*&&\s*request\.resource\.data\.get\('grade', null\) == 1/.test(fsRaw));
   check('subadmin update branch still limited to approval trio keys (cannot write grade)',
-    /isStaff\(\)[\s\S]{0,340}validUserFor\(uid, request\.resource\.data\)[\s\S]{0,240}affectedKeys\(\)\.hasOnly\(\['status', 'approvedBy', 'approvedAt'\]\)/.test(fsRaw));
+    /actor != 'user'[\s\S]{0,320}target == 'user'[\s\S]{0,160}changed\.hasOnly\(\['status', 'approvedBy', 'approvedAt'\]\)/.test(fsRaw) &&
+    /validUserFor\(uid, after\)/.test(fsRaw));
   check('posts get: keeps Map.get() defaults for legacy docs (admin bypass, lockdown/staff, deleted/staff, viewerGrade >= minGrade)',
     /match\s+\/posts\/\{postId\}\s*\{[\s\S]*?allow\s+get:\s*if\s+isAdmin\(\)\s*\|\|\s*\(\(!lockdownOn\(\) \|\| isStaff\(\)\)\s*&&\s*\(resource\.data\.get\('deleted', false\) != true \|\| isStaff\(\)\)\s*&&\s*viewerGrade\(\) >= resource\.data\.get\('minGrade', 1\)\);/.test(fsRaw));
   check('posts list: direct field comparisons only (admin || staff+minGrade || !lockdown+deleted==false+minGrade) — provable by query analyzer',
     /allow\s+list:\s*if\s+isAdmin\(\)\s*\|\|\s*\(isStaff\(\)\s*&&\s*resource\.data\.minGrade <= viewerGrade\(\)\)\s*\|\|\s*\(!lockdownOn\(\)\s*&&\s*resource\.data\.deleted == false\s*&&\s*resource\.data\.minGrade <= viewerGrade\(\)\);/.test(fsRaw));
   check('posts validate minGrade int 1..10 and postKeys includes minGrade',
     /d\.minGrade is int && d\.minGrade >= 1 && d\.minGrade <= 10/.test(fsRaw) && /'isSeed', 'minGrade'\]/.test(fsRaw));
-  check('non-admin post create/update limited to minGrade <= own gradeOf(uid)',
-    (fsRaw.match(/request\.resource\.data\.minGrade <= gradeOf\(request\.auth\.uid\)/g) || []).length === 2);
+  check('non-admin post create/update limited to minGrade <= own grade (gradeOfDoc(uid, userDoc))',
+    (fsRaw.match(/(?:d|after)\.minGrade <= gradeOfDoc\(uid, u\)/g) || []).length === 2 &&
+    /function gradeOfDoc\(uid, u\)\s*\{[\s\S]{0,260}r == 'admin' \? 10 : \(r == 'subadmin' \? 9 : 0\)[\s\S]{0,200}u\.get\('grade', 1\)[\s\S]{0,120}g is int && g >= 1 && g <= 8 \? g : 1/.test(fsRaw));
   check('gradeNames/main: signed-in read, admin-only validated write, delete admin-only',
     /match\s+\/gradeNames\/\{docId\}\s*\{[\s\S]{0,90}allow\s+get,\s*list:\s*if\s+docId == 'main' && isSignedIn\(\)[\s\S]{0,150}allow\s+create,\s+update:\s*if\s+docId == 'main'\s*&&\s*isAdmin\(\)\s*&&\s*validGradeNames\(request\.resource\.data\)[\s\S]{0,90}allow\s+delete:\s*if\s+docId == 'main' && isAdmin\(\);/.test(fsRaw));
   check('validGradeNames: names map has exactly the 10 grade keys, each {en, ko} <= 40 chars, updatedBy self',
@@ -349,12 +354,13 @@ function checkFirestoreGrammar(fsRaw) {
         && /allow create, update: if docId == 'main'\s*&& isAdmin\(\)\s*&& validOptimization\(request\.resource\.data\);/.test(blk)
         && /allow delete: if docId == 'main' && isAdmin\(\);/.test(blk);
     })());
-  check('validOptimization: exact keys, version 1, defaultLevel enum, 4 preset levels each with per-tab batches',
-    /function validOptimization\(d\)[\s\S]{0,260}d\.keys\(\)\.hasOnly\(optimizationKeys\(\)\)[\s\S]{0,120}d\.version is int && d\.version == 1[\s\S]{0,140}d\.defaultLevel is string && d\.defaultLevel in \['off', 'weak', 'medium', 'strong'\][\s\S]{0,400}validOptLevel\(d\.presets\.get\('off', null\)\)[\s\S]{0,400}validOptLevel\(d\.presets\.get\('strong', null\)\)[\s\S]{0,160}validOptForce\(d\.force\)[\s\S]{0,160}d\.updatedBy == request\.auth\.uid/.test(fsRaw));
-  check('validOptBatch: initial/page ints bounded 1..2000; validOptTabs covers manual/activity/shares; validOptLevel ties it together',
-    /function validOptBatch\(b\)[\s\S]{0,360}b\.initial is int && b\.initial >= 1 && b\.initial <= 2000[\s\S]{0,120}b\.page is int && b\.page >= 1 && b\.page <= 2000/.test(fsRaw) &&
-    /function validOptTabs\(t\)[\s\S]{0,340}validOptBatch\(t\.get\('manual', null\)\)[\s\S]{0,120}validOptBatch\(t\.get\('activity', null\)\)[\s\S]{0,120}validOptBatch\(t\.get\('shares', null\)\)/.test(fsRaw) &&
-    /function validOptLevel\(l\)[\s\S]{0,340}validOptTabs\(l\.tabs\)/.test(fsRaw));
+  check('validOptimization: exact keys, version 1, defaultLevel enum, 3 flat preset levels (weak/medium/strong), force validated, updatedBy self',
+    /function validOptimization\(d\)[\s\S]{0,240}d\.keys\(\)\.hasOnly\(optimizationKeys\(\)\)[\s\S]{0,140}d\.version is int && d\.version == 1[\s\S]{0,160}d\.defaultLevel is string && d\.defaultLevel in \['off', 'weak', 'medium', 'strong'\][\s\S]{0,220}d\.presets\.keys\(\)\.hasOnly\(optPresetKeys\(\)\)[\s\S]{0,320}validOptLevel\(d\.presets\.weak\)[\s\S]{0,120}validOptLevel\(d\.presets\.medium\)[\s\S]{0,120}validOptLevel\(d\.presets\.strong\)[\s\S]{0,120}validOptForce\(f\)[\s\S]{0,160}d\.updatedBy == request\.auth\.uid/.test(fsRaw) &&
+    /function optPresetKeys\(\)\s*\{[\s\S]{0,100}return \['weak', 'medium', 'strong'\];/.test(fsRaw));
+  check('optNum + validOptLevel: flat per-tab numbers (manual/activity/shares x initial/page) each int 1..2000, exact six keys',
+    /function optNum\(v\)\s*\{[\s\S]{0,120}return v is int && v >= 1 && v <= 2000;/.test(fsRaw) &&
+    /function validOptLevel\(l\)[\s\S]{0,700}optNum\(l\.manualInitial\) && optNum\(l\.manualPage\)[\s\S]{0,120}optNum\(l\.activityInitial\) && optNum\(l\.activityPage\)[\s\S]{0,120}optNum\(l\.sharesInitial\) && optNum\(l\.sharesPage\)/.test(fsRaw) &&
+    !/validOptBatch|validOptTabs/.test(fsRaw));
   check('validOptForce: active bool, mode level|custom, level enum, custom empty for level mode / full level for custom, message <= 200',
     /function validOptForce\(f\)[\s\S]{0,300}f\.active is bool[\s\S]{0,120}f\.mode is string && f\.mode in \['level', 'custom'\][\s\S]{0,120}f\.level is string && f\.level in \['off', 'weak', 'medium', 'strong'\][\s\S]{0,260}f\.mode == 'custom' && validOptLevel\(f\.custom\)[\s\S]{0,140}f\.mode == 'level' && f\.custom\.keys\(\)\.size\(\) == 0[\s\S]{0,260}f\.message is string && f\.message\.size\(\) <= 200/.test(fsRaw));
   check('optimization is not part of the Console-only/locked set (no delete-lock, admin delete allowed)',
@@ -364,6 +370,12 @@ function checkFirestoreGrammar(fsRaw) {
     analyzeListRuleAst(engine.getRuleAst()).length === 0, JSON.stringify(analyzeListRuleAst(engine.getRuleAst()).slice(0, 5)));
   check('shareLinks list: direct resource.data.creatorUid == request.auth.uid (no Map.get)',
     /allow\s+list:\s*if\s+isSignedIn\(\)\s*&&\s*\(isAdmin\(\)\s*\|\|\s*resource\.data\.creatorUid == request\.auth\.uid\);/.test(fsRaw));
+  check('shareLinks record carries no post content (shareLinkKeys has no title/body/summary fields) and get is the only public if-true read',
+    /function\s+shareLinkKeys\(\)\s*\{[\s\S]{0,240}return \['creatorUid', 'postId', 'createdAt', 'deleted', 'deletedAt', 'deletedBy', 'clickCount', 'quotaDate'\];/.test(fsRaw) &&
+    /match\s+\/shareLinks\/\{shareId\}\s*\{[\s\S]{0,700}allow\s+get:\s*if\s+true;/.test(fsRaw) &&
+    (fsRaw.match(/if\s+true\s*;/g) || []).length === 1);
+  check('posts update checks isAdmin() FIRST in its OR chain (admin never pays for validPost)',
+    /allow\s+update:\s*if\s+seedUpdateAllowed\(resource\.data, request\.resource\.data\) && isSignedIn\(\) && \(\s*isAdmin\(\)\s*\|\|\s*authorUpdateAllowed\(\)/.test(fsRaw));
   const OLD_QUERY_SNIPPET = [
     "rules_version = '2';",
     'service cloud.firestore {',
@@ -1495,7 +1507,24 @@ function runGradeMatrixSimulation(fsEngine) {
   expect('subadmin', 'subadmin creates share link for minGrade-10 post DENIED', create('subadmin', 'shareLinks/sh_sub_g10_1', mkLink('uid-sub', { postId: 'g10' }), edit(D, { ['shareQuota/uid-sub/days/' + TODAY]: { count: 1 } })), false);
   expect('admin', 'admin creates share link for minGrade-10 post allowed (bypass, no quota doc)', create('admin', 'shareLinks/sh_admin_g10_1', mkLink('uid-admin', { postId: 'g10' })), true);
   expect('g2', 'grade 2 creates share link for missing post DENIED', create('g2', 'shareLinks/sh_g2_0003', mkLink('uid-g2', { postId: 'no-such-post' })), false);
-  expect('g2', 'share link resolution record stays publicly readable', get('anon', 'shareLinks/sh_active_0001'), true);
+  expect('g2', 'share link resolution record stays publicly readable (contentless: no post fields)', get('anon', 'shareLinks/sh_active_0001'), true);
+  // Opening a share link of a HIGHER-grade post: the resolution record itself is contentless metadata
+  // (creatorUid/postId/clickCount) and stays readable so the UI can show the Grade-restricted guidance;
+  // the post itself is refused by the rules (posts get minGrade gate) through this path too.
+  const linkDocs = edit(D, {
+    'shareLinks/sh_g5_live': mkLink('uid-g5', { postId: 'g5' }),
+    'shareLinks/sh_g10_live': mkLink('uid-admin', { postId: 'g10' }),
+    'shareLinks/sh_g5_deleted': mkLink('uid-g5', { postId: 'g5', deleted: true, deletedAt: NOWG, deletedBy: 'uid-g5' }),
+  });
+  const linkGet = (rk, id) => fsEngine.checkGet('shareLinks/' + id, ctx(rk, linkDocs)).allowed;
+  expect('g2', 'grade 2 can resolve the share link record of a minGrade-5 post (metadata only)', linkGet('g2', 'sh_g5_live'), true);
+  expect('anon', 'anon can resolve the share link record of a minGrade-5 post (metadata only)', linkGet('anon', 'sh_g5_live'), true);
+  expect('g2', 'grade 2 is DENIED the post behind that share link (posts get minGrade gate)', fsEngine.checkGet('posts/g5', ctx('g2', linkDocs)).allowed, false);
+  expect('anon', 'anon is DENIED the minGrade-5 post behind that share link (signed-out = Grade 1)', fsEngine.checkGet('posts/g5', ctx('anon', linkDocs)).allowed, false);
+  expect('g2', 'grade 2 is DENIED the minGrade-10 post behind a share link', fsEngine.checkGet('posts/g10', ctx('g2', linkDocs)).allowed, false);
+  expect('admin', 'admin reads the minGrade-10 post behind a share link (bypass)', fsEngine.checkGet('posts/g10', ctx('admin', linkDocs)).allowed, true);
+  expect('anon', 'anon still reads a soft-deleted share link record (UI says the link was deleted)', linkGet('anon', 'sh_g5_deleted'), true);
+  expect('g2', 'grade 2 shareLinks list still scoped to own links only', list('g2', 'shareLinks', linkDocs), false);
   // activity
   expect('g2', 'grade 2 creates own activity_views allowed', create('g2', 'users/uid-g2/activity_views/v1', mkViewLog({ postId: 'g5' })), true);
   expect('g2', 'grade 2 creates own activity_codes allowed', create('g2', 'users/uid-g2/activity_codes/c1', mkCodeLog({ postId: 'g5' })), true);
@@ -1649,12 +1678,13 @@ function runQueryProofSimulation(fsEngine) {
    optimization/main fixture (shared by the admin sweep + optimization simulation)
    ═══════════════════════════════════════════════════════════════════════ */
 function mkOptDoc(uid, now, extra) {
-  const b = (i, p) => ({ initial: i, page: p });
-  const lv = (i, p, ti, tp) => ({ initial: i, page: p, tabs: { manual: b(i, p), activity: b(ti || i, tp || p), shares: b(ti || i, tp || p) } });
+  // Flat preset level: the six per-tab numbers (manual/activity/shares x initial/page). Presets hold
+  // weak/medium/strong only — 'off' always loads everything at once and stores no numbers.
+  const lv = (i, p, ti, tp) => ({ manualInitial: i, manualPage: p, activityInitial: ti || i, activityPage: tp || p, sharesInitial: ti || i, sharesPage: tp || p });
   const base = {
     version: 1,
     defaultLevel: 'medium',
-    presets: { off: lv(1000, 1000), weak: lv(120, 60, 80, 40), medium: lv(30, 20, 20, 15), strong: lv(12, 8, 8, 6) },
+    presets: { weak: lv(120, 60, 80, 40), medium: lv(30, 20, 20, 15), strong: lv(12, 8, 8, 6) },
     force: { active: false, mode: 'level', level: 'medium', custom: {}, startedAt: 0, endedAt: 0, by: '', message: '' },
     updatedAt: now || Date.now(),
     updatedBy: uid || 'uid-admin',
@@ -1855,8 +1885,11 @@ function runOptimizationSimulation(fsEngine) {
   const del = (roleKey, p, docs) => { const dd = docs || D; return fsEngine.checkDelete(p, dd[p], ctx(roleKey, dd)).allowed; };
   const expect = (name, actual, expected) => check(name, actual === expected, 'expected ' + expected + ' got ' + actual);
   const noMain = () => { const dd = clone(D); delete dd['optimization/main']; return dd; };
+  const lvl = (i, p, ti, tp) => ({ manualInitial: i, manualPage: p, activityInitial: ti || i, activityPage: tp || p, sharesInitial: ti || i, sharesPage: tp || p });
   const withPresets = (patch) => { const d = mkOptDoc('uid-admin', NOWO); Object.assign(d.presets, patch); return d; };
   const withForce = (force) => mkOptDoc('uid-admin', NOWO, { force: Object.assign(mkOptDoc('uid-admin', NOWO).force, force) });
+  const editP = (patch) => { const d = mkOptDoc('uid-admin', NOWO); for (const k in patch) d.presets.medium[k] = patch[k]; return d; };
+  const editForceCustom = (patch) => { const c = Object.assign(lvl(5, 3, 4, 2), patch); return withForce({ active: true, mode: 'custom', custom: c, startedAt: NOWO, by: 'uid-admin' }); };
 
   // ── public read (works signed out; any signed-in role incl. pending) ──
   expect('anon get optimization/main allowed (public read)', get('anon', 'optimization/main'), true);
@@ -1870,11 +1903,59 @@ function runOptimizationSimulation(fsEngine) {
   expect('admin create optimization/main (valid shape, fresh project) allowed', create('admin', 'optimization/main', mkOptDoc('uid-admin', NOWO), noMain()), true);
   expect('admin update optimization/main (valid shape) allowed', update('admin', 'optimization/main', mkOptDoc('uid-admin', NOWO + 1, { defaultLevel: 'strong' })), true);
   expect('admin update force event ON preset level allowed', update('admin', 'optimization/main', withForce({ active: true, mode: 'level', level: 'strong', startedAt: NOWO, message: 'Exam week' })), true);
-  expect('admin update force event ON custom values allowed', update('admin', 'optimization/main', withForce({ active: true, mode: 'custom', custom: { initial: 5, page: 3, tabs: { manual: { initial: 5, page: 3 }, activity: { initial: 4, page: 2 }, shares: { initial: 4, page: 2 } } }, startedAt: NOWO })), true);
+  expect('admin update force event ON custom values allowed', update('admin', 'optimization/main', withForce({ active: true, mode: 'custom', custom: lvl(5, 3, 4, 2), startedAt: NOWO })), true);
   expect('admin update force event OFF (endedAt set) allowed', update('admin', 'optimization/main', withForce({ active: false, endedAt: NOWO })), true);
-  expect('admin update preset bounds 1 and 2000 allowed', update('admin', 'optimization/main', withPresets({ weak: { initial: 1, page: 1, tabs: { manual: { initial: 1, page: 1 }, activity: { initial: 1, page: 1 }, shares: { initial: 1, page: 1 } } }, strong: { initial: 2000, page: 2000, tabs: { manual: { initial: 2000, page: 2000 }, activity: { initial: 2000, page: 2000 }, shares: { initial: 2000, page: 2000 } } } })), true);
+  expect('admin update preset bounds 1 and 2000 allowed', update('admin', 'optimization/main', withPresets({ weak: lvl(1, 1), strong: lvl(2000, 2000) })), true);
   expect('admin delete optimization/main allowed', del('admin', 'optimization/main'), true);
   expect('admin create optimization/other DENIED (docId must be main)', create('admin', 'optimization/other2', mkOptDoc('uid-admin', NOWO)), false);
+
+  // ── exact client payloads (admin.js buildOptPayload) are accepted AND stay inside the
+  //    Cloud Firestore 1,000-expression budget (this is the production save bug regression guard) ──
+  const NOWP = Date.now();
+  const clientPayloads = {
+    'save presets (defaultLevel strong, medium 40/25, manual 35/20)': {
+      version: 1, defaultLevel: 'strong',
+      presets: { weak: lvl(120, 60, 80, 40), medium: { manualInitial: 35, manualPage: 20, activityInitial: 20, activityPage: 15, sharesInitial: 20, sharesPage: 15 }, strong: lvl(12, 8, 8, 6) },
+      force: { active: false, mode: 'level', level: 'medium', custom: {}, startedAt: 0, endedAt: 0, by: '', message: '' },
+      updatedAt: NOWP, updatedBy: 'uid-admin',
+    },
+    'force-start level strong': {
+      version: 1, defaultLevel: 'medium', presets: mkOptDoc('uid-admin', NOWP).presets,
+      force: { active: true, mode: 'level', level: 'strong', custom: {}, startedAt: NOWP, endedAt: 0, by: 'uid-admin', message: 'Exam week' },
+      updatedAt: NOWP, updatedBy: 'uid-admin',
+    },
+    'force-start custom 5/3 (per-tab 4/2)': {
+      version: 1, defaultLevel: 'medium', presets: mkOptDoc('uid-admin', NOWP).presets,
+      force: { active: true, mode: 'custom', level: 'medium', custom: lvl(5, 3, 4, 2), startedAt: NOWP, endedAt: 0, by: 'uid-admin', message: 'Exam week: light mode' },
+      updatedAt: NOWP, updatedBy: 'uid-admin',
+    },
+    'force-stop (active false, endedAt set, level/message kept)': {
+      version: 1, defaultLevel: 'medium', presets: mkOptDoc('uid-admin', NOWP).presets,
+      force: { active: false, mode: 'level', level: 'strong', custom: {}, startedAt: NOWP - 1000, endedAt: NOWP, by: 'uid-admin', message: 'Exam week' },
+      updatedAt: NOWP, updatedBy: 'uid-admin',
+    },
+    'reset to built-in defaults': {
+      version: 1, defaultLevel: 'medium', presets: mkOptDoc('uid-admin', NOWP).presets,
+      force: { active: false, mode: 'level', level: 'medium', custom: {}, startedAt: 0, endedAt: 0, by: '', message: '' },
+      updatedAt: NOWP, updatedBy: 'uid-admin',
+    },
+  };
+  Object.keys(clientPayloads).forEach((k) => {
+    const c2 = ctx('admin');
+    const res = fsEngine.checkUpdate('optimization/main', D['optimization/main'], clientPayloads[k], c2);
+    check('client payload ALLOWED + within expression budget — ' + k + ' (' + res.exprCount + ' expr)', res.allowed === true && res.exprCount <= 900, JSON.stringify(res));
+  });
+  (function () {
+    const res = fsEngine.checkCreate('optimization/main', clientPayloads['reset to built-in defaults'], ctx('admin', noMain()));
+    check('client payload ALLOWED on first save (set() creates optimization/main) + within expression budget (' + res.exprCount + ' expr)', res.allowed === true && res.exprCount <= 900, JSON.stringify(res));
+  })();
+  // after a custom force is active, a plain preset save keeps force.custom validated within budget
+  (function () {
+    const before = clientPayloads['force-start custom 5/3 (per-tab 4/2)'];
+    const after = clone(before); after.presets.medium.manualInitial = 36; after.updatedAt = NOWP + 1;
+    const res = fsEngine.checkUpdate('optimization/main', before, after, ctx('admin'));
+    check('save presets while a custom force is active ALLOWED + within expression budget (' + res.exprCount + ' expr)', res.allowed === true && res.exprCount <= 900, JSON.stringify(res));
+  })();
 
   // ── non-admin writes are all denied ──
   const validNew = mkOptDoc('uid-user', NOWO);
@@ -1892,21 +1973,23 @@ function runOptimizationSimulation(fsEngine) {
   const bad = (name, doc) => expect('admin invalid write DENIED — ' + name, update('admin', 'optimization/main', doc), false);
   bad('missing force key', (() => { const d = mkOptDoc('uid-admin', NOWO); delete d.force; return d; })());
   bad('missing presets key', (() => { const d = mkOptDoc('uid-admin', NOWO); delete d.presets; return d; })());
+  bad('missing version', (() => { const d = mkOptDoc('uid-admin', NOWO); delete d.version; return d; })());
   bad('extra top-level key', mkOptDoc('uid-admin', NOWO, { extra: true }));
   bad('version 2', mkOptDoc('uid-admin', NOWO, { version: 2 }));
+  bad('version float 1.0 is int? (1.5 rejected)', mkOptDoc('uid-admin', NOWO, { version: 1.5 }));
   bad('defaultLevel not in enum', mkOptDoc('uid-admin', NOWO, { defaultLevel: 'turbo' }));
   bad('presets missing strong', (() => { const d = mkOptDoc('uid-admin', NOWO); delete d.presets.strong; return d; })());
+  bad('presets has the removed off level', (() => { const d = mkOptDoc('uid-admin', NOWO); d.presets.off = lvl(1000, 1000); return d; })());
   bad('presets extra level', (() => { const d = mkOptDoc('uid-admin', NOWO); d.presets.ultra = clone(d.presets.strong); return d; })());
-  bad('preset initial 0', withPresets({ medium: { initial: 0, page: 20, tabs: mkOptDoc('uid-admin', NOWO).presets.medium.tabs } }));
-  bad('preset initial 2001', withPresets({ medium: { initial: 2001, page: 20, tabs: mkOptDoc('uid-admin', NOWO).presets.medium.tabs } }));
-  bad('preset page 0', withPresets({ medium: { initial: 30, page: 0, tabs: mkOptDoc('uid-admin', NOWO).presets.medium.tabs } }));
-  bad('preset initial string', withPresets({ medium: { initial: '30', page: 20, tabs: mkOptDoc('uid-admin', NOWO).presets.medium.tabs } }));
-  bad('preset initial float', withPresets({ medium: { initial: 30.5, page: 20, tabs: mkOptDoc('uid-admin', NOWO).presets.medium.tabs } }));
-  bad('preset level missing tabs', withPresets({ medium: { initial: 30, page: 20 } }));
-  bad('preset tabs missing shares', withPresets({ medium: { initial: 30, page: 20, tabs: { manual: { initial: 30, page: 20 }, activity: { initial: 20, page: 15 } } } }));
-  bad('preset tabs extra key', withPresets({ medium: { initial: 30, page: 20, tabs: { manual: { initial: 30, page: 20 }, activity: { initial: 20, page: 15 }, shares: { initial: 20, page: 15 }, admin: { initial: 20, page: 15 } } } }));
-  bad('preset tab page 2001', withPresets({ medium: { initial: 30, page: 20, tabs: { manual: { initial: 30, page: 2001 }, activity: { initial: 20, page: 15 }, shares: { initial: 20, page: 15 } } } }));
-  bad('preset tab extra key', withPresets({ medium: { initial: 30, page: 20, tabs: { manual: { initial: 30, page: 20, extra: 1 }, activity: { initial: 20, page: 15 }, shares: { initial: 20, page: 15 } } } }));
+  bad('preset level not a map', withPresets({ medium: 5 }));
+  bad('preset manualInitial 0', editP({ manualInitial: 0 }));
+  bad('preset manualInitial 2001', editP({ manualInitial: 2001 }));
+  bad('preset manualPage 0', editP({ manualPage: 0 }));
+  bad('preset sharesPage 2001', editP({ sharesPage: 2001 }));
+  bad('preset activityInitial string "20"', editP({ activityInitial: '20' }));
+  bad('preset activityPage float 15.5', editP({ activityPage: 15.5 }));
+  bad('preset missing sharesPage', (() => { const d = mkOptDoc('uid-admin', NOWO); delete d.presets.medium.sharesPage; return d; })());
+  bad('preset extra key', editP({ extra: 1 }));
   bad('force missing message', (() => { const d = mkOptDoc('uid-admin', NOWO); delete d.force.message; return d; })());
   bad('force extra key', withForce({ extra: 1 }));
   bad('force active not bool', withForce({ active: 'yes' }));
@@ -1915,13 +1998,44 @@ function runOptimizationSimulation(fsEngine) {
   bad('force message 201 chars', withForce({ message: 'x'.repeat(201) }));
   bad('force by 129 chars', withForce({ by: 'u'.repeat(129) }));
   bad('force custom mode with empty custom map', withForce({ mode: 'custom', custom: {} }));
-  bad('force level mode with non-empty custom map', withForce({ mode: 'level', custom: { initial: 5, page: 3, tabs: { manual: { initial: 5, page: 3 }, activity: { initial: 4, page: 2 }, shares: { initial: 4, page: 2 } } } }));
-  bad('force custom values out of range', withForce({ mode: 'custom', custom: { initial: 0, page: 3, tabs: { manual: { initial: 5, page: 3 }, activity: { initial: 4, page: 2 }, shares: { initial: 4, page: 2 } } } }));
+  bad('force level mode with non-empty custom map', withForce({ mode: 'level', custom: lvl(5, 3, 4, 2) }));
+  bad('force custom values out of range', editForceCustom({ manualInitial: 0 }));
+  bad('force custom missing sharesPage', (() => { const c = lvl(5, 3, 4, 2); delete c.sharesPage; return withForce({ active: true, mode: 'custom', custom: c, startedAt: NOWO }); })());
+  bad('force custom extra key', editForceCustom({ extra: 1 }));
+  bad('force custom string value', editForceCustom({ manualPage: '3' }));
   bad('updatedBy not own uid', mkOptDoc('uid-admin2', NOWO));
   bad('updatedAt 0', mkOptDoc('uid-admin', 0, { updatedAt: 0 }));
   bad('updatedAt far future', mkOptDoc('uid-admin', NOWO, { updatedAt: NOWO + 600000 }));
   expect('admin create invalid shape DENIED', create('admin', 'optimization/main', mkOptDoc('uid-admin', NOWO, { version: 9 }), noMain()), false);
   expect('admin delete optimization/other DENIED (docId-scoped delete, only main)', del('admin', 'optimization/other'), false);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Expression budget (real Cloud Firestore: max 1,000 expressions per decision)
+   ═══════════════════════════════════════════════════════════════════════ */
+function runExpressionBudgetSimulation(fsEngine) {
+  setGroup('fs:expr_budget');
+  const NOWE = Date.now();
+  // (a) self-test: the engine really enforces the 1,000-expression cap
+  const bigChain = Array.from({ length: 260 }, (_, i) => "'" + ('k' + i) + "' == '" + ('k' + i) + "'").join(' && ');
+  const smallChain = Array.from({ length: 10 }, (_, i) => "'k' == 'k'").join(' && ');
+  const mkSnippet = (cond) => ["rules_version = '2';", 'service cloud.firestore {', '  match /databases/{database}/documents {', '    match /x/{id} {', '      allow create: if ' + cond + ';', '    }', '  }', '}'].join('\n');
+  const rOver = FS.createEngine(mkSnippet(bigChain)).checkCreate('x/1', { a: 1 }, { auth: null, now: NOWE, docs: {} });
+  check('expression-limit self-test: a condition over 1,000 expressions is DENIED with exprLimit (real Firestore behaviour)', rOver.allowed === false && rOver.exprLimit === true && rOver.exprCount > 1000, JSON.stringify(rOver));
+  const rSmall = FS.createEngine(mkSnippet(smallChain)).checkCreate('x/1', { a: 1 }, { auth: null, now: NOWE, docs: {} });
+  check('expression-limit self-test: a small condition is allowed and reports its expression count', rSmall.allowed === true && rSmall.exprCount > 0 && rSmall.exprCount < 100, JSON.stringify(rSmall));
+  // (b) the old optimization validator shape (~1,480 expressions) would be denied — proof the fix was needed
+  const OLD = [
+    "rules_version = '2';", 'service cloud.firestore {', '  match /databases/{database}/documents {',
+    '    function optBatch(b) { return b is map && b.keys().hasAll([\'initial\', \'page\']) && b.keys().hasOnly([\'initial\', \'page\']) && b.initial is int && b.initial >= 1 && b.initial <= 2000 && b.page is int && b.page >= 1 && b.page <= 2000; }',
+    '    function optTabs(t) { return t is map && t.keys().hasAll([\'manual\', \'activity\', \'shares\']) && t.keys().hasOnly([\'manual\', \'activity\', \'shares\']) && optBatch(t.get(\'manual\', null)) && optBatch(t.get(\'activity\', null)) && optBatch(t.get(\'shares\', null)); }',
+    '    function optLevel(l) { return l is map && l.keys().hasAll([\'initial\', \'page\', \'tabs\']) && l.keys().hasOnly([\'initial\', \'page\', \'tabs\']) && l.initial is int && l.initial >= 1 && l.initial <= 2000 && l.page is int && l.page >= 1 && l.page <= 2000 && optTabs(l.tabs); }',
+    '    match /o/{id} { allow update: if optLevel(request.resource.data.a) && optLevel(request.resource.data.b) && optLevel(request.resource.data.c) && optLevel(request.resource.data.d); }',
+    '  }', '}'
+  ].join('\n');
+  const mkOldLv = (i, p) => ({ initial: i, page: p, tabs: { manual: { initial: i, page: p }, activity: { initial: i, page: p }, shares: { initial: i, page: p } } });
+  const rOld = FS.createEngine(OLD).checkUpdate('o/1', { a: mkOldLv(1, 1), b: mkOldLv(1, 1), c: mkOldLv(1, 1), d: mkOldLv(1, 1) }, { a: mkOldLv(1, 1), b: mkOldLv(1, 1), c: mkOldLv(1, 1), d: mkOldLv(1, 1) }, { auth: null, now: NOWE, docs: {} });
+  check('expression-limit regression proof: the old 4-level x tabs optimization validator shape is denied by the cap', rOld.allowed === false && rOld.exprLimit === true, JSON.stringify({ allowed: rOld.allowed, exprCount: rOld.exprCount }));
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -1935,7 +2049,13 @@ function main() {
   try { fsRaw = fs.readFileSync(FS_PATH, 'utf8'); } catch (e) { console.log('!! cannot read Firestore rules: ' + e.message); }
 
   const fsInfo = checkFirestoreGrammar(fsRaw);
-  if (fsInfo.engine) { runFsSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); runQueryProofSimulation(fsInfo.engine); runAdminAccessSweep(fsInfo.engine); runOptimizationSimulation(fsInfo.engine); }
+  if (fsInfo.engine) {
+    runFsSimulation(fsInfo.engine); runGradeMatrixSimulation(fsInfo.engine); runQueryProofSimulation(fsInfo.engine); runAdminAccessSweep(fsInfo.engine); runOptimizationSimulation(fsInfo.engine); runExpressionBudgetSimulation(fsInfo.engine);
+    const ex = fsInfo.engine.exprStats();
+    setGroup('fs:expr_budget');
+    check('expression budget: every allowed decision in the whole simulation stayed <= 900 expressions (max ' + ex.maxAllowed + ', Cloud Firestore cap 1,000)', ex.maxAllowed <= 900, JSON.stringify(ex));
+    check('expression budget: no decision in the whole simulation went past 1,000 expressions (max evaluated ' + ex.maxEvaluated + ')', ex.maxEvaluated <= 1000, JSON.stringify(ex));
+  }
 
   console.log('\n── Results by group ──');
   Object.keys(groups).forEach((g) => {
@@ -1947,6 +2067,7 @@ function main() {
   if (JSON_OUT) {
     fs.writeFileSync(JSON_OUT, JSON.stringify({
       generatedAt: new Date().toISOString(), fsPath: FS_PATH, fsBytes: fsInfo.size,
+      exprStats: fsInfo.engine ? fsInfo.engine.exprStats() : null,
       passed: totalPass, failed: totalFail, groups, failures,
     }, null, 2));
   }

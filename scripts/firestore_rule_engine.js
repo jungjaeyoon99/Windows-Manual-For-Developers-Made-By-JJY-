@@ -22,6 +22,14 @@
   var MAX_FN_ARGS = 7;
   var MAX_CALL_DEPTH = 20;
   var MAX_DOC_ACCESS = 10;
+  // Real Cloud Firestore also caps the number of expressions evaluated for one request decision
+  // at 1,000 ("Unable to evaluate the expression as the maximum of 1000 expressions to evaluate
+  // has been reached" -> permission-denied). Counted conservatively here: every evaluated node
+  // counts once, `is` / each `let` / each path literal segment count once more, && and || count
+  // once more when their right side is evaluated, a ternary once more after its condition (and
+  // two more when it takes the else branch). The statement list of the method that applies (for
+  // a single-document request) counts together, as on the backend.
+  var MAX_EXPRESSIONS = 1000;
 
   function RuleError(msg) {
     var e = new Error(msg);
@@ -514,6 +522,7 @@
 
   /* ───────────────────────────── Engine ───────────────────────────── */
   function createEngine(rawRules) {
+    var exprStats = { maxAllowed: 0, maxEvaluated: 0 };
     var src = typeof rawRules === 'string' ? rawRules : String(rawRules || '');
     var bytes = (typeof Buffer !== 'undefined') ? Buffer.byteLength(src, 'utf8')
       : (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(src).length : src.length);
@@ -689,11 +698,14 @@
     if (bytes > MAX_RULESET_BYTES) errors.push('ruleset is larger than 256 KiB (' + bytes + ' bytes)');
 
     /* ── runtime evaluation ── */
+    function bumpExpr(rctx, n) { rctx.exprCount = (rctx.exprCount || 0) + n; }
     function evalExpr(node, env, rctx) {
+      bumpExpr(rctx, 1);
       switch (node.t) {
         case 'lit': return node.v;
         case 'list': return node.elems.map(function (e) { return evalExpr(e, env, rctx); });
         case 'path': {
+          node.parts.forEach(function (p2) { if (p2.lit !== undefined) bumpExpr(rctx, 1); });
           var segs = [];
           node.parts.forEach(function (p) {
             if (p.lit !== undefined) segs.push(p.lit);
@@ -752,6 +764,7 @@
             var l = evalExpr(node.left, env, rctx);
             if (typeof l !== 'boolean') throw RuleError('&& expects booleans');
             if (!l) return false;
+            bumpExpr(rctx, 1);
             var r = evalExpr(node.right, env, rctx);
             if (typeof r !== 'boolean') throw RuleError('&& expects booleans');
             return r;
@@ -760,6 +773,7 @@
             var l2 = evalExpr(node.left, env, rctx);
             if (typeof l2 !== 'boolean') throw RuleError('|| expects booleans');
             if (l2) return true;
+            bumpExpr(rctx, 1);
             var r2 = evalExpr(node.right, env, rctx);
             if (typeof r2 !== 'boolean') throw RuleError('|| expects booleans');
             return r2;
@@ -799,13 +813,17 @@
           throw RuleError('unknown operator ' + op);
         }
         case 'is': {
+          bumpExpr(rctx, 1);
           var v = evalExpr(node.expr, env, rctx);
           return matchesType(v, node.type);
         }
         case 'ternary': {
           var c = evalExpr(node.cond, env, rctx);
+          bumpExpr(rctx, 1);
           if (typeof c !== 'boolean') throw RuleError('ternary condition must be a boolean');
-          return c ? evalExpr(node.then, env, rctx) : evalExpr(node.else, env, rctx);
+          if (c) return evalExpr(node.then, env, rctx);
+          bumpExpr(rctx, 2);
+          return evalExpr(node.else, env, rctx);
         }
         case 'call': {
           if (node.callee.t === 'ident') {
@@ -845,7 +863,7 @@
             fn.params.forEach(function (p, i) { fenv.vars[p] = argVals[i]; });
             rctx.callStack.push(fname);
             try {
-              fn.lets.forEach(function (l) { fenv.vars[l.name] = evalExpr(l.expr, fenv, rctx); });
+              fn.lets.forEach(function (l) { bumpExpr(rctx, 1); fenv.vars[l.name] = evalExpr(l.expr, fenv, rctx); });
               return evalExpr(fn.ret, fenv, rctx);
             } finally {
               rctx.callStack.pop();
@@ -990,6 +1008,7 @@
         callStack: [],
       };
       var allowMethods = method === 'get' || method === 'list' ? ['read', method] : ['write', method];
+      var totalExpr = 0;
       // FIRST: evaluate admin-style true allows first (cheap) — order is file order, which we keep as written
       for (var i = 0; i < allowList.length; i++) {
         var a = allowList[i];
@@ -1005,14 +1024,24 @@
         rctx.cache = {};
         rctx.callStack = [];
         var val;
+        rctx.exprCount = 0;
         try {
           val = evalExpr(a.expr, env, rctx);
         } catch (e) {
           val = false;
         }
-        if (val === true) return { allowed: true };
+        totalExpr += rctx.exprCount;
+        if (totalExpr > exprStats.maxEvaluated) exprStats.maxEvaluated = totalExpr;
+        if (totalExpr > MAX_EXPRESSIONS) {
+          // real Firestore: an expression that goes past the 1,000 limit is an error -> denied
+          return { allowed: false, exprCount: totalExpr, exprLimit: true };
+        }
+        if (val === true) {
+          if (totalExpr > exprStats.maxAllowed) exprStats.maxAllowed = totalExpr;
+          return { allowed: true, exprCount: totalExpr };
+        }
       }
-      return { allowed: false };
+      return { allowed: false, exprCount: totalExpr };
     }
 
     /* ── query proof helpers (Firestore static analyzer simulation) ── */
@@ -1202,6 +1231,8 @@
       allowCount: allowList.length,
       matchCount: matchNodes.length,
       validate: function () { return { errors: errors.slice(), bytes: bytes, functions: Object.keys(functions).length, allows: allowList.length, matches: matchNodes.length }; },
+      // Highest expression count seen for an allowed decision / for any decision so far.
+      exprStats: function () { return { maxAllowed: exprStats.maxAllowed, maxEvaluated: exprStats.maxEvaluated }; },
       checkGet: function (docPath, ctx) {
         var segs = String(docPath).split('/').filter(Boolean);
         var exists = ctx.docs && Object.prototype.hasOwnProperty.call(ctx.docs, segs.join('/'));
@@ -1247,10 +1278,11 @@
           var vars = { request: req, resource: null, database: dbName };
           Object.keys(binds).forEach(function (k) { vars[k] = binds[k]; });
           var env = makeEnv(null, vars);
-          var rctx = { docs: ctx.docs || {}, accessCount: 0, cache: {}, maxAccess: ctx.maxAccess || MAX_DOC_ACCESS, dbName: dbName, callStack: [] };
+          var rctx = { docs: ctx.docs || {}, accessCount: 0, cache: {}, maxAccess: ctx.maxAccess || MAX_DOC_ACCESS, dbName: dbName, callStack: [], exprCount: 0 };
           var verdict;
           try { verdict = proveExpr(a.expr, env, cons, rctx); } catch (e) { verdict = 'U'; }
-          if (verdict === 'T') return { allowed: true, ruleIndex: i };
+          if ((rctx.exprCount || 0) > MAX_EXPRESSIONS) return { allowed: false, exprCount: rctx.exprCount, exprLimit: true };
+          if (verdict === 'T') return { allowed: true, ruleIndex: i, exprCount: rctx.exprCount || 0 };
         }
         return { allowed: false };
       },
